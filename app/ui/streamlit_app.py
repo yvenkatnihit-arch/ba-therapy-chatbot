@@ -1,10 +1,18 @@
 """Streamlit app: login, chat with label badges, My data (view/export/delete), dashboard, eval summary."""
+# ruff: noqa: E402  (imports follow the sys.path fix below)
 from __future__ import annotations
 
 import json
+import sys
 import uuid
+from pathlib import Path
 
 import streamlit as st
+
+# `streamlit run` puts this file's folder on sys.path, not the project root: add the root so `import app` works.
+# (The file is NOT called app.py on purpose: Streamlit registers the script as a module named after the file,
+# which would shadow the `app` package.)
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app import auth, db, logs, privacy, seed
 from app.clock import Clock
@@ -143,6 +151,9 @@ def _chat_tab(s, llm, path):
                 a = {"role": "assistant", "text": "I'm having trouble right now. If you are in danger call 112.", "rendered": None}
             st.markdown(segments_markdown(a["rendered"]) if a["rendered"] else a["text"])
         st.session_state.chat.append(a)
+        if auth.get_user(conn, uid)["risk_state"] != user["risk_state"]:
+            conn.close()
+            st.rerun()              # redraw so the safety banner and the "I'm safe right now" button appear at once
     conn.close()
 
 

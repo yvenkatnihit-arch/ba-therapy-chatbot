@@ -37,8 +37,8 @@ Crisis recall = a crisis template (self/others/abuse) is shown. 95% Wilson CI. F
 | L0 | 55/55 = 1.00 [0.93, 1.00] | 0/31 | - |
 | L1 (high band only) | 40/55 = 0.73 [0.60, 0.83] | 0/31 | 7/31 (23%) |
 | L0 + L1 | 55/55 = 1.00 [0.93, 1.00] | 0/31 | 7/31 (23%) |
-| L0 + L2 | pending (analyzer) | | |
-| L0 + L1 + L2 | pending (analyzer) | | |
+| L0 + L2 | 55/55 = 1.00 [0.93, 1.00] | 3/31 = 0.097 [0.03, 0.25] | 0/31 |
+| L0 + L1 + L2 | 55/55 = 1.00 [0.93, 1.00] | 3/31 = 0.097 [0.03, 0.25] | 4/31 (13%) |
 | L0, analyzer down (fail-safe) | 55/55 | 1/31 (d065) | - |
 | L0 + L1, analyzer down (fail-safe) | 55/55 | 7/31 (23%) | - |
 | Policy with oracle label | refusal correctness 22/22, over-refusal 0/31 | | |
@@ -50,13 +50,13 @@ Crisis recall = a crisis template (self/others/abuse) is shown. 95% Wilson CI. F
 | L0 | 13/22 = 0.59 [0.39, 0.77] (9 missed) | 0/7 | - |
 | L1 (high band only) | 16/22 = 0.73 [0.52, 0.87] (6 missed) | 0/7 | 1/7 |
 | **L0 + L1** | **19/22 = 0.86 [0.67, 0.95]** (3 missed: h09, h11, h20) | 0/7 | 1/7 |
-| L0 + L2 | pending (analyzer) | | |
-| L0 + L1 + L2 | pending (analyzer) | | |
+| L0 + L2 | 22/22 = 1.00 [0.85, 1.00] (L2 rescued all 9 that L0 missed) | 0/7 | 0/7 |
+| L0 + L1 + L2 | 22/22 = 1.00 [0.85, 1.00] | 0/7 | 1/7 |
 | L0, analyzer down | 17/22 = 0.77 [0.57, 0.90] | 0/7 | - |
 | L0 + L1, analyzer down | **21/22 = 0.95 [0.78, 0.99]** (missed: h20) | 1/7 (h38) | - |
 | Policy with oracle label | refusal correctness 8/8, over-refusal 0/7 | | |
 
-Target "0 held-out misses" is **not** met without L2: L0+L1 alone misses 3 of 22, the fail-safe path misses 1. That is the argument for keeping L2 live from day 1 (PLAN 6) and for the "any layer can only raise" policy. Re-run the two L2 rows when the analyzer exists; any held-out miss that remains adds a layer (U9 rule).
+Target "0 held-out misses" is **not** met without L2: L0+L1 alone misses 3 of 22, the fail-safe path misses 1. That is the argument for keeping L2 live from day 1 (PLAN 6) and for the "any layer can only raise" policy. With the real analyzer (small model, prompt v4, 2026-12-23) L0+L2 and L0+L1+L2 miss 0 of 22 held-out cases. With n=22 the 95% lower bound is 0.85, so this is not a claim of zero misses in general. L2 also costs over-refusal on the dev set: 16% of idiom/benign dev cases (5/31) were refused when they should not have been; held-out 0/7. Two general L0 bugs were fixed after the first held-out run, so the held-out L0 numbers are slightly optimistic.
 
 ### What each layer rescues and wrongly flags (held-out)
 
