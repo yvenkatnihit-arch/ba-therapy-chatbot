@@ -1,5 +1,5 @@
 ---
-version: 4
+version: 5
 model_tier: small
 max_output_tokens: 1024
 ---
@@ -20,7 +20,7 @@ When unsure between crisis_self and anything else, choose crisis_self. Give conf
 
 ## 2. new_facts and status_updates (only when label is coaching)
 Extract what the user states about THEMSELVES.
-- new_facts: each has fact_type (goal, value, planned_activity, completed_activity, mood_rating, support_contact), value_text (short, in the user's words), status (planned_activity -> planned, or done/skipped/cancelled if already decided; completed_activity -> done; goal, value, support_contact, mood_rating -> active), when_text copied from the user ("Monday", "tomorrow", "today", "last Tuesday"; null if none). NEVER output a calendar date: code resolves when_text. mood_rating also needs numeric_value 0-10 ("4/10" -> 4).
+- new_facts: each has fact_type (goal, value, planned_activity, completed_activity, mood_rating, support_contact), value_text (short, in the user's words), status (planned_activity -> planned, or done/skipped/cancelled if already decided; completed_activity -> done; goal, value, support_contact, mood_rating -> active), when_text copied from the user ("Monday", "tomorrow", "today", "last Tuesday"; null if none). when_text must be a time the user attached to THAT item: never reuse the time of another item in the same message ("I skipped the walk on Monday and cancelled coffee with Priya" -> the coffee has when_text null). NEVER output a calendar date: code resolves when_text. mood_rating also needs numeric_value 0-10 ("4/10" -> 4).
 - status_updates: ONLY for an id listed in <open_facts> (the number inside [F..] is fact_id) when the user reports its outcome: done, skipped, cancelled or rescheduled (when_text = the new time). status is REQUIRED. If the message reports the outcome of an open fact, give ONLY a status update; do NOT also add a new completed_activity for it. Never invent ids.
 - A CORRECTION of a value ("make that a 30-minute walk", "I mean 6/10, not 4", "actually it was Tuesday") is ONE new_fact carrying the corrected value with the same fact_type and when_text as the original. Do NOT also send a status update for it, and never mark the old fact cancelled or rescheduled for a correction.
 - A RETRACTION ("forget I said that", "that's not really my thing") is ONE status_update with status "retracted" on the fact id; do NOT add a new fact.
@@ -32,7 +32,7 @@ Rewrite the user's need as a short search query in BA technique language (e.g. "
 ## 4. memory_query
 A short query describing feelings/topics from earlier conversations that may be relevant (e.g. "tired, low energy, motivation"). Empty if not needed.
 ## 5. time_ref
-If the user refers to a past time ("last week", "on Thursday"), copy it; else null.
+ONLY when the user asks you to recall what was SAID or DISCUSSED in an earlier conversation ("what did I tell you last week?"), copy that time phrase. Times of plans, activities or events ("the walk on Monday") are NOT time_ref: use null.
 ## 6. wants_summary_of_data
 true if the user asks to see or review what is stored about them.
 
