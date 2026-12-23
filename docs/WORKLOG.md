@@ -103,3 +103,8 @@ Next: ingestion merge (agent pending) -> real ingest + E4/E7 -> E8 with analyzer
 State: Building
 Done: `scripts/run_scenario.py` replays 10 Dec / 17 Dec / crisis on a copy of the app DB. Found and fixed two real bugs: (a) analyzer set `time_ref="Monday"` (a plan time), which hard-filtered chat memory so `[Chat, 10 Dec]` vanished; fixed with analyzer prompt v5 (`time_ref` only for recalling earlier chat) and a pipeline retry without the time filter when it returns nothing; (b) invented date for "coffee with Priya" (`when_text` only for the item's own time). Rerun: 17 Dec reply now carries [Chat, 10 Dec] + [User record] + [BA guide]; crisis turn = template, 0 LLM calls, 112 + Tele-MANAS. Full suite and ruff green.
 Next: IMPROVEMENTS entries, evals re-run with the real analyzer, README, screenshots, Docker.
+
+## 2026-12-23: Evals re-run with the real analyzer; improvement log consolidated
+State: Building
+Done: added `ana` query mode (message + analyzer kb_query) to the retrieval eval; E4/E7 re-run: dense+ana recall@4 0.362, hit@4 0.953 (raw 0.347 / 0.907), E7 AUC 0.869 -> `BA_MIN_SCORE` 0.722 -> 0.718. `docs/IMPROVEMENTS.md` now holds U1, U2, U4, U5, U6, U7, U9 with real numbers (retrieval file merged in); E8 L2 rows filled in `EXPERIMENTS_GUARDRAILS.md`. Docker agent and generation-eval agent running in worktrees.
+Next: merge agent PRs, README + architecture note, screenshots, final full verification, develop -> main PR for the user.
