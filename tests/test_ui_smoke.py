@@ -13,7 +13,7 @@ def app_test(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_FAKE", "1")
     monkeypatch.setenv("GOOGLE_API_KEY", "")
     st.cache_resource.clear()
-    at = AppTest.from_file(str(ROOT / "app" / "ui" / "app.py"), default_timeout=30)
+    at = AppTest.from_file(str(ROOT / "app" / "ui" / "streamlit_app.py"), default_timeout=30)
     at.run()
     return at
 
