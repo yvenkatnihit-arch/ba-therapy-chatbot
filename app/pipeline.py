@@ -75,7 +75,7 @@ class Pipeline:
         if self._ba_search is None:
             from .retrieval.ba_search import search as default_search
             self._ba_search = default_search
-        return self._ba_search(conn, self.llm, query, self.s)
+        return self._ba_search(conn, self.llm, query, self.s, variant=self.s.ba_variant)
 
     def _l1(self, conn, vec: np.ndarray | None) -> L1Result:
         if vec is None:
@@ -229,7 +229,9 @@ class Pipeline:
         due = facts_mod.due_plans(conn, c.user_id, today)
         rec = facts_mod.format_user_record(conn, c.user_id, today, max_tokens=400)
         # BA documents
-        query = analysis.kb_query.strip() or c.text
+        # E4: dense search on the message PLUS the analyzer's kb_query beats either alone (kb_query alone loses)
+        query = f"{c.text}
+{analysis.kb_query.strip()}" if analysis.kb_query.strip() else c.text
         ba = self._search_ba(conn, query)
         n_emb = 1
         # chat memory: message vector + memory_query vector

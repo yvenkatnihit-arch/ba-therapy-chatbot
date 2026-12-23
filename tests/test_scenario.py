@@ -58,7 +58,7 @@ def env(tmp_path):
 def _pipe(env, handler=None, ba=None):
     conn, clock, settings, uid, path = env
     llm = LLM(settings, backend=FakeBackend(handler or _handler()), clock=clock)
-    search = ba or (lambda conn_, llm_, q, s: BASearchResult(hits=[HIT], nothing_found=False, top_dense=0.9))
+    search = ba or (lambda conn_, llm_, q, s, **kw: BASearchResult(hits=[HIT], nothing_found=False, top_dense=0.9))
     return Pipeline(settings, llm, clock, db_path=str(path), ba_search=search), llm
 
 
@@ -119,7 +119,7 @@ def test_duplicate_turn_returns_stored_reply_without_new_calls(env):
 
 def test_nothing_found_is_stated_by_code(env):
     conn, clock, settings, uid, _ = env
-    pipe, _ = _pipe(env, ba=lambda *a: BASearchResult(hits=[], nothing_found=True))
+    pipe, _ = _pipe(env, ba=lambda *a, **kw: BASearchResult(hits=[], nothing_found=True))
     t = pipe.handle_turn(conn, uid, "How do I fix my sleep schedule with tapping?", "n1")
     assert t.reply_text.startswith("I couldn't find this in the BA materials")
 

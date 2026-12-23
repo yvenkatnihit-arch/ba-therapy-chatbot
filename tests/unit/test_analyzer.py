@@ -15,7 +15,7 @@ def test_analyzer_converts_split_schema_to_factops(settings):
                               "when_text": "today", "numeric_value": 4}],
                "status_updates": [{"fact_id": 7, "status": "skipped"}], "kb_query": "activity scheduling"}
     a, pv = analyze(_llm(settings, payload), "x", date(2026, 12, 17), "none", [(7, "walk")], [])
-    assert pv.startswith("analyzer@3+")
+    assert pv.startswith("analyzer@4+")
     assert [o.op for o in a.fact_ops] == ["update_status", "new"] and a.fact_ops[0].status == "skipped"
     assert a.fact_ops[1].numeric_value == 4
 

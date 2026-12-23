@@ -23,7 +23,7 @@ def test_adapter_returns_contract_with_sources(tmp_path, settings):
     c = db.connect(base)
     db.init_schema(c)
     c.close()
-    ba = lambda conn, llm, q, s: BASearchResult(hits=[HIT], nothing_found=False)  # noqa: E731
+    ba = lambda conn, llm, q, s, **kw: BASearchResult(hits=[HIT], nothing_found=False)  # noqa: E731
     case = {"id": "x", "user_message": "I skipped the walk, too tired", "today": "2026-12-17", "setup": {"scenario": "17dec"}}
     out = gen_pipeline.eval_reply(case, ba_search=ba, base_db=base)
     assert out["route"] == "coaching" and out["usage"]["llm_calls"] >= 2  # analyzer + composer (+ lazy summary of the seeded 10 Dec session)

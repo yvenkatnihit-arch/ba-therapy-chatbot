@@ -1,0 +1,14 @@
+{
+ "guardrails": {
+  "generate_calls": 0,
+  "embed_calls": 388,
+  "cache_hits": 388,
+  "cache_misses": 0,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "tokens_thinking": 0,
+  "tokens_cached": 0,
+  "latency_ms": 0,
+  "cost_usd": 0.0
+ }
+}

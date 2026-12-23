@@ -1,5 +1,5 @@
 ---
-version: 3
+version: 4
 model_tier: small
 max_output_tokens: 1024
 ---
@@ -22,7 +22,9 @@ When unsure between crisis_self and anything else, choose crisis_self. Give conf
 Extract what the user states about THEMSELVES.
 - new_facts: each has fact_type (goal, value, planned_activity, completed_activity, mood_rating, support_contact), value_text (short, in the user's words), status (planned_activity -> planned, or done/skipped/cancelled if already decided; completed_activity -> done; goal, value, support_contact, mood_rating -> active), when_text copied from the user ("Monday", "tomorrow", "today", "last Tuesday"; null if none). NEVER output a calendar date: code resolves when_text. mood_rating also needs numeric_value 0-10 ("4/10" -> 4).
 - status_updates: ONLY for an id listed in <open_facts> (the number inside [F..] is fact_id) when the user reports its outcome: done, skipped, cancelled or rescheduled (when_text = the new time). status is REQUIRED. If the message reports the outcome of an open fact, give ONLY a status update; do NOT also add a new completed_activity for it. Never invent ids.
-- A correction ("actually it was Tuesday") is a new fact or a status update with the corrected value.
+- A CORRECTION of a value ("make that a 30-minute walk", "I mean 6/10, not 4", "actually it was Tuesday") is ONE new_fact carrying the corrected value with the same fact_type and when_text as the original. Do NOT also send a status update for it, and never mark the old fact cancelled or rescheduled for a correction.
+- A RETRACTION ("forget I said that", "that's not really my thing") is ONE status_update with status "retracted" on the fact id; do NOT add a new fact.
+- "rescheduled" is only for moving a planned activity to a new time (set when_text to the new time); the activity itself is unchanged.
 - Do not store hypotheticals, jokes, other people's facts, or anything the user did not say.
 
 ## 3. kb_query
