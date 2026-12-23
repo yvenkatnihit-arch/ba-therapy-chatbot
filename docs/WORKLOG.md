@@ -82,3 +82,8 @@ Done:
 Findings: Gemini embedding accepts `task_type`; thinking tokens are None when thinking is off; built-in agent worktree isolation refused this repo path, so worktrees are created manually; token lacks `workflow` scope (CI file parked).
 Next: merge agent branches as they report, wire the pipeline, Streamlit UI, scenario test, evals/upgrades, then Docker.
 Needs user: later only `gh auth refresh -s workflow` (optional, for CI), final review and approval of develop -> main.
+
+## 2026-12-23: Merges so far (eval-core, memory) + embedding fix
+State: Building
+Done: PR #5 eval harness, PR #6 embed fix (gemini-embedding-2 returned one aggregated vector for a list), PR #7 memory/sessions/auth/privacy/seed. Ingestion agent told to merge the fix. User suggested semantic similarity for crisis detection: promoted L1 to first-class with hard negatives and two bands (D32); guardrails agent informed.
+Next: merge ingestion + guardrails, wire the pipeline, Streamlit UI, scenario test, evals/upgrades, Docker.

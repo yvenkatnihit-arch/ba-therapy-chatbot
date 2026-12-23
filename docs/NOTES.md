@@ -12,7 +12,7 @@ Short, current, skimmable. Detail lives in PLAN.md (design), DECISIONS.md (why),
 | Observability dashboard (data layer + Streamlit page) | committed on feature/pipeline | pending PR |
 | Ingestion + BA retrieval | agent running | feature/ingestion |
 | Guardrails (L0/L1/policy/templates/output checks) | agent running | feature/guardrails |
-| Memory, sessions, auth, privacy, seed | agent running | feature/memory |
+| Memory: dates, append-only facts, sessions/resume/lazy summary, chat search, auth, privacy delete, seed (246 tests) | merged | PR #7 |
 | Eval harness: run, compare, cache, judge (kappa gate), stats, generation suite, rubric | merged (67 tests) | PR #5 |
 | Pipeline wiring, Streamlit chat UI, scenario test, Docker | not started | - |
 
@@ -45,3 +45,13 @@ This file and WORKLOG.md are updated at every merge to `develop`.
 - Judge is trusted only after kappa >= 0.6 on >= 20 human claim labels in `eval/data/judge_human_labels.yaml` (`python -m eval.judge --calibrate`); user fills these at the end.
 - Metric names must match `eval/targets.yaml` keys for PASS/FAIL; unmatched show as INFO.
 - Run folders are committed: never put BA PDF text in them (labels reference `chunk_id`).
+
+## Memory module facts
+- Facts: append-only; a change demotes the old row and inserts the new one in one transaction. Slot keys `activity:<norm>:<date>`, `goal:<n>`, `value:<norm>`, `mood:<date>`, `contact:<norm>`. The LLM never gives dates: code resolves `when_text`; `update_status` ids must be open facts of the same user.
+- Date rules: bare weekday = next occurrence after today; past-tense items (done/skipped/mood) resolve backwards; "last week" = previous Mon-Sun.
+- Messages are saved before the pipeline (idempotent on `client_turn_id`); resume renders stored `rendered_json`, never regenerates.
+- Seed users (synthetic): `demo_alex` / `AlexDemo#2026` (10 Dec scenario), `demo_sam` / `SamDemo#2026` (distractor). Fixture seeding needs no API key.
+- Baselines (U7 trigger fired): regex fact extraction F1 0.73, precision 0.97, update accuracy 0.125 (cannot update/retract) -> analyzer `fact_ops` is the upgrade. Chat memory Recall@3 = 1.0 (n=14), leakage 0.
+- Known limit: `embed_cache` rows for LLM-derived queries are not purged on delete (hold hashes + vectors, no text).
+- Crisis similarity (L1) is now first-class: see PLAN section 6, D32.
+- Embedding bug found and fixed: gemini-embedding-2 aggregates a plain list into one vector; one Content per text (D33).
