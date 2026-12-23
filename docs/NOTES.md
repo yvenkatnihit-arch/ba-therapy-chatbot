@@ -10,13 +10,14 @@ Short, current, skimmable. Detail lives in PLAN.md (design), DECISIONS.md (why),
 | Generation: versioned prompts, token budget, composer, renderer, telemetry | merged, verified live | PR #4 |
 | Analyzer (safety-first small-model call, split fact schema) | merged with pipeline | PR #9 |
 | Observability dashboard (data layer + Streamlit page) | merged with pipeline | PR #9 |
-| Ingestion + BA retrieval | agent running | feature/ingestion |
+| Ingestion + BA retrieval (16 docs, 419 chunks, real ingest done) | merged | PR #11 |
 | Guardrails: L0 regex, L1 semantic bands, policy, templates, output checks, E8 suite (531 tests) | merged | PR #8 |
 | Memory: dates, append-only facts, sessions/resume/lazy summary, chat search, auth, privacy delete, seed (246 tests) | merged | PR #7 |
 | Eval harness: run, compare, cache, judge (kappa gate), stats, generation suite, rubric | merged (67 tests) | PR #5 |
 | Pipeline wiring + scenario tests (7 pass: 3 memories in one reply, crisis = 0 LLM calls, fail-safe, duplicate turn, nothing-found, medication refusal, no text in logs) | merged | PR #9 |
 | Streamlit UI: login/register, chat with label badges, date picker, new session, safe button, My data (view/export/delete), dashboard, eval tab | merged (4 smoke tests, server boots) | PR #10 |
-| Real-data runs: ingest, E4/E7/E8 with analyzer, upgrades, README, Docker | pending | - |
+| Live scenario on real Gemini (10 Dec / 17 Dec / crisis) via `scripts/run_scenario.py`: 3 memories in one 17 Dec reply, crisis = 0 LLM calls | verified | PR #13 |
+| Evals re-run with analyzer, IMPROVEMENTS entries, README, screenshots, Docker | pending | - |
 
 ## How things fit
 - `app/llm.py` is the only Gemini caller: retries, thinking settings, token telemetry, embed cache. `FakeBackend` for tests.

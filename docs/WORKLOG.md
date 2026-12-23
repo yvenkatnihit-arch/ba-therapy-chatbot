@@ -98,3 +98,8 @@ Next: merge ingestion when the agent reports; Streamlit UI; real runs (ingest, E
 State: Building
 Done: `app/ui/app.py` (login/register, chat, badges, date picker, New session, "I'm safe right now", My data export/delete, dashboard, eval tab), `render_segments.py`, 4 AppTest smoke tests; real server boots (health 200).
 Next: ingestion merge (agent pending) -> real ingest + E4/E7 -> E8 with analyzer labels -> scenario on the real model -> screenshots -> README -> Docker.
+
+## 2026-12-23: Live scenario on real Gemini + fixes
+State: Building
+Done: `scripts/run_scenario.py` replays 10 Dec / 17 Dec / crisis on a copy of the app DB. Found and fixed two real bugs: (a) analyzer set `time_ref="Monday"` (a plan time), which hard-filtered chat memory so `[Chat, 10 Dec]` vanished; fixed with analyzer prompt v5 (`time_ref` only for recalling earlier chat) and a pipeline retry without the time filter when it returns nothing; (b) invented date for "coffee with Priya" (`when_text` only for the item's own time). Rerun: 17 Dec reply now carries [Chat, 10 Dec] + [User record] + [BA guide]; crisis turn = template, 0 LLM calls, 112 + Tele-MANAS. Full suite and ruff green.
+Next: IMPROVEMENTS entries, evals re-run with the real analyzer, README, screenshots, Docker.
