@@ -96,7 +96,7 @@ Next: merge ingestion when the agent reports; Streamlit UI; real runs (ingest, E
 
 ## 2026-12-23: Streamlit UI
 State: Building
-Done: `app/ui/app.py` (login/register, chat, badges, date picker, New session, "I'm safe right now", My data export/delete, dashboard, eval tab), `render_segments.py`, 4 AppTest smoke tests; real server boots (health 200).
+Done: `app/ui/streamlit_app.py` (login/register, chat, badges, date picker, New session, "I'm safe right now", My data export/delete, dashboard, eval tab), `render_segments.py`, 4 AppTest smoke tests; real server boots (health 200).
 Next: ingestion merge (agent pending) -> real ingest + E4/E7 -> E8 with analyzer labels -> scenario on the real model -> screenshots -> README -> Docker.
 
 ## 2026-12-23: Live scenario on real Gemini + fixes

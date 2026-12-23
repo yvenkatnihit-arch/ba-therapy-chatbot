@@ -75,7 +75,7 @@ This file and WORKLOG.md are updated at every merge to `develop`.
 - Code adds the "couldn't find this in the BA materials" sentence when retrieval says nothing found, and a date clarification when a date could not be resolved.
 
 ## Run the app
-- `uv run streamlit run app/ui/app.py` (needs `.env`; without a key the fake LLM is used and only template routes work). Demo users (synthetic): `demo_alex` / `AlexDemo#2026`, `demo_sam` / `SamDemo#2026`.
+- `uv run streamlit run app/ui/streamlit_app.py` (needs `.env`; without a key the fake LLM is used and only template routes work). Demo users (synthetic): `demo_alex` / `AlexDemo#2026`, `demo_sam` / `SamDemo#2026`.
 - Set the app date in the sidebar to 2026-12-10 / 2026-12-17 to replay the scenario.
 
 ## Demo explainer: storage, vectors, chunking, metadata
