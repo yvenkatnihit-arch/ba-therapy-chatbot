@@ -1,0 +1,167 @@
+# BA corpus manifest (PLAN 2). One entry per source PDF.
+#   doc_id          stable id used in chunk ids and gold labels
+#   file            file name inside RAW_DOCS_DIR (scripts/download_raw.sh output)
+#   label           human-readable name shown in citations ("[BA guide: <label>, p.<n>]")
+#   source_url      where the PDF comes from (scripts/download_raw.sh)
+#   include_pages   inclusive 1-based PDF page ranges that go into the index. Pages are cited by this
+#                   PDF page index, not by the page numbers printed on the page.
+#   doc_group       core | cbt_broad | case_study
+#   audience        self_help | clinician | counsellor | mixed
+#   is_case_example true if the whole document is a story about a fictional person
+#   case_example_pages  ranges inside a non-case document that tell a story about a fictional person
+#                       (these chunks are rendered as "an example from the guide, not you")
+#
+# Page ranges were chosen by reading the page headings (docs/data_inspection.md only gives approximate
+# pages for the three broad CBT manuals). Left out on purpose: cover/credits/contents pages, reference
+# lists, glossaries, clinician supervision checklists, screening/diagnosis chapters, relaxation and other
+# non-BA modules, and the 10 identical blank activity-planner pages of the Flinders workbook (30-39).
+# Pages with no useful text after cleaning (blank forms) are carved out too (corpus suite check).
+version: 1
+docs:
+  - doc_id: cci_worksheet
+    file: 02_cci_wa_depression_worksheet_02_ba.pdf
+    label: CCI Behavioural Activation Worksheet (Fun and Achievement)
+    source_url: "https://www.cci.health.wa.gov.au/~/media/CCI/Mental%20Health%20Professionals/Depression/Depression%20Worksheets/Depression%20Worksheet%20-%2002%20-%20Behavioural%20Activation.pdf"
+    include_pages: [[1, 1]]
+    doc_group: core
+    audience: self_help
+    is_case_example: false
+
+  - doc_id: ubc_tips
+    file: 03_ubc_allard_ba_tips_worksheet.pdf
+    label: UBC Allard Behavioral Activation Tips and Worksheet
+    source_url: "https://allard.ubc.ca/sites/default/files/2021-10/Behavioral%20Activation%20tips%20and%20worksheet.pdf"
+    include_pages: [[1, 7]]
+    doc_group: core
+    audience: self_help
+    is_case_example: false
+
+  - doc_id: warwick_get_active
+    file: 04_warwick_get_active_feel_good.pdf
+    label: "Get Active, Feel Good! (Warwick, BAcPAc)"
+    source_url: "https://warwick.ac.uk/services/dc/training/pgr/phd_wellbeing/ba_control.pdf"
+    include_pages: [[3, 18], [20, 25]]
+    doc_group: core
+    audience: self_help
+    is_case_example: false
+
+  - doc_id: elft_ba
+    file: 06_elft_nhs_behavioural_activation.pdf
+    label: ELFT NHS Behavioural Activation Guide
+    source_url: "https://www.elft.nhs.uk/sites/default/files/2022-05/behavioural-activation.pdf"
+    include_pages: [[2, 4], [6, 6], [8, 8], [10, 14]]
+    doc_group: core
+    audience: self_help
+    is_case_example: false
+    case_example_pages: [[11, 14]]
+
+  - doc_id: flinders_ba
+    file: 07_flinders_behavioural_activation.pdf
+    label: Flinders University Move Yourself Out of Depression workbook
+    source_url: "https://www.flinders.edu.au/content/dam/documents/engage/community/cbt/2-behavioural-activation.pdf"
+    include_pages: [[3, 4], [6, 6], [8, 13], [15, 20], [23, 26], [28, 28], [41, 44]]
+    doc_group: core
+    audience: self_help
+    is_case_example: false
+    case_example_pages: [[11, 13], [24, 26]]
+
+  - doc_id: bacpac_jane
+    file: 08_exeter_bacpac_jane.pdf
+    label: "BAcPAc case study: Jane"
+    source_url: "https://cedar.exeter.ac.uk/v8media/facultysites/hls/cedar/resources/BAcPAc_Jane_Final_2.pdf"
+    include_pages: [[3, 18], [20, 25]]
+    doc_group: case_study
+    audience: self_help
+    is_case_example: true
+
+  - doc_id: leeds_bam
+    file: 11_leeds_bam_manual_2016.pdf
+    label: Leeds BA-M Treatment Manual (faith-adapted BA)
+    source_url: "https://medicinehealth.leeds.ac.uk/download/downloads/id/290/ba-m-manual-february-2016.pdf"
+    include_pages: [[5, 29], [43, 47], [55, 61], [65, 66]]
+    doc_group: core
+    audience: clinician
+    is_case_example: false
+
+  - doc_id: va_lwp_clinician
+    file: 12_va_living_with_purpose_provider.pdf
+    label: "VA Living with Purpose: Clinician Guide"
+    source_url: "https://www.mirecc.va.gov/VISN16/docs/Living_With_Purpose_Provider_Brochure.pdf"
+    include_pages: [[3, 7]]
+    doc_group: core
+    audience: clinician
+    is_case_example: false
+
+  - doc_id: va_mybriefcbt
+    file: 13_va_mybriefcbt_provider_manual.pdf
+    label: "VA MyBriefCBT Provider Manual: Engaging in Activities to Improve Mood"
+    source_url: "https://mirecc.va.gov/MIRECC/visn16/docs/mybriefcbt-provider-manual.pdf"
+    include_pages: [[35, 43]]
+    doc_group: cbt_broad
+    audience: clinician
+    is_case_example: false
+
+  - doc_id: cisss_mark
+    file: 14_cisss_get_active_mark.pdf
+    label: "BAcPAc case study: Mark"
+    source_url: "https://www.cisss-lanaudiere.gouv.qc.ca/fileadmin/internet/cisss_lanaudiere/Professionnels/PQPTM/Get_active_Mark.pdf"
+    include_pages: [[3, 18], [20, 24]]
+    doc_group: case_study
+    audience: self_help
+    is_case_example: true
+
+  - doc_id: va_lwp_workbook
+    file: 17_va_living_with_purpose_workbook.pdf
+    label: "VA Living with Purpose: workbook"
+    source_url: "https://www.mirecc.va.gov/VISN16/docs/Living_With_Purpose.pdf"
+    include_pages: [[4, 37], [39, 53]]
+    doc_group: core
+    audience: self_help
+    is_case_example: false
+    case_example_pages: [[8, 8], [10, 11], [13, 14], [21, 21], [27, 27], [31, 31], [34, 34]]
+
+  - doc_id: va_cbtd_manual
+    file: 18_va_cbt_depression_therapist_manual.pdf
+    label: VA CBT for Depression Therapist Manual
+    source_url: "https://www.mirecc.va.gov/docs/CBT-D_Manual_Depression.pdf"
+    include_pages: [[97, 103], [105, 118], [187, 187], [189, 189]]
+    doc_group: cbt_broad
+    audience: clinician
+    is_case_example: false
+    case_example_pages: [[98, 101], [106, 110], [113, 116]]
+
+  - doc_id: va_cbt_strategies
+    file: 19_va_cbt_strategies_guide.pdf
+    label: VA CBT Strategies Guide
+    source_url: "https://mirecc.va.gov/mirecc/visn16/docs/cbt-strategies-guide.pdf"
+    include_pages: [[9, 9], [33, 35], [37, 42], [44, 47]]
+    doc_group: cbt_broad
+    audience: mixed
+    is_case_example: false
+
+  - doc_id: hap_manual
+    file: 20_hap_eswatini_counsellor_manual.pdf
+    label: Healthy Activity Program (HAP) Counsellor Manual
+    source_url: "https://comdis-hsd.leeds.ac.uk/wp-content/uploads/sites/50/2019/09/Swazi-HAP-training-manual-10122018.pdf"
+    include_pages: [[12, 13], [26, 47], [57, 57], [59, 61]]
+    doc_group: core
+    audience: counsellor
+    is_case_example: false
+
+  - doc_id: cci_bluez
+    file: 21_cci_back_from_the_bluez_02_behavioural_strategies.pdf
+    label: "CCI Back from the Bluez, Module 2: Behavioural Strategies"
+    source_url: "https://www.cci.health.wa.gov.au/~/media/CCI/Consumer%20Modules/Back%20from%20The%20Bluez/Back%20from%20the%20Bluez%20-%2002%20-%20Behavioural%20Strategies.pdf"
+    include_pages: [[2, 10]]
+    doc_group: core
+    audience: self_help
+    is_case_example: false
+
+  - doc_id: abct_factsheet
+    file: 22_abct_behavioral_activation_factsheet.pdf
+    label: ABCT Behavioral Activation Fact Sheet
+    source_url: "https://www.abct.org/wp-content/uploads/2024/04/BehavioralActivation.pdf"
+    include_pages: [[1, 2]]
+    doc_group: core
+    audience: self_help
+    is_case_example: false
