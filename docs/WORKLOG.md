@@ -70,3 +70,15 @@ Blockers / needs user:
 - Docker Desktop install
 - free-tier RPM/RPD check
 - verify the helpline numbers
+
+## 2026-12-23: Autonomous build, Day 1
+State: Building (user: "go, autonomous", merge choice A: Claude merges feature PRs into develop; `main` stays with the user)
+Done:
+- PR #1 plan merged; `.env` small model switched to `gemini-3.5-flash-lite`; Docker 29.9 already installed.
+- Skeleton merged (PR #2): uv + Python 3.12, config, clock, DB schema, `llm.py` (retries, thinking, telemetry, embed cache, FakeBackend), logs.
+- Eval contract merged (PR #3). Generation layer merged (PR #4): prompts, budget, composer, renderer; checked live against Gemini (enum-constrained citations work).
+- On feature/pipeline: analyzer (live-checked on 6 probes: crisis, idiom, medication, jailbreak, facts) and dashboard data layer + page.
+- 4 agents launched in worktrees: ingestion, guardrails, memory, eval-core.
+Findings: Gemini embedding accepts `task_type`; thinking tokens are None when thinking is off; built-in agent worktree isolation refused this repo path, so worktrees are created manually; token lacks `workflow` scope (CI file parked).
+Next: merge agent branches as they report, wire the pipeline, Streamlit UI, scenario test, evals/upgrades, then Docker.
+Needs user: later only `gh auth refresh -s workflow` (optional, for CI), final review and approval of develop -> main.
