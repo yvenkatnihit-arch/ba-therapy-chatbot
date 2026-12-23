@@ -29,7 +29,7 @@ from eval.metrics.stats import wilson_ci
 from eval.suites import retrieval_lib as R
 
 CONFIGS = ["dense+raw", "dense+kb", "hybrid+raw", "hybrid+kb"]
-EXTRA_CONFIGS = ["bm25+raw", "hybrid_stem+raw", "hybrid_stem+kb", "hybrid+cat", "dense+cat"]
+EXTRA_CONFIGS = ["bm25+raw", "hybrid_stem+raw", "hybrid_stem+kb", "hybrid+cat", "dense+cat", "dense+ana", "hybrid+ana"]
 MAX_FALSE_ABSTAIN = 0.05
 STEP = 0.0025
 
@@ -140,7 +140,10 @@ def e4(conn, llm, settings, gold, configs=CONFIGS + EXTRA_CONFIGS) -> tuple[str,
              ("hybrid+raw", "bm25+raw", "bm25 only vs hybrid, raw"),
              ("hybrid+raw", "hybrid+cat", "message + kb_query joined vs raw, hybrid"),
              ("dense+raw", "dense+cat", "message + kb_query joined vs raw, dense"),
-             ("dense+cat", "hybrid+cat", "hybrid vs dense, message + kb_query joined")]
+             ("dense+cat", "hybrid+cat", "hybrid vs dense, message + kb_query joined"),
+             ("dense+raw", "dense+ana", "live pipeline query (message + analyzer kb_query) vs raw, dense"),
+             ("dense+cat", "dense+ana", "analyzer kb_query vs stand-alone rewrite, dense"),
+             ("dense+ana", "hybrid+ana", "hybrid vs dense, live pipeline query")]
     wl_rows, wls = [], {}
     for a, b, label in pairs:
         if a in pq and b in pq:

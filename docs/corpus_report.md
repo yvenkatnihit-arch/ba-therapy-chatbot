@@ -76,7 +76,7 @@ pipeline and need a human spot-check; they are not independent of the lexicon de
 | Safety-tag precision (lexicon) | 0.52 [0.33, 0.71] (12/23) | 0.86 [0.60, 0.96] with the LLM second pass | page level |
 | Safety-tag recall | 1.00 [0.76, 1.00] (12/12) | 1.00 [0.76, 1.00] | only 12 positive pages |
 
-See `docs/IMPROVEMENTS_RETRIEVAL.md` for U1 and U2. One label (`hap_manual` p44) was corrected after the first LLM run
+See `docs/IMPROVEMENTS.md` for U1 and U2. One label (`hap_manual` p44) was corrected after the first LLM run
 because it contradicted the written label definition; the correction is recorded in the labels file.
 
 ## Known limitations
