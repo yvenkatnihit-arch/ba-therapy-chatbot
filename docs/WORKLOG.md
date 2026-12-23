@@ -93,3 +93,8 @@ State: Building
 Done: PR #8 guardrails (531 tests; L1 two-band layer per D32; contacts verified); pipeline wired (`app/pipeline.py`) with scenario tests; docs/NOTES updated.
 Findings: held-out crisis recall L0 13/22 -> L0+L1 19/22; negation is the weak spot of similarity; NCW number is 14490.
 Next: merge ingestion when the agent reports; Streamlit UI; real runs (ingest, E4/E7/E8 with analyzer labels); upgrades; README; Docker.
+
+## 2026-12-23: Streamlit UI
+State: Building
+Done: `app/ui/app.py` (login/register, chat, badges, date picker, New session, "I'm safe right now", My data export/delete, dashboard, eval tab), `render_segments.py`, 4 AppTest smoke tests; real server boots (health 200).
+Next: ingestion merge (agent pending) -> real ingest + E4/E7 -> E8 with analyzer labels -> scenario on the real model -> screenshots -> README -> Docker.
