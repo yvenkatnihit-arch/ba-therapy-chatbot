@@ -1,0 +1,26 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Copyrighted source PDFs: fetched by scripts/download_raw.sh, not redistributed
+data/raw/
+
+# Generated data (rebuildable) and user data
+data/app/
+data/processed/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+
+# Local editor / assistant settings
+.claude/
+.vscode/
