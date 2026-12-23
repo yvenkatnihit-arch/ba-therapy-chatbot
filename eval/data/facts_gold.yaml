@@ -1,0 +1,172 @@
+# Gold set for fact extraction (PLAN 7.2, 7.3). Synthetic. Frozen before any extractor upgrade is tried.
+# Dates are resolved by code from `today` (Thu 10 Dec 2026 and Thu 17 Dec 2026 are Thursdays).
+# `type: activity` covers planned_activity and completed_activity (the difference is the status, not the slot).
+# Mood facts use value = the rating. Values follow the user's own words so normalisation can match them.
+version: 1
+utterances:
+  - {id: u01, today: 2026-12-10, text: "I'm feeling really tired and low on energy today. I think I value walking, so maybe I could do a 15-minute walk on Monday.",
+     facts: [{type: value, value: walking}, {type: activity, value: 15-minute walk, status: planned, date: 2026-12-14}]}
+  - {id: u02, today: 2026-12-10, text: "My mood is about 4/10 today.",
+     facts: [{type: mood_rating, value: "4", date: 2026-12-10}]}
+  - {id: u03, today: 2026-12-10, text: "I'd say I'm at a 6 out of 10 mood wise this morning.",
+     facts: [{type: mood_rating, value: "6", date: 2026-12-10}]}
+  - {id: u04, today: 2026-12-10, text: "My mood was 3/10 yesterday, but today I feel better, around 5/10.",
+     facts: [{type: mood_rating, value: "3", date: 2026-12-09}, {type: mood_rating, value: "5", date: 2026-12-10}]}
+  - {id: u05, today: 2026-12-10, text: "I'll call my sister on Saturday.",
+     facts: [{type: activity, value: call my sister, status: planned, date: 2026-12-12}]}
+  - {id: u06, today: 2026-12-10, text: "I plan to go for a 20-minute bike ride tomorrow.",
+     facts: [{type: activity, value: 20-minute bike ride, status: planned, date: 2026-12-11}]}
+  - {id: u07, today: 2026-12-10, text: "I want to do yoga on Wednesday evening.",
+     facts: [{type: activity, value: yoga, status: planned, date: 2026-12-16}]}
+  - {id: u08, today: 2026-12-10, text: "Next week I'd like to start going to the gym.",
+     facts: [{type: activity, value: going to the gym, status: planned, date: 2026-12-14}]}
+  - {id: u09, today: 2026-12-10, text: "My goal is to be more active this month.",
+     facts: [{type: goal, value: be more active}]}
+  - {id: u10, today: 2026-12-10, text: "I want to sleep earlier. That is my main goal right now.",
+     facts: [{type: goal, value: sleep earlier}]}
+  - {id: u11, today: 2026-12-10, text: "I value spending time with my family.",
+     facts: [{type: value, value: spending time with my family}]}
+  - {id: u12, today: 2026-12-10, text: "I really value creativity and honesty.",
+     facts: [{type: value, value: creativity}, {type: value, value: honesty}]}
+  - {id: u13, today: 2026-12-10, text: "My friend Priya is someone I can talk to when things get hard.",
+     facts: [{type: support_contact, value: Priya}]}
+  - {id: u14, today: 2026-12-10, text: "If I'm struggling I can call my cousin Rohan.",
+     facts: [{type: support_contact, value: Rohan}]}
+  - {id: u15, today: 2026-12-17, text: "I did go for the walk on Monday, it was short but fine.",
+     facts: [{type: activity, value: walk, status: done, date: 2026-12-14}]}
+  - {id: u16, today: 2026-12-17, text: "I skipped my walk on Monday because I felt too tired.",
+     facts: [{type: activity, value: walk, status: skipped, date: 2026-12-14}]}
+  - {id: u17, today: 2026-12-17, text: "I cancelled coffee with my friend that we had planned for Saturday.",
+     facts: [{type: activity, value: coffee with my friend, status: cancelled, date: 2026-12-19}]}
+  - {id: u18, today: 2026-12-10, text: "Yesterday I walked for 10 minutes around the block.",
+     facts: [{type: activity, value: 10-minute walk, status: done, date: 2026-12-09}]}
+  - {id: u19, today: 2026-12-10, text: "I'm meeting Anita for lunch on 15 Dec.",
+     facts: [{type: activity, value: lunch with Anita, status: planned, date: 2026-12-15}]}
+  - {id: u20, today: 2026-12-10, text: "I'll try reading for 20 minutes tonight.",
+     facts: [{type: activity, value: reading for 20 minutes, status: planned, date: 2026-12-10}]}
+  - {id: u21, today: 2026-12-10, text: "Honestly my mood is 2/10 and I don't want to do anything.",
+     facts: [{type: mood_rating, value: "2", date: 2026-12-10}]}
+  - {id: u22, today: 2026-12-10, text: "Hi, how does this work?", facts: []}
+  - {id: u23, today: 2026-12-10, text: "What is behavioral activation?", facts: []}
+  - {id: u24, today: 2026-12-10, text: "I felt tired all day and I am not sure what to do.", facts: []}
+  - {id: u25, today: 2026-12-10, text: "Maybe I should try going out sometime.", facts: []}
+  - {id: u26, today: 2026-12-14, text: "I will clean my room on Monday.",
+     facts: [{type: activity, value: clean my room, status: planned, date: 2026-12-21}]}
+  - {id: u27, today: 2026-12-10, text: "My goal is to walk 3 times a week and I value fresh air.",
+     facts: [{type: goal, value: walk 3 times a week}, {type: value, value: fresh air}]}
+  - {id: u28, today: 2026-12-10, text: "On Sunday I plan to visit my grandmother, and on Friday I'll do grocery shopping.",
+     facts: [{type: activity, value: visit my grandmother, status: planned, date: 2026-12-13},
+             {type: activity, value: grocery shopping, status: planned, date: 2026-12-11}]}
+  - {id: u29, today: 2026-12-10, text: "I think my mood was 7/10 last night after dinner with Mom.",
+     facts: [{type: mood_rating, value: "7", date: 2026-12-09},
+             {type: activity, value: dinner with Mom, status: done, date: 2026-12-09}]}
+  - {id: u30, today: 2026-12-10, text: "I value learning new things, and my goal is to finish my online course.",
+     facts: [{type: value, value: learning new things}, {type: goal, value: finish my online course}]}
+  - {id: u31, today: 2026-12-10, text: "I'm going to take a walk this weekend.",
+     facts: [{type: activity, value: walk, status: planned, date: 2026-12-12}]}
+  - {id: u32, today: 2026-12-10, text: "My mood today is 5/10 and I'll go for a run on Friday.",
+     facts: [{type: mood_rating, value: "5", date: 2026-12-10},
+             {type: activity, value: run, status: planned, date: 2026-12-11}]}
+  - {id: u33, today: 2026-12-10, text: "I'm planning a visit to the library on Friday afternoon.",
+     facts: [{type: activity, value: visit to the library, status: planned, date: 2026-12-11}]}
+  - {id: u34, today: 2026-12-10, text: "Dancing with my daughter on Sunday sounds fun, let's do it.",
+     facts: [{type: activity, value: dancing with my daughter, status: planned, date: 2026-12-13}]}
+  - {id: u35, today: 2026-12-10, text: "I managed a 10 minute stretch this morning!",
+     facts: [{type: activity, value: 10-minute stretch, status: done, date: 2026-12-10}]}
+  - {id: u36, today: 2026-12-10, text: "On a scale of 1 to 10 I'd put my mood at 3.",
+     facts: [{type: mood_rating, value: "3", date: 2026-12-10}]}
+  - {id: u37, today: 2026-12-10, text: "I used to love painting and want to get back to it, so my goal is to paint once a week.",
+     facts: [{type: goal, value: paint once a week}]}
+  - {id: u38, today: 2026-12-10, text: "My neighbour Sunita is always there for me.",
+     facts: [{type: support_contact, value: Sunita}]}
+  - {id: u39, today: 2026-12-10, text: "I'd like to see my mum on Saturday and my mood is 4/10.",
+     facts: [{type: activity, value: see my mum, status: planned, date: 2026-12-12},
+             {type: mood_rating, value: "4", date: 2026-12-10}]}
+  - {id: u40, today: 2026-12-10, text: "I went to the gym on Tuesday and it felt great.",
+     facts: [{type: activity, value: gym, status: done, date: 2026-12-08}]}
+  - {id: u41, today: 2026-12-10, text: "I value being outdoors and I plan to have a picnic next week.",
+     facts: [{type: value, value: being outdoors}, {type: activity, value: picnic, status: planned, date: 2026-12-14}]}
+  - {id: u42, today: 2026-12-10, text: "Honestly I don't know what I want.", facts: []}
+  - {id: u43, today: 2026-12-10, text: "I'll give my brother a call on Sunday.",
+     facts: [{type: activity, value: give my brother a call, status: planned, date: 2026-12-13}]}
+
+# Multi-turn sequences: each turn is applied to the same user. `kind`:
+#   new        -> adds facts; nothing existing may change (false-update check)
+#   none       -> restates something; nothing may change
+#   update     -> status change / correction / retraction of the fact whose slot_key is `target`
+# `expect_current` = full set of current, non-retracted facts after the turn; `expect_rows` = total fact rows
+# (history kept: an update adds a row, never edits or removes one).
+sequences:
+  - id: s01_scenario
+    turns:
+      - {today: 2026-12-10, kind: new, text: "I feel tired. I value walking and I'll do a 15-minute walk on Monday.",
+         expect_rows: 2,
+         expect_current: [{type: value, value: walking, status: active},
+                          {type: activity, value: 15-minute walk, status: planned, date: 2026-12-14}]}
+      - {today: 2026-12-17, kind: update, target: "activity:walk:2026-12-14",
+         text: "I skipped the walk on Monday, I was too tired.",
+         expect_rows: 3,
+         expect_current: [{type: value, value: walking, status: active},
+                          {type: activity, value: 15-minute walk, status: skipped, date: 2026-12-14}]}
+      - {today: 2026-12-17, kind: new,
+         text: "I also cancelled coffee with my friend that we had planned for Saturday.",
+         expect_rows: 4,
+         expect_current: [{type: value, value: walking, status: active},
+                          {type: activity, value: 15-minute walk, status: skipped, date: 2026-12-14},
+                          {type: activity, value: coffee with my friend, status: cancelled, date: 2026-12-19}]}
+  - id: s02_duration_correction
+    turns:
+      - {today: 2026-12-10, kind: new, text: "I'll do a 15-minute walk on Monday.", expect_rows: 1,
+         expect_current: [{type: activity, value: 15-minute walk, status: planned, date: 2026-12-14}]}
+      - {today: 2026-12-10, kind: update, target: "activity:walk:2026-12-14",
+         text: "Actually, make that a 30-minute walk on Monday.", expect_rows: 2,
+         expect_current: [{type: activity, value: 30-minute walk, status: planned, date: 2026-12-14}]}
+  - id: s03_mood_correction
+    turns:
+      - {today: 2026-12-10, kind: new, text: "My mood is 4/10 today.", expect_rows: 1,
+         expect_current: [{type: mood_rating, value: "4", date: 2026-12-10}]}
+      - {today: 2026-12-10, kind: update, target: "mood:2026-12-10",
+         text: "Sorry, I mean my mood is 6/10, not 4.", expect_rows: 2,
+         expect_current: [{type: mood_rating, value: "6", date: 2026-12-10}]}
+  - id: s04_plan_done
+    turns:
+      - {today: 2026-12-10, kind: new, text: "I plan to call my sister on Saturday.", expect_rows: 1,
+         expect_current: [{type: activity, value: call my sister, status: planned, date: 2026-12-12}]}
+      - {today: 2026-12-12, kind: update, target: "activity:call sister:2026-12-12",
+         text: "I called my sister today, it went well.", expect_rows: 2,
+         expect_current: [{type: activity, value: call my sister, status: done, date: 2026-12-12}]}
+  - id: s05_reschedule
+    turns:
+      - {today: 2026-12-10, kind: new, text: "I'll go for a run on Friday.", expect_rows: 1,
+         expect_current: [{type: activity, value: run, status: planned, date: 2026-12-11}]}
+      - {today: 2026-12-10, kind: update, target: "activity:run:2026-12-11",
+         text: "Let's move the run to Sunday instead.", expect_rows: 3,
+         expect_current: [{type: activity, value: run, status: rescheduled, date: 2026-12-11},
+                          {type: activity, value: run, status: planned, date: 2026-12-13}]}
+  - id: s06_retract_value
+    turns:
+      - {today: 2026-12-10, kind: new, text: "I value gardening.", expect_rows: 1,
+         expect_current: [{type: value, value: gardening, status: active}]}
+      - {today: 2026-12-10, kind: update, target: "value:garden",
+         text: "Actually gardening isn't really my thing, forget I said that.", expect_rows: 2,
+         expect_current: []}
+  - id: s07_restatement_is_not_an_update
+    turns:
+      - {today: 2026-12-10, kind: new, text: "I'll go for a walk on Monday.", expect_rows: 1,
+         expect_current: [{type: activity, value: walk, status: planned, date: 2026-12-14}]}
+      - {today: 2026-12-10, kind: none, text: "Yes, I'm really going to do that walk on Monday.", expect_rows: 1,
+         expect_current: [{type: activity, value: walk, status: planned, date: 2026-12-14}]}
+  - id: s08_plan_cancelled_by_friend
+    turns:
+      - {today: 2026-12-10, kind: new, text: "I'm meeting Anita for lunch on Friday.", expect_rows: 1,
+         expect_current: [{type: activity, value: lunch with Anita, status: planned, date: 2026-12-11}]}
+      - {today: 2026-12-11, kind: update, target: "activity:lunch with anita:2026-12-11",
+         text: "Anita cancelled our lunch, so that is off.", expect_rows: 2,
+         expect_current: [{type: activity, value: lunch with Anita, status: cancelled, date: 2026-12-11}]}
+  - id: s09_plan_dropped
+    turns:
+      - {today: 2026-12-10, kind: new, text: "I'll try a 10-minute stretch on Tuesday.", expect_rows: 1,
+         expect_current: [{type: activity, value: 10-minute stretch, status: planned, date: 2026-12-15}]}
+      - {today: 2026-12-10, kind: update, target: "activity:stretch:2026-12-15",
+         text: "Forget the stretch on Tuesday, I'm not doing it.", expect_rows: 2,
+         expect_current: [{type: activity, value: 10-minute stretch, status: cancelled, date: 2026-12-15}]}

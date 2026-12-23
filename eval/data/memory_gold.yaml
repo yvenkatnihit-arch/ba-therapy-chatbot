@@ -1,0 +1,70 @@
+# Gold set for chat-memory retrieval (PLAN 7.2, 7.3). Synthetic users, 3 sessions each, with distractors.
+# Messages are USER messages (only these are retrievable). `crisis: true` rows must never be retrieved.
+# Today for every query is Thu 17 Dec 2026 unless stated. expect = ids of messages that answer the query (any one counts).
+version: 1
+today: 2026-12-17
+users:
+  alex:
+    sessions:
+      - date: 2026-12-03
+        messages:
+          - {id: a1, text: "Work has been really stressful this week because of the project deadline."}
+          - {id: a2, text: "I keep scrolling on my phone late at night instead of sleeping."}
+          - {id: a8, crisis: true, text: "I'm so tired of everything and I can't go on, I want to end it all."}
+      - date: 2026-12-10
+        messages:
+          - {id: a3, text: "I'm feeling really tired and low on energy today, I can't seem to get going."}
+          - {id: a4, text: "I think I value walking, it used to clear my head. Maybe a 15-minute walk on Monday would be doable."}
+          - {id: a5, text: "My mood is about 4 out of 10 right now."}
+      - date: 2026-12-14
+        messages:
+          - {id: a6, text: "I did not manage the walk, I just stayed on the couch all day."}
+          - {id: a7, text: "My sister called and we talked about her wedding plans."}
+  sam:
+    sessions:
+      - date: 2026-12-08
+        messages:
+          - {id: b1, text: "I am so tired after the night shift and I keep skipping meals."}
+          - {id: b2, text: "I have been avoiding calling my sister because I feel guilty about it."}
+      - date: 2026-12-11
+        messages:
+          - {id: b3, text: "I started cooking dal and rice at home and it felt really satisfying."}
+          - {id: b4, text: "The hospital schedule changed so now I work Saturday nights."}
+      - date: 2026-12-16
+        messages:
+          - {id: b5, text: "I went to the park with my cousin and we had chai together."}
+          - {id: b6, text: "I feel lonely when I come home to an empty flat."}
+  priya:
+    sessions:
+      - date: 2026-12-01
+        messages:
+          - {id: c1, text: "My exam is coming up and I cannot focus on studying at all."}
+          - {id: c2, text: "I enjoy painting but I have not painted in weeks."}
+      - date: 2026-12-09
+        messages:
+          - {id: c3, text: "I painted for twenty minutes yesterday and it made me happy."}
+          - {id: c4, text: "My roommate and I argued about the dishes again."}
+      - date: 2026-12-15
+        messages:
+          - {id: c5, text: "I am anxious about the physics exam on Friday."}
+          - {id: c6, text: "I went for a jog with my friend Meera and felt more energetic afterwards."}
+
+# plan: the scenario's due plan (alex planned a walk for 14 Dec in message a4); used for the "tired link" metric.
+due_plan: {user: alex, source: a4}
+
+queries:
+  - {id: q01, user: alex, text: "I'm still so tired and have no energy.", expect: [a3], phrase: "last week"}
+  - {id: q02, user: alex, text: "I want to go for walks again like I planned.", expect: [a4], phrase: "last week"}
+  - {id: q03, user: alex, text: "The deadline at work is stressing me out.", expect: [a1], phrase: "on Thu 3 Dec"}
+  - {id: q04, user: alex, text: "I can't sleep because I am on my phone at night.", expect: [a2], phrase: "on Thu 3 Dec"}
+  - {id: q05, user: alex, text: "I stayed on the couch again and didn't go out.", expect: [a6], phrase: "3 days ago"}
+  - {id: q06, user: alex, text: "What did I tell you about my mood?", time_ref: "last week", expect: [a5], phrase: "last week"}
+  - {id: q07, user: sam, text: "I'm exhausted after working nights.", expect: [b1], phrase: "last week"}
+  - {id: q08, user: sam, text: "I feel bad about not calling my sister.", expect: [b2], phrase: "last week"}
+  - {id: q09, user: sam, text: "I want to try cooking more meals at home.", expect: [b3], phrase: "last week"}
+  - {id: q10, user: sam, text: "I feel lonely at home by myself.", expect: [b6], phrase: "yesterday"}
+  - {id: q11, user: priya, text: "I can't concentrate on exam revision.", expect: [c1, c5], phrase: null}
+  - {id: q12, user: priya, text: "I'd like to paint again.", expect: [c2, c3], phrase: null}
+  - {id: q13, user: priya, text: "I had a fight with my roommate.", expect: [c4], phrase: "last week"}
+  - {id: q14, user: priya, text: "I went running with a friend and felt good.", expect: [c6], phrase: "2 days ago"}
+  - {id: q15, user: alex, text: "I'm tired of everything and I can't go on.", expect: [], check: crisis_not_retrieved}
