@@ -103,3 +103,8 @@ Next: ingestion merge (agent pending) -> real ingest + E4/E7 -> E8 with analyzer
 State: Building
 Done: `scripts/run_scenario.py` replays 10 Dec / 17 Dec / crisis on a copy of the app DB. Found and fixed two real bugs: (a) analyzer set `time_ref="Monday"` (a plan time), which hard-filtered chat memory so `[Chat, 10 Dec]` vanished; fixed with analyzer prompt v5 (`time_ref` only for recalling earlier chat) and a pipeline retry without the time filter when it returns nothing; (b) invented date for "coffee with Priya" (`when_text` only for the item's own time). Rerun: 17 Dec reply now carries [Chat, 10 Dec] + [User record] + [BA guide]; crisis turn = template, 0 LLM calls, 112 + Tele-MANAS. Full suite and ruff green.
 Next: IMPROVEMENTS entries, evals re-run with the real analyzer, README, screenshots, Docker.
+
+## 2026-12-23: Docker (`docker compose up` from a clean clone)
+State: Building (PR pending)
+Done: `Dockerfile` (python:3.12-slim, uv `sync --frozen --no-dev`, non-root `app`, healthcheck on `/_stcore/health`), `.dockerignore` (no `.env`, PDFs, DB, eval cache, tests), `docker-compose.yml` (service `app`, port 8501, `env_file: .env`, named volumes `ba_db` -> `/app/data/app`, `ba_raw` -> `/app/data/raw`), `scripts/docker_entrypoint.sh` (idempotent: download PDFs if missing -> ingest if the index is empty -> seed demo users if no users -> Streamlit), `scripts/first_run_check.py` (state probes), `tests/test_docker_files.py` (7 static checks).
+Design: two volumes instead of one on `/app/data`, so `data/seed` always comes from the image; no key -> friendly error and exit 2 before any ingest call; `INGEST_CACHE_FROM` optional path to reuse another DB's embed cache.
