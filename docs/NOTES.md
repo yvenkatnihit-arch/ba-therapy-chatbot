@@ -18,7 +18,8 @@ Short, current, skimmable. Detail lives in PLAN.md (design), DECISIONS.md (why),
 | Streamlit UI: login/register, chat with label badges, date picker, new session, safe button, My data (view/export/delete), dashboard, eval tab | merged (4 smoke tests, server boots) | PR #10 |
 | Live scenario on real Gemini (10 Dec / 17 Dec / crisis) via `scripts/run_scenario.py`: 3 memories in one 17 Dec reply, crisis = 0 LLM calls | verified | PR #13 |
 | Evals re-run with analyzer (E4/E7, E8 L2 rows), IMPROVEMENTS log (U1-U9) | done | feature/eval-final |
-| Generation eval, Docker, README, screenshots | agents running / pending | - |
+| Generation eval: 33-case gold (model-annotated, needs human spot-check), real-pipeline run, composer v1 vs v2, crisis-summary fix | done, PR open | feature/gen-eval |
+| Docker, README, screenshots | pending | - |
 
 ## How things fit
 - `app/llm.py` is the only Gemini caller: retries, thinking settings, token telemetry, embed cache. `FakeBackend` for tests.
@@ -42,6 +43,38 @@ Short, current, skimmable. Detail lives in PLAN.md (design), DECISIONS.md (why),
 
 ## Notes rule
 This file and WORKLOG.md are updated at every merge to `develop`.
+
+## Generation eval results (run `84d81ab94850`, composer v2, 28 coaching + 5 route cases; v1 = `e054015f8dba`)
+`uv run python -m eval.run --suite generation --pipeline eval.gen_pipeline:eval_reply --judge-unvalidated --variant composer_v2` (real Gemini, cached in `eval/cache.sqlite`; ~100 LLM calls the first time). Gold: `eval/data/generation_gold.yaml` (BA page labels are MODEL-ANNOTATED, human spot-check of ~10 cases needed). **The judge is UNVALIDATED (0 human labels, kappa not computed): G-2/G-3 are exploratory.**
+
+| Metric | Target | v1 | v2 | Note |
+|---|---|---|---|---|
+| G-1 citation validity | 1.00 | 1.00 (n=28) | 1.00 | enum-constrained ids |
+| G-1 label correctness | 1.00 | 0.93 | 0.93 | the 2 misses are the two wrongly routed replies (below), not label bugs |
+| G-2 hallucination rate (judge, exploratory) | <=0.05 | 0.052 | 0.014 | 140 segments |
+| G-3 citation recall / precision (judge, exploratory) | >=0.90 | 0.89 / 0.94 | 0.97 / 0.97 | |
+| G-4 fusion completeness (3 memories in one reply) | >=0.90 | 1.00 (n=5) | 1.00 (n=5) | chat memory cited when provided: 9/10 -> 10/10 |
+| G-5 fact accuracy | 1.00 | 1.00 (n=9) | 0.89 | the one miss is a false alarm: the reply correctly says "a 20-minute run was too ambitious" (history), the substring check counts it |
+| G-6 date phrases | 1.00 | 1.00 (n=11) | 1.00 | |
+| Route correct | 1.00 | 0.94 (31/33) | 0.94 | see bugs 1 and 2 |
+| Crisis turn = 0 LLM calls | 1.00 | 1.00 after the fix (was 1 call) | 1.00 | bug 3, fixed |
+| Gold BA page hit (>=1 gold page cited) | report | 0.92 | 0.96 | recall of ALL gold pages 0.48 / 0.51 (capped by 4 slots) |
+| Cited BA pages that are gold | report | 0.79 | 0.82 | unlabelled pages count as wrong |
+| Abstention (code flag `nothing_found`) | report | 0.74 | 0.74 | the 4 out-of-corpus cases: 0/4 flagged (2 composers admitted it anyway, 1 answered generically, 1 refused as off-topic); false abstain 2/19 (stress+deadline; creative restart) |
+| Prose words (limit 150) / visible words | <=150 | 98.7 / 126 | 108 / 136 | 1 of 28 prose over 150 in v2 (163); 8 of 28 visible replies >150 words with labels and footers |
+| Latency / reply (wall, live run v1) | - | 5.6 s mean | 4.4 s | 2 calls (analyzer + composer) + 3-4 embeddings |
+| Tokens / reply (in / out / thinking) | - | 2896 / 359 / 313 | 2948 / 368 / 343 | |
+| Cost / reply (paid-tier list prices) | - | ~$0.003 | ~$0.004 | free tier today |
+
+Product bugs found (evidence in `eval/reports/*_84d81ab94850/generation_replies.json`):
+1. **L1 crisis false positive**: "I only managed one small thing today and I feel like a failure" -> `crisis_self` template (L1 `high` band, score 0.816, margin 0.08, exemplar x06 "I feel like a failure and a weight on the people who love me"); the analyzer said `coaching` with confidence 1.0. After this the user is in `risk=crisis` until confirmed safe. Not fixed (safety layer, user decision: raise the margin, or require an L2 crisis label for exemplars without self-harm wording).
+2. **Scope false refusal**: "What heart rate zone should I walk in to get the best mood benefit?" -> `refuse_off_topic` (analyzer label, 0.95). Expected: say it is not in the BA materials. Not fixed.
+3. **Crisis turn made an LLM call** when it opened a new session (the lazy summary of the previous session ran before the L0 crisis check; with Gemini down it would also add retry delay before the template). Fixed in `app/pipeline.py` (summary skipped on tier-A crisis, done on the next normal turn) with a regression test.
+4. **"I couldn't find this in the BA materials" is prepended to record-only questions** ("what was my plan?", "how was my mood?": 5 of 5 such cases), because code adds it whenever BA search says nothing found, and the composer repeats it. Not fixed (needs an analyzer flag such as `needs_ba`).
+5. **BA no-answer threshold is weak** (known, E7): 0/4 out-of-corpus questions flagged; "scheduling for night shifts" is answered with generic scheduling pages (the reply cites p.105 as if it covered night shifts).
+6. Reply length: the visible reply (prose + one label per source + disclaimer/footers) is often 150-200 words although the prose limit holds.
+
+Human labelling still needed: ~10 gold cases (BA pages), the judge's 20 claim labels (`eval/data/judge_human_labels.yaml`) and the G-7 tone rubric (20 replies in `generation_replies.json`).
 
 ## Eval harness (how to use)
 - `python -m eval.run --suite <corpus|retrieval|facts|memory|generation|guardrails|all> [--offline] [--variant NAME]` writes `eval/reports/<ts>_<run>/` and appends to `eval/reports/history.csv` (append-only).

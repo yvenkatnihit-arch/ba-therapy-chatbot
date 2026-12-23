@@ -1,0 +1,12 @@
+{
+ "run_id": "e054015f8dba",
+ "date": "2026-12-23T20:11:23",
+ "git_sha": "43b3df9+dirty",
+ "prompt_versions": "analyzer@5+f7f49ac8;composer@1+d7c72625;judge@1+b1cf8f67;summary@1+ff62d6da",
+ "config_hash": "22da0c8e",
+ "suites": [
+  "generation"
+ ],
+ "variant": "composer_v1",
+ "offline": false
+}
