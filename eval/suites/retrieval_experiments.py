@@ -139,7 +139,8 @@ def e4(conn, llm, settings, gold, configs=CONFIGS + EXTRA_CONFIGS) -> tuple[str,
              ("hybrid+kb", "hybrid_stem+kb", "stemming vs plain, hybrid kb"),
              ("hybrid+raw", "bm25+raw", "bm25 only vs hybrid, raw"),
              ("hybrid+raw", "hybrid+cat", "message + kb_query joined vs raw, hybrid"),
-             ("dense+raw", "dense+cat", "message + kb_query joined vs raw, dense")]
+             ("dense+raw", "dense+cat", "message + kb_query joined vs raw, dense"),
+             ("dense+cat", "hybrid+cat", "hybrid vs dense, message + kb_query joined")]
     wl_rows, wls = [], {}
     for a, b, label in pairs:
         if a in pq and b in pq:
@@ -149,7 +150,7 @@ def e4(conn, llm, settings, gold, configs=CONFIGS + EXTRA_CONFIGS) -> tuple[str,
     for qt in R.QTYPES:
         ids = {g.id for g in gold if g.qtype == qt}
         rows = []
-        for a, b, label in pairs[:4] + pairs[-2:]:
+        for a, b, label in pairs[:4] + pairs[-3:]:
             rows.append(_wl_row(label, R.win_loss({i: v for i, v in pq[a].items() if i in ids},
                                                   {i: v for i, v in pq[b].items() if i in ids})))
         txt += [f"\n#### win/loss within {qt}", _table(rows, WL_HEADER)]
