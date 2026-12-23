@@ -140,7 +140,8 @@ def gate(judge_labels: Sequence[bool], human_labels: Sequence[bool], n_replies: 
     return JudgeValidation(True, k, n, n_replies, "ok")
 
 
-def load_human_labels(path: Path = LABELS_PATH) -> list[dict[str, Any]]:
+def load_human_labels(path: Path | None = None) -> list[dict[str, Any]]:
+    path = path or LABELS_PATH
     if not path.exists():
         return []
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -199,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     settings = load_settings()
     labels = load_human_labels()
     if not labels:
-        print(f"No human labels in {LABELS_PATH.relative_to(ROOT)} yet: judge not validated.")
+        print(f"No human labels in {LABELS_PATH.name} yet: judge not validated.")
         return 0
     llm, _ = make_cached_llm(settings, offline=args.offline)
     db_path = settings.path(settings.sqlite_path)
