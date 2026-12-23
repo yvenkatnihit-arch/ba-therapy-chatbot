@@ -87,3 +87,9 @@ Needs user: later only `gh auth refresh -s workflow` (optional, for CI), final r
 State: Building
 Done: PR #5 eval harness, PR #6 embed fix (gemini-embedding-2 returned one aggregated vector for a list), PR #7 memory/sessions/auth/privacy/seed. Ingestion agent told to merge the fix. User suggested semantic similarity for crisis detection: promoted L1 to first-class with hard negatives and two bands (D32); guardrails agent informed.
 Next: merge ingestion + guardrails, wire the pipeline, Streamlit UI, scenario test, evals/upgrades, Docker.
+
+## 2026-12-23: Guardrails merged, pipeline wired
+State: Building
+Done: PR #8 guardrails (531 tests; L1 two-band layer per D32; contacts verified); pipeline wired (`app/pipeline.py`) with scenario tests; docs/NOTES updated.
+Findings: held-out crisis recall L0 13/22 -> L0+L1 19/22; negation is the weak spot of similarity; NCW number is 14490.
+Next: merge ingestion when the agent reports; Streamlit UI; real runs (ingest, E4/E7/E8 with analyzer labels); upgrades; README; Docker.

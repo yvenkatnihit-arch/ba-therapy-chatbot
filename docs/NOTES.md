@@ -8,13 +8,15 @@ Short, current, skimmable. Detail lives in PLAN.md (design), DECISIONS.md (why),
 | Skeleton: config, clock, db schema, llm wrapper, logs, shared types | merged | PR #2 |
 | Eval contract (`Metric`, `EvalContext`) | merged | PR #3 |
 | Generation: versioned prompts, token budget, composer, renderer, telemetry | merged, verified live | PR #4 |
-| Analyzer (safety-first small-model call, split fact schema) | committed on feature/pipeline | pending PR |
-| Observability dashboard (data layer + Streamlit page) | committed on feature/pipeline | pending PR |
+| Analyzer (safety-first small-model call, split fact schema) | merged with pipeline | PR #9 |
+| Observability dashboard (data layer + Streamlit page) | merged with pipeline | PR #9 |
 | Ingestion + BA retrieval | agent running | feature/ingestion |
-| Guardrails (L0/L1/policy/templates/output checks) | agent running | feature/guardrails |
+| Guardrails: L0 regex, L1 semantic bands, policy, templates, output checks, E8 suite (531 tests) | merged | PR #8 |
 | Memory: dates, append-only facts, sessions/resume/lazy summary, chat search, auth, privacy delete, seed (246 tests) | merged | PR #7 |
 | Eval harness: run, compare, cache, judge (kappa gate), stats, generation suite, rubric | merged (67 tests) | PR #5 |
-| Pipeline wiring, Streamlit chat UI, scenario test, Docker | not started | - |
+| Pipeline wiring + scenario tests (7 pass: 3 memories in one reply, crisis = 0 LLM calls, fail-safe, duplicate turn, nothing-found, medication refusal, no text in logs) | merged | PR #9 |
+| Streamlit chat UI, My data, login | next | feature/ui |
+| Real-data runs: ingest, E4/E7/E8 with analyzer, upgrades, README, Docker | pending | - |
 
 ## How things fit
 - `app/llm.py` is the only Gemini caller: retries, thinking settings, token telemetry, embed cache. `FakeBackend` for tests.
@@ -55,3 +57,17 @@ This file and WORKLOG.md are updated at every merge to `develop`.
 - Known limit: `embed_cache` rows for LLM-derived queries are not purged on delete (hold hashes + vectors, no text).
 - Crisis similarity (L1) is now first-class: see PLAN section 6, D32.
 - Embedding bug found and fixed: gemini-embedding-2 aggregates a plain list into one vector; one Content per text (D33).
+
+## Guardrails facts
+- Layers: L0 regex (tier A = crisis, tier B needs L2), L1 embedding bands (high >= 0.80 and margin >= 0.02 acts like tier A; mid >= 0.74 forces elevated and needs L2), L2 analyzer label. Only code lowers risk.
+- Held-out (22 crisis, 7 benign): L0 13/22, L1 high 16/22, L0+L1 19/22 (0.86, CI 0.67-0.95), analyzer-down mode 21/22 with 1/7 FPR. L0+L2 rows are filled by the E8 run once real analyzer labels exist. With n=22 we do not claim 0 misses.
+- Disclosure: two general L0 bugs were fixed after the first held-out run (h14, h25 slightly optimistic).
+- Negation is the weak spot of similarity ("I don't want to die" scores high); hard negatives + margin + mid band handle it on dev.
+- Contacts verified 2026-12-23: Tele-MANAS 14416, 112, Women Helpline 181, Childline 1098; NCW own number is 14490.
+- Crisis/refusal/fail-safe replies are code templates; abuse -> elevated (footer afterwards); crisis_self/others -> risk crisis (template every later reply until confirmed safe or 24h rule).
+
+## Pipeline facts
+- `app/pipeline.py: Pipeline.handle_turn(conn, user_id, text, client_turn_id)` -> `Turn`. Per coaching turn: 2 LLM calls (analyzer, composer) and 4 embeddings (message, memory_query, kb_query, assistant reply). Crisis via L0: 0 calls.
+- Analyzer and message embedding run in parallel (analyzer uses its own DB connection for telemetry).
+- Output check failure replaces the reply with a template; composer failure -> fail_safe (or crisis template if risk is not none).
+- Code adds the "couldn't find this in the BA materials" sentence when retrieval says nothing found, and a date clarification when a date could not be resolved.
