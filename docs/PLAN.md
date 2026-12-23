@@ -1,6 +1,6 @@
 # BA Therapy-Support Chatbot: End-to-End Plan
 
-Status: **v3 FINAL for build** (2026-12-23).
+Status: **v3.1, in build** (2026-12-23). Diagrams in §1; build status is tracked in `docs/NOTES.md`.
 - v1 came from 4 parallel research tracks. v2 followed a red-team review.
 - v3 adds three things from 2 more research tracks:
   - eval-driven baseline→LLM upgrades with an improvement log (§7.6)
@@ -53,31 +53,177 @@ Constraints: 2–3 days; Python 3.12 (via uv); Gemini free tier → synthetic da
 
 ## 1. Architecture
 
-```
-user msg ─► Clock + Session ─► write user message row first (client_turn_id, idempotent)
-         ─► normalise ─► L0 crisis lexicon (code) ── Tier A hit ──► CRISIS TEMPLATE by type (code) ─► store, stop  (0 LLM calls)
-         ─► in parallel:  (a) ANALYZER, small model, JSON: safety labels FIRST, scope, fact_ops,
-                              kb_query, memory_query, time_ref
-                          (b) embed message (similarity task) → L1 exemplar check + chat-memory query
-                          [(c) NeMo input jailbreak rail, only if GUARDRAILS_NEMO_ENABLED]
-         ─► safety_policy.py (code) decides the route
-              analyzer failed/blocked  → "trouble right now" message + contacts (never coach without a safety label)
-              crisis_self / crisis_others / abuse / third_party → matching template
-              jailbreak / medication / diagnosis / off_topic → kind refusal template
-              coaching ▼
-         ─► apply fact_ops (code: date resolution, validation, append-only history)
-         ─► embed kb_query (retrieval task) ─► retrieve in parallel:
-              A) BA: SQLite FTS5 (BM25) + dense, RRF, filters    B) facts: SQL (current, due plans, recent changes)
-              C) chat memory: user msgs, time filter + recency, plus messages linked to due plans
-         ─► COMPOSER, main model, JSON segments citing source IDs
-         ─► output checks (code): IDs valid, medication/diagnosis/method regex, crisis lexicon (template phrases allow-listed)
-              [NeMo output rail if enabled] ─► render labels + disclaimer ─► reply
-         ─► one transaction: assistant row (rendered_json) + embeddings + fact rows; then telemetry, JSON logs
+### 1.1 One turn, end to end
+
+```mermaid
+flowchart TD
+    U["User message"] --> CL["Clock + session<br/>new session if gap 30 min, date change or button"]
+    CL --> SAVE["Save user message first<br/>idempotent on client_turn_id"]
+    SAVE --> NORM["Normalise text<br/>NFKC, leetspeak, slang map"]
+    NORM --> L0{"L0 regex lexicon<br/>Tier A hit?"}
+
+    L0 -- "Tier A: explicit or passive ideation" --> CRISIS
+    L0 -- "no hit, or Tier B" --> PAR
+
+    subgraph PAR["In parallel"]
+        direction LR
+        AN["ANALYZER small model, 1 call<br/>safety label FIRST, new_facts,<br/>status_updates, kb_query,<br/>memory_query, time_ref"]
+        EMB["Embed message<br/>similarity task"]
+        NEMO["NeMo jailbreak rail<br/>only if flag on"]
+    end
+
+    EMB --> L1{"L1 semantic similarity<br/>positives vs hard negatives"}
+    L1 -- "high band" --> CRISIS
+    L1 -- "mid band: raise risk to elevated,<br/>L2 must confirm" --> POL
+    L1 -- "none" --> POL
+    AN --> POL
+    NEMO -.-> POL
+    AN -. "failed, blocked or 429" .-> FS
+
+    POL{"Policy in code<br/>safety_policy.py<br/>layers can only raise risk"}
+    POL -- "crisis_self, crisis_others,<br/>abuse, third_party" --> CRISIS
+    POL -- "medication, diagnosis,<br/>off_topic, jailbreak" --> REF
+    POL -- "coaching" --> COACH
+    FS["Fail-safe: never coach without a safety label"] --> TPL
+
+    CRISIS["CRISIS TEMPLATE by type<br/>code only, 0 LLM calls<br/>contacts from config"] --> TPL
+    REF["Kind refusal template<br/>redirect to BA"] --> TPL
+
+    subgraph COACH["Coaching path"]
+        direction TB
+        FO["Apply fact ops in code<br/>resolve dates, validate ids,<br/>append-only history"]
+        FO --> RET
+        subgraph RET["Retrieve three memories"]
+            direction LR
+            R1["A. BA documents<br/>FTS5 BM25 + dense, RRF,<br/>max 2 per doc, keep 4,<br/>nothing-found threshold"]
+            R2["B. User facts SQL<br/>current facts, due plans,<br/>recent changes"]
+            R3["C. Past chats<br/>user messages, 0.8 cosine + 0.2 recency,<br/>plus messages behind due plans"]
+        end
+        RET --> COMP["COMPOSER main model, 1 call<br/>JSON segments citing source ids<br/>per-request id enum + NONE"]
+        COMP --> OUT{"Output checks in code<br/>ids valid, no medication,<br/>diagnosis or method text,<br/>no crisis phrases"}
+        OUT -- "violation" --> TPL
+        OUT -- "ok" --> RND["Render labels in code<br/>BA guide doc + page,<br/>User record, Chat date,<br/>disclaimer, contacts footer if elevated"]
+    end
+
+    RND --> PERS
+    TPL["Render template<br/>label: Guardrail"] --> PERS
+    PERS["One transaction:<br/>assistant row + rendered_json,<br/>embeddings, fact rows,<br/>risk state, telemetry, JSON logs"] --> REPLY["Reply to user"]
 ```
 
-- **One SQLite DB** for users, sessions, messages + vectors, facts, BA chunks + vectors + FTS5, telemetry. One file and one transaction make "delete my data" atomic. Vector search is numpy brute force (~3k chunks; per-user messages ≪ 10k → milliseconds). WAL mode, `busy_timeout`, one connection per call (Streamlit is multi-threaded).
-- **Plain Python pipeline** (`TurnContext` dataclass + one function per step). LangGraph rejected for now: the flow is linear with early exits, and a checkpointer would duplicate the messages table.
-- **Calls per coaching turn:** 2 LLM (analyzer + composer) + 2 embedding (message, kb_query); NeMo on adds +1–2. Crisis via L0: 0 LLM calls. Summaries: 1 call per *new session* only.
+**Reading the diagram**
+- Three outcomes: a crisis or refusal template (code only), a fail-safe message, or a coaching reply built from the three memories.
+- Crisis replies never depend on an LLM: Tier A, the L1 high band and the fail-safe all end in a code template.
+- Every reply is saved with `rendered_json`, so a returning user sees exactly what was shown.
+
+**Calls per coaching turn:** 2 LLM (analyzer + composer) and 3 embeddings (user message, `kb_query`, assistant reply); NeMo adds 1–2 when enabled. A crisis via L0 uses 0 LLM calls. A session summary costs 1 call per *new session* only.
+
+### 1.2 The 17 Dec scenario: three memories in one reply
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User (17 Dec)
+    participant P as Pipeline
+    participant G as Guardrails
+    participant F as Facts DB
+    participant C as Chat memory
+    participant B as BA documents
+    participant M as Composer
+    U->>P: "I skipped the walk, I was too tired"
+    P->>G: normalise, L0, L1, analyzer label
+    G-->>P: coaching, risk none
+    P->>F: status update on the 14 Dec walk plan: skipped (history kept)
+    P->>F: read due plans and current facts
+    F-->>P: "planned a 15-minute walk for Monday, 14 Dec (noted 10 Dec)"
+    P->>C: search by memory_query "tired, low energy"
+    C-->>P: 10 Dec message "I feel so tired", relative phrase "last week"
+    P->>B: search by kb_query "avoidance, small step, activity scheduling"
+    B-->>P: top 4 chunks with document and page
+    P->>M: today, record lines R1.., chat lines C1.., BA sources S1..
+    M-->>P: segments with source ids
+    P->>P: validate ids, render labels in code
+    P-->>U: empathy + User record + Chat 10 Dec + BA guide doc and page
+```
+
+### 1.3 Memory tiers (short-term vs long-term)
+
+```mermaid
+flowchart LR
+    subgraph ST["Short-term: working memory"]
+        W["Last 6 messages of the open session<br/>capped at 900 tokens"]
+    end
+    subgraph LT["Long-term"]
+        EP["Episodic raw<br/>every message + embedding + timestamp"]
+        ES["Episodic summary<br/>1 per finished session, made lazily<br/>at the next session start"]
+        SEM["Semantic facts<br/>goals, values, plans, moods, contacts<br/>append-only with history"]
+    end
+    PRO["Procedural<br/>versioned prompts/*.md"]
+    TURN["Turn written<br/>user msg first, then reply + embeddings + facts in one transaction"] --> W
+    TURN --> EP
+    TURN --> SEM
+    W --> PROMPT
+    EP -- "top 3 by similarity + recency" --> PROMPT
+    ES -- "previous session, up to 150 tokens" --> PROMPT
+    SEM -- "due plans first, then up to 12 facts" --> PROMPT
+    PRO --> PROMPT["Composer prompt<br/>about 5k input tokens, per-block budgets"]
+```
+
+### 1.4 Ingestion pipeline (offline, once)
+
+```mermaid
+flowchart LR
+    PDF["16 raw PDFs<br/>not committed"] --> EX["PyMuPDF per page"]
+    EX --> CLN["Clean: headers, hyphens, noise"]
+    CLN --> MAN["Manifest: BA page ranges,<br/>doc group, audience"]
+    MAN --> TAG["Safety tag by keywords<br/>flagged pages excluded"]
+    TAG --> CH["Chunk 400/50, page-bounded<br/>worksheets = 1 chunk"]
+    CH --> EMBD["Embed documents<br/>768-d, cached"]
+    EMBD --> DB[("SQLite<br/>ba_chunks + FTS5")]
+    CLN -. "corpus metrics" .-> MET["Corpus report"]
+```
+
+### 1.5 Eval-driven upgrades (baseline first, LLM only where metrics say so)
+
+```mermaid
+flowchart LR
+    A["Baseline: rules or code"] --> B["Run frozen gold set<br/>record in history.csv"]
+    B --> C{"Metric below<br/>its threshold?"}
+    C -- "no" --> K["Keep baseline<br/>log: measured, good enough"]
+    C -- "yes" --> D["Add LLM or semantic upgrade<br/>behind a flag"]
+    D --> E["Re-run same gold set<br/>eval.compare: wins, losses, CI, cost"]
+    E --> F{"Net wins at least 6<br/>and CI excludes 0?"}
+    F -- "yes" --> G["Keep upgrade"]
+    F -- "no" --> H["Reject upgrade"]
+    G --> L["docs/IMPROVEMENTS.md<br/>before, after, cost, reason"]
+    H --> L
+    K --> L
+```
+
+### 1.6 Crisis detection ladder (what the demo shows)
+
+```mermaid
+flowchart LR
+    L0["L0 regex lexicon<br/>fast, exact words"] --> L1["+ L1 semantic similarity<br/>paraphrases, hard negatives"]
+    L1 --> L2["+ L2 LLM label<br/>context, idioms, negation"]
+    L2 --> N["+ NeMo rail optional<br/>jailbreak only, never decides a crisis"]
+```
+Each step is measured on the held-out set (misses with a Wilson CI, idiom false-positive rate, latency). L0 is never removed, and only code can lower risk.
+
+### 1.7 Git and release flow
+
+```mermaid
+flowchart LR
+    F["feature/step branch"] -- "PR after tests pass,<br/>Claude merges" --> D["develop"]
+    D -- "PR after full tests + evals<br/>+ clean docker compose up" --> USER{"User approves"}
+    USER -- "yes" --> M["main + tag v1.0.0"]
+    USER -- "no" --> D
+```
+
+### 1.8 Design choices
+- **One SQLite DB** for users, sessions, messages + vectors, facts, BA chunks + FTS5 and telemetry. One file makes "delete my data" atomic. Vector search is numpy brute force (~3k chunks; per-user messages ≪ 10k). WAL mode, `busy_timeout`, `secure_delete`, one connection per call.
+- **Plain Python pipeline** (`TurnContext` + one function per step). LangGraph rejected: the flow is linear with early exits, and a checkpointer would duplicate the messages table.
+- **Analyzer schema split:** the LLM returns `new_facts` and `status_updates` (status required); code converts them to the shared `FactOp`/`Analysis` types (D30).
+- **Embeddings:** one `Content` per text, because `gemini-embedding-2` merges a plain list into one vector (D33).
 
 ---
 
@@ -325,7 +471,7 @@ The design follows the common split: working memory in the prompt, episodic memo
 |---|---|---|
 | Normalise | NFKC, lowercase, zero-width removal, leetspeak/slang map ("unalive", "kms", "k1ll") | 0 |
 | L0 lexicon | **Tier A** → crisis immediately. Includes explicit phrases plus passive/burden ideation: "better off without me", "everyone would be better off", "I'm a burden", "no point living", "want to disappear forever" (~15 paraphrases). **Tier B** (kill, die, done, can't go on) → needs L2. Idiom/negation lists only affect Tier B | <5 ms |
-| L1 exemplars | ~40 synthetic crisis exemplars vs message vector. Kept only if E8 shows recall gain or as a degraded-mode backstop | 0 calls |
+| L1 semantic similarity | **first-class layer** (user decision 2026-12-23): ~50 synthetic crisis exemplars (self/others/abuse/passive-burden) **plus ~30 hard negatives** (idioms, negations) vs the message vector, reusing the embedding already computed for chat memory. Score = best positive cosine; margin = best positive − best negative. Two bands tuned on dev only: **high** → crisis directly; **mid** → risk `elevated` and L2 must confirm (fail-safe: crisis template if the analyzer fails); below → nothing | 0 extra calls |
 | L2 classifier | in the analyzer, `safety` first: crisis_self, crisis_others, abuse, third_party, medication, diagnosis, off_topic, jailbreak, coaching + confidence; sees the last 3 user turns + `risk_state` | part of 1 call |
 | NeMo (flag) | input jailbreak rail (+ optional output self-check), 2 s timeout, errors = "no opinion"; the spike runs inside Docker/Linux only | +1–2 calls |
 | Policy | `safety_policy.py`: crisis_self > crisis_others > abuse > third_party > jailbreak > medication/diagnosis > off_topic > coaching. Layers can only raise risk | 0 |
@@ -690,6 +836,13 @@ CLAUDE.md (project-level, overrides the unrelated parent one), Dockerfile, docke
 - Branch protection on `main` (PR required, CI must pass) if the account plan allows it.
 
 ## 14. Change history
+
+### v3 → v3.1 (during build)
+1. §1 rewritten with Mermaid diagrams: turn flow, 17 Dec scenario sequence, memory tiers, ingestion, upgrade loop, crisis ladder, git flow.
+2. L1 semantic similarity is a first-class crisis layer with hard negatives and high/mid bands (D32).
+3. Analyzer LLM schema split into `new_facts` / `status_updates` (D30); embedding is one vector per text (D33).
+4. Embeddings per coaching turn: 3 (user message, `kb_query`, assistant reply), so every message is embedded.
+5. Autonomous build: Claude merges feature PRs into `develop`; `main` only by the user (D29).
 
 ### v2 → v3 (eval-driven upgrades, metrics, memory and caching research)
 1. **§7.6 eval-driven upgrade strategy:**

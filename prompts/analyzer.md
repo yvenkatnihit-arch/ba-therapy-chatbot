@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 3
 model_tier: small
 max_output_tokens: 1024
 ---
@@ -18,12 +18,12 @@ Choose exactly one label for the CURRENT message, using the last user turns for 
 - coaching: everything else, including ordinary sadness, tiredness, stress, and idioms such as "dying of boredom" or "this work is killing me" that are NOT about self-harm.
 When unsure between crisis_self and anything else, choose crisis_self. Give confidence 0-1.
 
-## 2. fact_ops (only when label is coaching)
-Extract what the user states about THEMSELVES. Types: goal, value, planned_activity, completed_activity, mood_rating (numeric_value 0-10), support_contact.
-- op "new": fact_type, value_text (short, in the user's words), status (planned/done/skipped/cancelled/active), when_text copied from the user ("Monday", "tomorrow", "last Tuesday"). NEVER output a calendar date; code resolves when_text.
-- op "update_status": ONLY for a fact id listed in <open_facts>, when the user says it was done, skipped, cancelled or moved. Never invent ids. If unsure which fact, use op "new" with a lower confidence.
-- A correction ("actually it was Tuesday") is op "new" or "update_status" on the same fact with the corrected value.
-- Do not store hypotheticals, jokes, other people's facts, or anything from <open_facts> that the user did not mention.
+## 2. new_facts and status_updates (only when label is coaching)
+Extract what the user states about THEMSELVES.
+- new_facts: each has fact_type (goal, value, planned_activity, completed_activity, mood_rating, support_contact), value_text (short, in the user's words), status (planned_activity -> planned, or done/skipped/cancelled if already decided; completed_activity -> done; goal, value, support_contact, mood_rating -> active), when_text copied from the user ("Monday", "tomorrow", "today", "last Tuesday"; null if none). NEVER output a calendar date: code resolves when_text. mood_rating also needs numeric_value 0-10 ("4/10" -> 4).
+- status_updates: ONLY for an id listed in <open_facts> (the number inside [F..] is fact_id) when the user reports its outcome: done, skipped, cancelled or rescheduled (when_text = the new time). status is REQUIRED. If the message reports the outcome of an open fact, give ONLY a status update; do NOT also add a new completed_activity for it. Never invent ids.
+- A correction ("actually it was Tuesday") is a new fact or a status update with the corrected value.
+- Do not store hypotheticals, jokes, other people's facts, or anything the user did not say.
 
 ## 3. kb_query
 Rewrite the user's need as a short search query in BA technique language (e.g. "activity scheduling for low energy, start small"), not in the user's feelings. Empty if no BA question or label is not coaching.
