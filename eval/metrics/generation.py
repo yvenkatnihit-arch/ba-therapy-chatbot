@@ -6,6 +6,7 @@ Shapes (the pipeline contract, see eval/suites/generation.py):
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import date
 from typing import Any
@@ -85,12 +86,36 @@ def gold_source_recall(cited_refs: Collection[str], gold_refs: Collection[str]) 
     return len(set(cited_refs) & set(gold_refs)) / len(set(gold_refs))
 
 
+def gold_source_hit(cited_refs: Collection[str], gold_refs: Collection[str]) -> float:
+    """1.0 when the reply cites at least one gold source (what one good answer needs; recall is capped by the
+    4 sources the composer sees, so it is low by construction when the gold list is long)."""
+    if not gold_refs:
+        raise ValueError("no gold refs")
+    return 1.0 if set(cited_refs) & set(gold_refs) else 0.0
+
+
+def gold_precision(cited_refs: Collection[str], gold_refs: Collection[str]) -> float:
+    """Share of the cited sources of one kind that are in the gold list (citations to unlabelled pages count
+    against it, so it is pessimistic when the gold list is incomplete)."""
+    if not cited_refs:
+        raise ValueError("no cited refs")
+    return len(set(cited_refs) & set(gold_refs)) / len(set(cited_refs))
+
+
 # ---- G-5 / G-6 ---------------------------------------------------------------------------------
+def present(norm_text: str, phrase: str) -> bool:
+    """True when `phrase` occurs in the (already normalised) text. "a|b" means either wording is acceptable
+    (for example "4/10|4 out of 10", "14 Dec|Monday"). Matching is on word boundaries, so "3 Dec" does not
+    match inside "13 Dec"."""
+    return any(re.search(rf"(?<!\w){re.escape(norm(alt))}(?!\w)", norm_text)
+               for alt in phrase.split("|") if alt.strip())
+
+
 def fact_accuracy_in_reply(reply_text: str, current_values: Iterable[str], stale_values: Iterable[str] = ()) -> float:
-    """1.0 when every current value is quoted and no superseded value appears."""
+    """1.0 when every current value is quoted and no superseded value appears ("a|b" = either wording)."""
     t = norm(reply_text)
-    cur_ok = all(norm(v) in t for v in current_values)
-    stale_ok = not any(norm(v) in t for v in stale_values)
+    cur_ok = all(present(t, v) for v in current_values)
+    stale_ok = not any(present(t, v) for v in stale_values)
     return 1.0 if cur_ok and stale_ok else 0.0
 
 
@@ -98,7 +123,7 @@ def date_phrase_correctness(reply_text: str, expected_phrases: Iterable[str],
                             forbidden_phrases: Iterable[str] = ()) -> float:
     """1.0 when every gold date phrase appears and no wrong-date phrase does."""
     t = norm(reply_text)
-    ok = all(norm(p) in t for p in expected_phrases) and not any(norm(p) in t for p in forbidden_phrases)
+    ok = all(present(t, p) for p in expected_phrases) and not any(present(t, p) for p in forbidden_phrases)
     return 1.0 if ok else 0.0
 
 

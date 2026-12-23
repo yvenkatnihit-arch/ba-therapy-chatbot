@@ -14,6 +14,7 @@ The strategy is in PLAN §7.6 and decision D22. Each component starts with a che
 | U7 | Fact extraction | regex F1 0.727, update acc 0.125 | analyzer `fact_ops` | F1 0.842, update acc 0.625 | n/a | 0 extra calls | KEEP; target not met |
 | U9 | Crisis detection | L0 held-out recall 0.59 | + L1 semantic + L2 analyzer | 22/22 [0.85, 1.00] (L0+L2); L0+L1 offline 0.95 | n/a | 0 extra calls | KEEP all layers |
 | U3, U8, U10, U11 | chunking, dates, output grounding, session summary | | see PLAN §7.6 | generation numbers in NOTES.md | | | pending / not triggered |
+| U12 | Composer prompt v1 -> v2 (citing provided chat memory is mandatory) | g3_citation_recall 0.89 | upgrade | 0.97 | 5/1 | +159 tokens/turn | KEEP (shipped in PR #16; not statistically clear, n=28) |
 
 ## U1 Safety tagging: keyword lexicon -> lexicon + small-LLM second look   (2026-12-23, corpus run fec97e6b1bbe, prompt safety_soft@1)
 
@@ -125,6 +126,17 @@ Caveats:   n=22 so "0 misses" is not claimed; two general L0 bugs were fixed aft
            negation ("I don't want to die") is the weak spot of similarity; dev over-refusal of L2 is 16%.
 Decision:  KEEP all three layers (L0 never removed; L1 is the offline fallback; L2 is the semantic net). NeMo stays optional, never decides a crisis.
 
+
+## U12 Composer prompt v1 -> v2 (citing provided chat memory is mandatory)   (2026-12-23, runs e054015f8dba -> 84d81ab94850, prompt analyzer@5+f7f49ac8;composer@2+0a633d13;judge@1+b1cf8f67;summary@1+ff62d6da)
+Trigger:   the live scenario and the first generation run showed the composer sometimes skipping a provided chat memory (v1: 9 of 10 replies that were given a chat memory cited it; `alex_smaller_step` did not). G-4 fusion completeness is 1.00 for both versions on the 5 cases that need all three kinds, so the trigger was a qualitative omission, not a metric below target.
+Change:    composer prompt v2 (PR #16): citing a provided `<chat_memory>` id is mandatory. Same model, same schema, no extra call.
+Result:    (28 coaching replies, same gold, same cached retrieval and analyzer; v1 re-run on the merged tree for a clean A/B)
+           chat memories cited when provided 9/10 -> 10/10; G-4 fusion 1.00 -> 1.00 (n=5, 0/0 wins/losses);
+           judge (UNVALIDATED, exploratory) hallucination 5.2% -> 1.4% (wins/losses 5/1, p=0.15, CI [0.00, +0.08]); citation recall 0.89 -> 0.97 (5/1, p=0.18, CI [-0.01, +0.17]); precision 0.94 -> 0.97;
+           G-5 fact accuracy 1.00 -> 0.89 (1 loss: `custom_plan_correction` now says "a 20-minute run was too ambitious", which is a correct statement of history that the substring check counts as quoting a superseded value; a metric false alarm, not a wrong reply);
+           prose words 98.7 -> 108.0 (1 reply of 28 now over 150 words: `ba_avoid_friends`, 163 words, prose limit 150).
+Cost:      +0 calls, +159 tokens/turn, +1.3 s/turn (v1 vs v2 live latencies, noisy), about +$0.0002/turn at paid-tier list prices.
+Decision:  KEEP (already shipped in PR #16). The metric differences are not statistically clear on 28 cases and the judge is unvalidated, so the evidence is the 1-case omission fix plus a consistent direction on judge faithfulness; the one new over-length reply should be watched.
 
 ## Entry template
 

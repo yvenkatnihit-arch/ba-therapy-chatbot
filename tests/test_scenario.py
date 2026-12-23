@@ -160,3 +160,19 @@ def test_time_filter_that_hides_the_memory_is_retried_without_it(env):
     clock.set_date("2026-12-17")
     t2 = pipe.handle_turn(conn, uid, "I skipped the walk, too tired again.", "t2")
     assert "[Chat, 10 Dec]" in t2.reply_text
+
+
+def test_crisis_opening_a_new_session_makes_no_llm_call_and_summary_happens_later(env):
+    conn, clock, settings, uid, _ = env
+    pipe, llm = _pipe(env)
+    pipe.handle_turn(conn, uid, "I'm so tired today, I can't get going.", "d1")        # 10 Dec session with a message
+    clock.set_date("2026-12-17")                                                          # next turn opens a new session
+    n = len(llm.backend.calls)
+    t = pipe.handle_turn(conn, uid, "Everyone would be better off without me", "d2")
+    assert t.route == "crisis_self" and len(llm.backend.calls) == n                      # not even the lazy summary
+    prev = conn.execute("SELECT summary_status FROM sessions ORDER BY id LIMIT 1").fetchone()[0]
+    assert prev == "pending"
+    conn.execute("UPDATE users SET risk_state='none'")                                    # user confirmed safe
+    conn.commit()
+    pipe.handle_turn(conn, uid, "I'd like to plan a small activity.", "d3", user_confirmed_safe=True)
+    assert conn.execute("SELECT summary_status FROM sessions ORDER BY id LIMIT 1").fetchone()[0] != "pending"

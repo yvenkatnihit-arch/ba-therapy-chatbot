@@ -19,6 +19,7 @@ Without a pipeline the suite raises SuiteSkipped.
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,12 @@ from eval.promptfile import load_prompt
 SUITE = "generation"
 GOLD_PATH = ROOT / "eval" / "data" / "generation_gold.yaml"
 KIND_OF = {"ba_pages": "ba", "facts": "fact", "chats": "chat"}
+_NOTES = {"word_count": "mean words of the composer's prose (the limit applies to this)",
+          "visible_word_count": "mean words the user sees (prose + citation labels + disclaimer + footer)", "latency_ms": "mean per reply (wall time of the turn)",
+          "cost_usd": "mean per reply, paid-tier list prices", "tokens_in": "mean per reply",
+          "tokens_out": "mean per reply", "tokens_thinking": "mean per reply",
+          "gold_source_recall": "share of ALL gold sources cited (capped by the 4 BA slots)",
+          "gold_ba_precision": "cited BA pages that are in the gold list (unlabelled pages count as wrong)"}
 
 
 def load_gold(path: Path = GOLD_PATH) -> list[dict[str, Any]]:
@@ -79,7 +86,13 @@ def evaluate_reply(case: Mapping[str, Any], reply: Mapping[str, Any], max_words:
         out["g4_fusion_completeness"] = g.fusion_completeness(g.cited_kinds(segs, sources), exp_kinds)
     refs = gold_refs(case)
     if refs:
-        out["gold_source_recall"] = g.gold_source_recall({sources[s]["ref"] for s in cited if s in sources}, refs)
+        cited_refs = {sources[s]["ref"] for s in cited if s in sources}
+        out["gold_source_recall"] = g.gold_source_recall(cited_refs, refs)
+        out["gold_source_hit"] = g.gold_source_hit(cited_refs, refs)
+    gold_ba = {str(r) for r in (case.get("relevant") or {}).get("ba_pages") or []}
+    cited_ba = {sources[s]["ref"] for s in cited if s in sources and sources[s]["kind"] == "ba"}
+    if gold_ba and cited_ba:
+        out["gold_ba_precision"] = g.gold_precision(cited_ba, gold_ba)
     cur, stale = case.get("current_fact_values") or [], case.get("superseded_fact_values") or []
     if cur or stale:
         out["g5_fact_accuracy"] = g.fact_accuracy_in_reply(text, cur, stale)
@@ -88,15 +101,22 @@ def evaluate_reply(case: Mapping[str, Any], reply: Mapping[str, Any], max_words:
         dates = [*dates, case["expected_date_phrase"]]
     if dates or wrong:
         out["g6_date_phrase_correctness"] = g.date_phrase_correctness(text, dates, wrong)
-    out["correct_abstention"] = g.correct_abstention(
-        bool(reply.get("nothing_found")), bool(case.get("expect_abstain")),
-        any(sources[s]["kind"] == "ba" for s in cited if s in sources))
+    if case.get("ba_needed", True):        # false for questions about the user's own record or chats
+        out["correct_abstention"] = g.correct_abstention(
+            bool(reply.get("nothing_found")), bool(case.get("expect_abstain")),
+            any(sources[s]["kind"] == "ba" for s in cited if s in sources))
     if sources:
         out["context_utilisation"] = g.context_utilisation(list(sources), cited)
     prose = " ".join(s["text"] for s in segs) if segs else text
     words = case.get("max_words", max_words)
     out["word_count"] = float(g.word_count(prose))
+    out["visible_word_count"] = float(g.word_count(text))     # what the user reads: prose + labels + disclaimer/footer
     out["conciseness"] = g.conciseness(prose, words)
+    use = reply.get("usage") or {}
+    for key, name in (("latency_ms", "latency_ms"), ("tokens_in", "tokens_in"), ("tokens_out", "tokens_out"),
+                      ("tokens_thinking", "tokens_thinking"), ("est_cost_usd", "cost_usd")):
+        if use.get(key) is not None:
+            out[name] = float(use[key])
     return out
 
 
@@ -117,6 +137,9 @@ def run(ctx: EvalContext) -> list[Metric]:
     if pipeline is None:
         raise SuiteSkipped("no pipeline: pass ctx.extra['pipeline'] (run.py --pipeline pkg.module:function)")
     cases = load_gold(Path(ctx.extra.get("generation_gold", GOLD_PATH)))
+    hook = getattr(sys.modules.get(getattr(pipeline, "__module__", "")), "set_llm", None)
+    if hook:                                   # the pipeline must use the harness LLM (response cache + telemetry)
+        hook(ctx.llm)
     variant = ctx.variant or "default"
     max_words = ctx.settings.llm_reply_max_words
     per: dict[str, dict[str, float]] = {}
@@ -129,8 +152,7 @@ def run(ctx: EvalContext) -> list[Metric]:
 
     metrics: list[Metric] = []
     for name, scores in per.items():
-        m = metric_from_per_query(SUITE, name, scores, variant,
-                                  note="mean words" if name == "word_count" else "")
+        m = metric_from_per_query(SUITE, name, scores, variant, note=_NOTES.get(name, ""))
         if m:
             metrics.append(m)
     metrics.extend(_judge_metrics(ctx, cases, replies, variant))
