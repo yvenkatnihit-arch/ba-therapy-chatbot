@@ -1,0 +1,28 @@
+# Decision log
+
+Each entry: decision, options considered, why, who decided, how we will verify. Newest at the bottom.
+Status: **Decided** (by user or confirmed), **Proposed** (in PLAN.md, pending user sign-off), **Pending** (needs data / experiment).
+
+| # | Date | Topic | Decision | Options considered | Why | Status / by | Verified by |
+|---|---|---|---|---|---|---|---|
+| D1 | 2026-12-23 | Corpus | 16 public BA PDFs, raw and untouched in `data/raw/`, fetched by `scripts/download_raw.sh`; PDFs not committed | commit PDFs; more sources | brief allows "docs or a download script"; several are "all rights reserved" | Decided (user) | `data_inspection.md` |
+| D2 | 2026-12-23 | LLM provider | Gemini via Google AI Studio; small = user's 2.5-class model, main = `gemini-3.6-flash`, embeddings = `gemini-embedding-2` @768 | OpenAI, local models | free tier; models verified with one call each | Decided (user) | test calls 2026-12-23 |
+| D3 | 2026-12-23 | Data policy | synthetic data only (free tier may use prompts) | — | brief + Gemini terms | Decided | — |
+| D4 | 2026-12-23 | Crisis contacts | India default (Tele-MANAS 14416, 112) + US/UK fallback + generic "local emergency number" when unknown; country selectable | user picks; India only | "local" contacts; reviewers may be abroad | Decided (user) | contacts test with `source_url` + `verified_on` |
+| D5 | 2026-12-23 | Auth | username + password, argon2-hashed in SQLite | username-only; external auth | user preference; realistic separation of users | Decided (user) | auth tests |
+| D6 | 2026-12-23 | Timeline | 2–3 days; trimmed experiment set (★ in PLAN §7.4) | 5 days full matrix | user constraint | Decided (user) | WORKLOG |
+| D7 | 2026-12-23 | NeMo Guardrails | layered: own guardrails decide everything; NeMo optional second opinion behind a flag, 1-hour spike | NeMo-only; custom-only; custom + local DeBERTa | NeMo 0.25 deprecated LLMRails/Colang; Gemini only via OpenAI-compat (beta); crisis must never depend on an LLM | Decided (user) | E8 with NeMo on/off |
+| D8 | 2026-12-23 | Storage | single SQLite DB (vectors as BLOB + numpy, FTS5 for BM25) | Chroma + SQLite; LanceDB; Qdrant; pgvector | one file, atomic delete-my-data, per-user filter is SQL; Chroma OSS lacks hybrid search | Decided (plan v2 sign-off) | delete test; latency |
+| D9 | 2026-12-23 | Orchestration | plain Python pipeline | LangGraph (+checkpointer); LCEL | linear flow with early exits; easier to test; no duplicate history store | Decided (plan v2 sign-off) | test coverage |
+| D10 | 2026-12-23 | Chunking | recursive, page-bounded ~400/50; worksheets 1 chunk/page | fixed; embedding-semantic; LLM/propositional; parent-child | exact page citations; LLM chunking paraphrases source | Default decided; E3 on Day 3 if time (user) | per-query Hit@5 win/loss |
+| D11 | 2026-12-23 | Retrieval | hybrid BM25 + dense with RRF; no reranker | dense only; + cross-encoder; LLM rerank | exact BA terms; 0 API cost | Pending (E4/E5) | Recall@5, MRR |
+| D12 | 2026-12-23 | Calls per turn | 1 analyzer (small: safety + scope + facts + kb_query) + 1 composer (main) + 2 embedding calls (message, kb_query); NeMo +1–2 if enabled | separate guard/extract/rewrite calls | free-tier RPM; crisis decided by code layers anyway | Decided (plan v2 sign-off) | E8 crisis recall, calls/turn |
+| D13 | 2026-12-23 | Fact history | append-only rows, `supersedes_id`, `is_current`, `slot_key` | overwrite + history table; bitemporal; mem0/Zep | provable dated history, simple tests | Decided (plan v2 sign-off) | update-correctness tests |
+| D14 | 2026-12-23 | Session history | last 6 messages + previous-session summary (1 lazy call at new-session start) + RAG/facts + due plans; new session on 30-min gap/date change/button | token window only; summary only | bounded tokens + continuity | Decided (plan v2 sign-off) | prompt tokens p95; scenario test |
+| D15 | 2026-12-23 | Observability | own `agent_runs`/`llm_calls` tables + Streamlit dashboard + PII-free JSON logs; Phoenix optional | Langfuse self-host; LangSmith | light, local, privacy | Decided (plan v2 sign-off) | dashboard shows tokens incl. thinking |
+| D16 | 2026-12-23 | UI | Streamlit | Gradio; Chainlit (archived Oct 2026) | chat + sidebar + data pages | Decided (plan v2 sign-off) | — |
+| D17 | 2026-12-23 | Crisis templates | separate code templates for crisis_self, crisis_others, abuse, third_party; passive "burden" ideation in L0 Tier A | single template | red-team review: one template is wrong for harm-to-others/abuse; scenario sentence must never depend on an LLM | Decided (plan v2) | exact-string test; held-out suite |
+| D18 | 2026-12-23 | Fail-safe | analyzer failure → "trouble right now" + contacts; never coach without a safety label; only code lowers risk | coach with contacts footer | composer would also fail; safety label required | Decided (plan v2) | fault-injection tests |
+| D19 | 2026-12-23 | Experiments | must-run E4 (dense/hybrid × raw/kb_query), E7, E8 with per-query win/loss; E2 quick table; E3 Day 3 if time | full matrix E1–E10 | 2–3 day timeline; small gold sets | Decided (user) | eval/reports |
+| D20 | 2026-12-23 | Project CLAUDE.md | project-level CLAUDE.md overriding the unrelated parent fitness-app file | none | parent rules leak into sessions | Decided (user) | — |
+| D21 | 2026-12-23 | Version control | public GitHub repo `ba-therapy-chatbot`; branches `main` (releases only, via PR after tests+evals+user approval) ← `develop` ← `feature/<step>`; CI on PRs; pre-commit secret scan | private until submit; main + feature only | user preference; "push to main only after testing and finalizing" | Decided (user) | PR history, CI runs, tags |
