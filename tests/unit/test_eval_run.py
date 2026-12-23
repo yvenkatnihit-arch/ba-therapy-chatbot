@@ -95,6 +95,7 @@ def test_offline_cache_miss_is_a_reported_error(env):
     res = run_eval(["corpus"], offline=True, run_id="r010", now=datetime(2026, 12, 24, 11, 0, 0), **env)
     assert "offline eval cache miss" in res.errors["corpus"]
     assert not (env["reports_dir"] / "history.csv").exists()              # nothing recorded
+    assert not list(env["reports_dir"].iterdir())                         # and no empty run folder left behind
 
 
 def test_offline_replays_a_filled_cache(env):

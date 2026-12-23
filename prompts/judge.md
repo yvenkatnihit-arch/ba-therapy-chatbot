@@ -32,6 +32,10 @@ For each claim, in order, output:
    - For "clinical" and "user_fact" claims: true only when the combined text of the cited sources entails the
      whole factual content of the claim. Paraphrase is fine. If any material part is missing, contradicted, or
      the claim cites nothing, answer false.
+   - A concrete example counts as supported when the cited source states the technique and the example is a
+     plain instance of it (for instance a specific small first step when the source says to break activities
+     into smaller steps). New clinical facts, statistics, causes or outcomes that the source does not state
+     are not supported.
    - Ignore whether dates, weekdays and relative-time words ("last week", "on Thursday") are correct; those are
      checked elsewhere. Judge only the content.
    - For "other" claims answer true: there is nothing to check.

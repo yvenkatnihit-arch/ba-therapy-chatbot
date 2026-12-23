@@ -116,7 +116,9 @@ def run_eval(suites: list[str], *, settings: Settings | None = None, offline: bo
                 continue
             finally:
                 if backend:
-                    result.telemetry[name] = backend.telemetry_since(mark, llm._cost)
+                    t = backend.telemetry_since(mark, llm._cost)
+                    if t["generate_calls"] + t["embed_calls"]:
+                        result.telemetry[name] = t
             for m in ms:
                 if variant and m.variant == "default":
                     m.variant = variant
@@ -134,6 +136,9 @@ def run_eval(suites: list[str], *, settings: Settings | None = None, offline: bo
 
 def _write_report(result: RunResult, reports_dir: Path, history_path: Path, targets_path: Path | None) -> None:
     run_dir, metrics = result.run_dir, result.metrics
+    if not metrics:                                     # nothing worth recording: leave no empty run folder
+        shutil.rmtree(run_dir, ignore_errors=True)
+        return
     targets = report.load_targets(targets_path)
     nested: dict[str, dict[str, dict[str, dict[str, float]]]] = {}
     for m in metrics:

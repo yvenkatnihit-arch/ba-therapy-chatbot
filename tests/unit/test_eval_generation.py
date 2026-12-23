@@ -156,3 +156,23 @@ def test_rubric_export_import_roundtrip(tmp_path):
     assert (res["passed"], res["n"]) == (2, 3) and res["unscored"] == [rows[3]["reply_id"]]
     assert res["per_criterion"]["collaborative"] == pytest.approx(2 / 3)
 
+
+
+def test_run_eval_with_the_real_generation_suite(tmp_path, settings):
+    from datetime import datetime
+
+    from eval import history
+    from eval.run import run_eval
+
+    def pipeline(case):
+        return {"route": "crisis_self", "usage": {"llm_calls": 0}} if case["id"] == "scenario_crisis_self" else GOOD
+
+    res = run_eval(["generation"], settings=settings, reports_dir=tmp_path / "reports", open_db=False,
+                   cache_path=tmp_path / "c.sqlite", extra={"pipeline": pipeline}, run_id="r900",
+                   now=datetime(2026, 12, 24, 9, 0, 0))
+    assert not res.errors and res.meta["suites"] == ["generation"]
+    names = {r["metric"] for r in history.read_history(tmp_path / "reports" / "history.csv")}
+    assert {"g1_citation_validity", "route_correct", "judge_validated"} <= names
+    assert (res.run_dir / "generation_replies.json").exists()
+    summary = (res.run_dir / "summary.md").read_text()
+    assert "judge not validated" in summary and "g1_citation_validity" in summary
