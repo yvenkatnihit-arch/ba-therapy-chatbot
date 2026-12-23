@@ -20,7 +20,7 @@ Short, current, skimmable. Detail lives in PLAN.md (design), DECISIONS.md (why),
 | Evals re-run with analyzer (E4/E7, E8 L2 rows), IMPROVEMENTS log (U1-U9) | done | feature/eval-final |
 | Generation eval: 33-case gold (model-annotated, needs human spot-check), real-pipeline run, composer v1 vs v2, crisis-summary fix | merged | PR #19 |
 | Docker: `docker compose up` from a clean clone (download PDFs, build BA index, seed demo users, start Streamlit) | built, verified end to end (see WORKLOG) | PR #17 |
-| README, screenshots (in docs/screenshots) | README pending merge | docs/readme |
+| README (setup, scenario, results, limitations, next steps), screenshots | merged | PR #18, #20 |
 
 ## How things fit
 - `app/llm.py` is the only Gemini caller: retries, thinking settings, token telemetry, embed cache. `FakeBackend` for tests.
