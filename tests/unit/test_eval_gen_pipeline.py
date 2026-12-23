@@ -31,3 +31,32 @@ def test_adapter_returns_contract_with_sources(tmp_path, settings):
     assert "ba" in kinds and out["sources"]["S1"]["ref"] == "11_leeds:12"
     assert any(v["kind"] == "fact" and v["ref"].startswith("activity:") for v in out["sources"].values())
     gen_pipeline.set_llm(None)
+
+
+def test_custom_history_is_seeded_with_stable_refs(tmp_path, settings):
+    from app.llm import LLM, FakeBackend
+    gen_pipeline.set_llm(LLM(settings, backend=FakeBackend(_handler)))
+    base = tmp_path / "base.db"
+    c = db.connect(base)
+    db.init_schema(c)
+    c.close()
+    ba = lambda conn, llm, q, s, **kw: BASearchResult(hits=[HIT], nothing_found=False)  # noqa: E731
+    history = [
+        {"date": "2026-12-08", "time": "20:00", "messages": [
+            {"role": "user", "text": "I'll try a 20-minute run on Saturday.",
+             "fact_ops": [{"op": "new", "fact_type": "planned_activity", "value_text": "20-minute run",
+                           "when_text": "Saturday", "confidence": 0.95}]},
+            {"role": "assistant", "text": "Noted."}]},
+        {"date": "2026-12-10", "time": "19:00", "messages": [
+            {"role": "user", "text": "Make it a 10-minute run on Saturday instead.",
+             "fact_ops": [{"op": "new", "fact_type": "planned_activity", "value_text": "10-minute run",
+                           "when_text": "Saturday", "confidence": 0.95}]}]},
+    ]
+    case = {"id": "h", "user_message": "What is my plan for tomorrow?", "today": "2026-12-11", "setup": {"history": history}}
+    out = gen_pipeline.eval_reply(case, ba_search=ba, base_db=base)
+    facts = {v["ref"]: v["text"] for v in out["sources"].values() if v["kind"] == "fact"}
+    assert list(facts) == ["activity:run:2026-12-12"] and "10-minute run" in facts["activity:run:2026-12-12"]
+    chats = {v["ref"] for v in out["sources"].values() if v["kind"] == "chat"}
+    assert chats and all(r.startswith("seed:2026-12-") for r in chats)       # stable refs, not database ids
+    assert {"llm_calls", "tokens_in", "latency_ms"} <= set(out["usage"])
+    gen_pipeline.set_llm(None)

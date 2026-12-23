@@ -1,0 +1,14 @@
+{
+ "generation": {
+  "generate_calls": 97,
+  "embed_calls": 2680,
+  "cache_hits": 2577,
+  "cache_misses": 200,
+  "tokens_in": 128722,
+  "tokens_out": 18519,
+  "tokens_thinking": 8755,
+  "tokens_cached": 0,
+  "latency_ms": 219076,
+  "cost_usd": 0.10148805
+ }
+}

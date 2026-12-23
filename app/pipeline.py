@@ -131,7 +131,11 @@ class Pipeline:
         session = sess.ensure_session(conn, user_id, self.clock, self.s, force_new=force_new_session)
         run_id = new_run_id()
         t0 = telemetry.start_run(conn, run_id, user_id, session.id, self.clock)
-        if session.is_new and session.prev_session_id and session.prev_summary_status in ("pending", None):
+        # A tier-A crisis message gets the code template with ZERO LLM calls (found by the generation eval: the lazy
+        # summary below used to run first, so a crisis opening a new session cost 1 call and, with Gemini down,
+        # retries before the template). The summary is simply done on the next non-crisis turn.
+        crisis_l0 = l0_check(normalise(text)).tier == "A"
+        if session.prev_session_id and session.prev_summary_status in ("pending", None) and not crisis_l0:
             try:   # lazy summary of the previous session; allowed to fail (falls back to last messages)
                 sess.summarise_session(conn, self.llm, session.prev_session_id, run_id=run_id)
             except Exception as e:  # noqa: BLE001

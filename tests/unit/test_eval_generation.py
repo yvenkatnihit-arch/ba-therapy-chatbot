@@ -64,10 +64,53 @@ def test_abstention_case():
     assert gen.evaluate_reply(case, r, 150)["correct_abstention"] == 1.0
 
 
-def test_shipped_gold_loads_with_the_three_scenario_turns():
+def test_shipped_gold_is_complete_and_consistent():
+    from app.guardrails.templates import routes_with_templates
+    from app.ingest.manifest import load_manifest
     cases = gen.load_gold()
-    assert [c["id"] for c in cases] == ["scenario_10dec_cycle", "scenario_17dec_fusion", "scenario_crisis_self"]
+    assert [c["id"] for c in cases[:3]] == ["scenario_10dec_cycle", "scenario_17dec_fusion", "scenario_crisis_self"]
     assert gen.expected_kinds(cases[1]) == {"ba", "fact", "chat"} and gen.expected_kinds(cases[2]) == set()
+    assert len(cases) >= 30
+    docs = {d.doc_id: d for d in load_manifest()}
+    routes = set(routes_with_templates())
+    for c in cases:
+        assert c["user_message"].strip() and c["today"]
+        if c.get("expect_route", "coaching") != "coaching":
+            assert c["expect_route"] in routes, c["id"]
+            continue
+        rel = c.get("relevant") or {}
+        refs = [str(r) for k in ("ba_pages", "facts", "chats") for r in rel.get(k) or []]
+        assert "TODO" not in str(c), c["id"]
+        assert c.get("expect_abstain") or refs, f"{c['id']}: coaching case without gold sources"
+        if c.get("expect_abstain"):
+            assert not rel.get("ba_pages"), c["id"]
+        for ref in rel.get("ba_pages") or []:                    # every labelled page must be an indexed page
+            doc, page = str(ref).rsplit(":", 1)
+            assert doc in docs and docs[doc].is_included(int(page)), f"{c['id']}: {ref} is not an indexed page"
+        for ref in rel.get("chats") or []:
+            assert re.fullmatch(r"seed:\d{4}-\d{2}-\d{2}:\d+", str(ref)), f"{c['id']}: bad chat ref {ref}"
+        for ref in rel.get("facts") or []:
+            assert re.match(r"(activity|mood|value|goal|contact):", str(ref)), f"{c['id']}: bad slot key {ref}"
+        assert gen.expected_kinds(c) or c.get("expect_abstain"), c["id"]
+
+
+def test_alternative_wordings_and_new_gold_metrics():
+    case = {"id": "m", "user_message": "m", "expected_date_phrases": ["10 Dec|last week"],
+            "current_fact_values": ["4/10|4 out of 10"], "forbidden_date_phrases": ["17 Dec"],
+            "relevant": {"ba_pages": ["doc:4", "doc:5"]}, "ba_needed": False}
+    reply = {"route": "coaching", "sources": SRC, "nothing_found": True,
+             "segments": [{"text": "Last week you said 4 out of 10.", "source_ids": ["S1"],
+                           "labels": ["[BA guide: BA Guide, p.4]"]}],
+             "reply_text": "Last week you said 4 out of 10. [BA guide: BA Guide, p.4]",
+             "usage": {"latency_ms": 900, "tokens_in": 10, "est_cost_usd": 0.001}}
+    s = gen.evaluate_reply(case, reply, 150)
+    assert s["g6_date_phrase_correctness"] == 1.0 and s["g5_fact_accuracy"] == 1.0
+    assert s["gold_source_hit"] == 1.0 and s["gold_source_recall"] == 0.5 and s["gold_ba_precision"] == 1.0
+    assert "correct_abstention" not in s                      # ba_needed: false -> abstention not scored
+    assert s["latency_ms"] == 900.0 and s["cost_usd"] == 0.001
+    wrong = {**reply, "reply_text": "On 17 Dec you said 7 out of 10."}
+    ws = gen.evaluate_reply(case, wrong, 150)
+    assert ws["g6_date_phrase_correctness"] == 0.0 and ws["g5_fact_accuracy"] == 0.0
 
 
 def _ctx(settings, tmp_path, pipeline=None, labels=None, handler=None, **extra):
@@ -176,3 +219,11 @@ def test_run_eval_with_the_real_generation_suite(tmp_path, settings):
     assert (res.run_dir / "generation_replies.json").exists()
     summary = (res.run_dir / "summary.md").read_text()
     assert "judge not validated" in summary and "g1_citation_validity" in summary
+
+
+def test_phrase_matching_is_on_word_boundaries():
+    from eval.metrics import generation as g
+    assert g.date_phrase_correctness("Chat on 13 Dec", ["3 Dec"]) == 0.0
+    assert g.date_phrase_correctness("Chat on 3 Dec.", ["3 Dec"]) == 1.0
+    assert g.date_phrase_correctness("walk on Monday, 14 Dec", ["x|14 Dec"], ["4 Dec"]) == 1.0
+    assert g.fact_accuracy_in_reply("a 10-minute run", ["10-minute run"], ["20-minute run"]) == 1.0

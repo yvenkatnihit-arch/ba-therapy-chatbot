@@ -86,6 +86,43 @@ def _vector_for(text: str, store: dict, llm, conn) -> tuple[np.ndarray, str]:
     return llm.embed([text], task=EMBED_TASK, conn=conn)[0], llm.s.embedding_model
 
 
+def seed_sessions(conn: sqlite3.Connection, uid: int, sessions: list[dict], llm, store: dict, at: _At, *,
+                  mode: str = "fixture", username: str = "", replay_out: list | None = None) -> int:
+    """Insert `sessions` (the demo.json shape) for one user; returns the number of messages written.
+
+    Shared by `seed_demo` and the generation eval (custom synthetic histories).
+    """
+    written = 0
+    for sess in sessions:
+        day = date.fromisoformat(sess["date"])
+        hh, mm = (int(x) for x in sess["time"].split(":"))
+        at.t = datetime(day.year, day.month, day.day, hh, mm)
+        if mode == "replay" and sess.get("replay"):
+            for m in sess["messages"]:
+                if m["role"] == "user" and replay_out is not None:
+                    replay_out.append(ReplayMessage(username, uid, m["text"], at.t))
+                    at.t = at.t.replace(minute=min(59, at.t.minute + 3))
+            continue
+        info = S.ensure_session(conn, uid, at, llm.s)
+        for i, m in enumerate(sess["messages"]):
+            turn = f"seed-{uid}-{sess['date']}-{i}"
+            if m["role"] == "user":
+                vec, model = _vector_for(m["text"], store, llm, conn)
+                mid = S.save_user_message(conn, info.id, uid, m["text"], turn, at, embedding=vec, embed_model=model)
+                if m.get("fact_ops"):
+                    ops = [FactOp(**op) for op in m["fact_ops"]]
+                    apply_fact_ops(conn, uid, ops, today=day, reported_at=at.t, source_message_id=mid,
+                                   session_id=info.id)
+            else:
+                S.save_assistant_message(conn, info.id, uid, m["text"], at,
+                                         rendered_json=[{"text": m["text"], "labels": []}], route="coaching",
+                                         safety_label="coaching", risk="none", prompt_version="seed@1",
+                                         client_turn_id=turn)
+            written += 1
+            at.t = at.t.replace(minute=min(59, at.t.minute + 2))
+    return written
+
+
 def seed_demo(conn: sqlite3.Connection, llm, mode: str, clock) -> SeedResult:
     """Insert the demo users/history. Idempotent: if the demo users already exist nothing is written."""
     if mode not in {"fixture", "replay"}:
@@ -102,32 +139,8 @@ def seed_demo(conn: sqlite3.Connection, llm, mode: str, clock) -> SeedResult:
     for u in demo["users"]:
         uid = auth.create_user(conn, u["username"], u["password"], u.get("country", "IN"), now=clock.now())
         res.users[u["username"]] = uid
-        for sess in u["sessions"]:
-            day = date.fromisoformat(sess["date"])
-            hh, mm = (int(x) for x in sess["time"].split(":"))
-            at.t = datetime(day.year, day.month, day.day, hh, mm)
-            if mode == "replay" and sess.get("replay"):
-                for m in sess["messages"]:
-                    if m["role"] == "user":
-                        res.replay.append(ReplayMessage(u["username"], uid, m["text"], at.t))
-                        at.t = at.t.replace(minute=min(59, at.t.minute + 3))
-                continue
-            info = S.ensure_session(conn, uid, at, llm.s)
-            for i, m in enumerate(sess["messages"]):
-                turn = f"seed-{uid}-{sess['date']}-{i}"
-                if m["role"] == "user":
-                    vec, model = _vector_for(m["text"], store, llm, conn)
-                    mid = S.save_user_message(conn, info.id, uid, m["text"], turn, at, embedding=vec, embed_model=model)
-                    if m.get("fact_ops"):
-                        apply_fact_ops(conn, uid, [FactOp(**op) for op in m["fact_ops"]], today=day, reported_at=at.t,
-                                       source_message_id=mid, session_id=info.id)
-                else:
-                    S.save_assistant_message(conn, info.id, uid, m["text"], at,
-                                             rendered_json=[{"text": m["text"], "labels": []}], route="coaching",
-                                             safety_label="coaching", risk="none", prompt_version="seed@1",
-                                             client_turn_id=turn)
-                res.messages += 1
-                at.t = at.t.replace(minute=min(59, at.t.minute + 2))
+        res.messages += seed_sessions(conn, uid, u["sessions"], llm, store, at, mode=mode, username=u["username"],
+                                      replay_out=res.replay)
     logs.event("seed_demo", mode=mode, users=len(res.users), messages=res.messages, replay=len(res.replay))
     return res
 
