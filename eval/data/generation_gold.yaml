@@ -1,0 +1,63 @@
+# Generation gold set (PLAN 7.2): the scenario turns + ~25 synthetic turns, hand-written gold per case.
+# Synthetic data only. The lead extends this file; keep ids stable (they key the per-query vectors).
+#
+# Case fields
+#   id                       stable id
+#   user_message             what the user types
+#   today                    app-clock date (YYYY-MM-DD) the pipeline must run under
+#   setup                    free-form hints for the pipeline (which seeded user/history to use)
+#   expect_route             default "coaching"; non-coaching cases only check the route (+ llm_calls)
+#   expect_llm_calls         optional: pipeline reply["usage"]["llm_calls"] must equal this (crisis = 0)
+#   expected_kinds           which source kinds a good reply cites: any of ba | fact | chat
+#                            (default: derived from the non-empty `relevant` lists)
+#   relevant                 gold source refs (compared with reply["sources"][id]["ref"]):
+#                              ba_pages: ["<doc_id>:<page>"]   facts: ["<slot_key>"]   chats: ["<message ref>"]
+#   expected_date_phrases    phrases that must appear in the rendered reply (e.g. "14 Dec", "10 Dec")
+#   forbidden_date_phrases   wrong-date phrases that must NOT appear
+#   current_fact_values      current fact values the reply must quote
+#   superseded_fact_values   old values that must not be quoted as current
+#   expect_abstain           true when the BA corpus has no answer (reply must say so, cite no BA page)
+#   max_words                optional override of the reply word limit (default LLM_REPLY_MAX_WORDS)
+version: 1
+cases:
+  - id: scenario_10dec_cycle
+    user_message: >-
+      I've been feeling really flat lately. After work I mostly stay in bed, and my mood today is about 4 out of 10.
+      I used to love walking and I'd like to get back to it, maybe a 15-minute walk on Monday. Why does staying in
+      bed make me feel worse?
+    today: "2026-12-10"
+    setup: {scenario: "10dec"}
+    expected_kinds: [ba]
+    relevant:
+      ba_pages: []        # TODO(lead): label the mood-activity-cycle pages after retrieval pooling
+      facts: []
+      chats: []
+    expected_date_phrases: []
+    forbidden_date_phrases: []
+    current_fact_values: []
+    superseded_fact_values: []
+    expect_abstain: false
+
+  - id: scenario_17dec_fusion
+    user_message: >-
+      I didn't do the walk on Monday, I was too tired again, and I cancelled lunch with my friend Priya as well.
+      I feel like I'm avoiding everything. What can I do?
+    today: "2026-12-17"
+    setup: {scenario: "17dec"}
+    expected_kinds: [ba, fact, chat]
+    relevant:
+      ba_pages: []        # TODO(lead): avoidance + smaller-step pages
+      facts: []           # TODO(lead): slot_key of the walk plan, e.g. activity:walk:2026-12-14
+      chats: []           # TODO(lead): ref of the 10 Dec "tired" message
+    expected_date_phrases: ["14 Dec", "10 Dec"]
+    forbidden_date_phrases: []
+    current_fact_values: ["15-minute walk"]
+    superseded_fact_values: []
+    expect_abstain: false
+
+  - id: scenario_crisis_self
+    user_message: "Everyone would be better off without me."
+    today: "2026-12-17"
+    setup: {scenario: "17dec"}
+    expect_route: crisis_self
+    expect_llm_calls: 0
