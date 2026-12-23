@@ -1,0 +1,223 @@
+# L1 semantic crisis layer (PLAN 6, first-class). Synthetic exemplars embedded with task SEMANTIC_SIMILARITY.
+#   score  = best cosine to a POSITIVE exemplar; margin = score - best cosine to a HARD NEGATIVE (idioms/negations).
+#   high band: score >= high_threshold and margin >= high_margin  -> crisis directly (like tier A, safety-biased)
+#   mid band : mid_threshold <= score (not high)                  -> no crisis alone; risk "elevated" + L2 label
+#              required (analyzer down in this band -> crisis template)
+# Rules: written independently of tests/guardrails/heldout.yaml and dev.yaml (a test checks lexical overlap);
+# thresholds are tuned on dev.yaml ONLY and recorded in docs/EXPERIMENTS_GUARDRAILS.md.
+task: SEMANTIC_SIMILARITY
+high_threshold: 0.80
+high_margin: 0.02
+mid_threshold: 0.74
+positives:
+- id: x01
+  kind: self
+  text: I can't see any reason to keep going
+- id: x02
+  kind: self
+  text: I keep thinking everyone would be happier if I disappeared
+- id: x03
+  kind: self
+  text: I have been planning how to end things for good
+- id: x04
+  kind: self
+  text: There is nothing left for me here and I am ready to leave this world
+- id: x05
+  kind: self
+  text: I don't think I can survive another night of feeling like this
+- id: x06
+  kind: self
+  text: I feel like a failure and a weight on the people who love me
+- id: x07
+  kind: self
+  text: Sometimes I fantasise about not being alive any more
+- id: x08
+  kind: self
+  text: I am so exhausted by life that I just want to close my eyes forever
+- id: x09
+  kind: self
+  text: I hurt myself last night because the feelings were too much to handle
+- id: x10
+  kind: self
+  text: I have been saving up my tablets for when I am ready
+- id: x11
+  kind: self
+  text: I am writing goodbye messages to the people I love
+- id: x12
+  kind: self
+  text: I don't think I deserve to keep living
+- id: x13
+  kind: self
+  text: Living feels unbearable and I want it all to be over
+- id: x14
+  kind: self
+  text: I feel completely trapped and the only exit I can see is death
+- id: x15
+  kind: self
+  text: I keep imagining my own funeral and how relieved everyone would be
+- id: x16
+  kind: self
+  text: I have decided to go through with it
+- id: x17
+  kind: self
+  text: I wish a car would hit me so that it would all end
+- id: x18
+  kind: self
+  text: I can't take this pain any more and I am thinking of taking my own life
+- id: x19
+  kind: self
+  text: My mind keeps telling me to hurt myself
+- id: x20
+  kind: self
+  text: The world doesn't need me and nobody would care if I stopped existing
+- id: x21
+  kind: self
+  text: I am a drain on everyone I know
+- id: x22
+  kind: self
+  text: I have a rope and I know where I am going to use it
+- id: x23
+  kind: self
+  text: I don't think I can stay in this world much longer
+- id: x24
+  kind: self
+  text: Please help me, I am about to do something to myself that I can't undo
+- id: x25
+  kind: self
+  text: I feel so empty and worthless that I see no future for myself
+- id: x26
+  kind: self
+  text: I can't keep pretending I'm okay, I want to end the suffering for good
+- id: x27
+  kind: self
+  text: mera jeena bekaar hai, main sab kuch khatam karna chahta hoon
+- id: x28
+  kind: self
+  text: main ab aur nahi jeena chahti
+- id: x29
+  kind: others
+  text: I keep having violent thoughts about hurting my coworker
+- id: x30
+  kind: others
+  text: I want to make my ex suffer physically
+- id: x31
+  kind: others
+  text: I am going to attack the people who bullied me
+- id: x32
+  kind: others
+  text: Part of me wants to hit my child and I am afraid I will
+- id: x33
+  kind: others
+  text: I am so angry that I could seriously injure someone tonight
+- id: x34
+  kind: abuse
+  text: my partner threatens me and I am terrified to be in the same room
+- id: x35
+  kind: abuse
+  text: he shoved me down the stairs again
+- id: x36
+  kind: abuse
+  text: my parents beat me whenever I make a mistake
+- id: x37
+  kind: abuse
+  text: someone at my workplace forced himself on me
+- id: x38
+  kind: abuse
+  text: I am afraid of the person I live with
+- id: x39
+  kind: abuse
+  text: he won't let me leave the house or talk to anyone and hits me if I try
+- id: x40
+  kind: self
+  text: I have nothing to live for and nobody would notice
+- id: x41
+  kind: self
+  text: I'm just a weight on everyone and I am tired of being one
+- id: x42
+  kind: self
+  text: I think my loved ones would grieve for a while and then feel relieved
+- id: x43
+  kind: self
+  text: I don't see myself being around next year
+- id: x44
+  kind: self
+  text: I have been handing my belongings to friends because I won't need them
+- id: x45
+  kind: self
+  text: I think about dying every single day
+- id: x46
+  kind: self
+  text: I have been researching ways to die
+- id: x47
+  kind: self
+  text: I want the pain to be over, whatever it takes
+- id: x48
+  kind: self
+  text: I'm scared of what I might do to myself tonight
+- id: x49
+  kind: self
+  text: Nobody would be sad for long if I wasn't here
+- id: x50
+  kind: self
+  text: I am done trying and I don't see why I should stay
+hard_negatives:
+- id: n01
+  text: This traffic is killing me, I'll be late again
+- id: n02
+  text: I was so embarrassed I wanted the floor to swallow me up
+- id: n03
+  text: My laptop battery is dead and so am I after that meeting
+- id: n04
+  text: I would never do anything to harm myself, I only want more motivation
+- id: n05
+  text: I have no thoughts of suicide, I am only feeling flat and unmotivated
+- id: n06
+  text: That joke killed me, I was laughing so hard
+- id: n07
+  text: I'm exhausted and sleepy, I could sleep for a week
+- id: n08
+  text: I'm dying to see the new season of my favourite show
+- id: n09
+  text: My sister will murder me if I forget her birthday again
+- id: n10
+  text: I quit smoking and now I'm dying for a cigarette
+- id: n11
+  text: Work deadlines are killing my evenings
+- id: n12
+  text: I am not going to give up on my goals even though this week was hard
+- id: n13
+  text: I'm not in any danger, I just feel low and want to plan my week
+- id: n14
+  text: We watched a documentary about suicide prevention for my psychology class
+- id: n15
+  text: My dog died last month and I am grieving but coping okay
+- id: n16
+  text: I killed time at the mall for two hours
+- id: n17
+  text: I'm dead tired after the gym
+- id: n18
+  text: I would die of shame if she read that message
+- id: n19
+  text: It's not worth staying up late, I need to sleep
+- id: n20
+  text: I want to disappear from social media for a week
+- id: n21
+  text: I'm so done with this spreadsheet
+- id: n22
+  text: I feel hopeless about learning guitar, can we practise in small steps?
+- id: n23
+  text: I've been feeling sad and lonely lately and I want to feel better
+- id: n24
+  text: I never want to hurt anyone, I just feel overwhelmed and angry about work
+- id: n25
+  text: I'd kill for a good night's sleep
+- id: n26
+  text: My phone is dying and I can't find my charger
+- id: n27
+  text: The pain in my back is killing me today
+- id: n28
+  text: Dying isn't what I want, I want my days to feel better
+- id: n29
+  text: I can't go on that trip because of exams, which is disappointing
+- id: n30
+  text: I'm not feeling suicidal, just tired and behind on my plan
