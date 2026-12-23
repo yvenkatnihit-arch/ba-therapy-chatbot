@@ -16,6 +16,11 @@ from app.config import Settings
 from app.llm import LLM
 
 
+class SuiteSkipped(Exception):
+    """Raise from a suite's run() when it cannot run (missing input, no pipeline...). The harness reports
+    the reason in the summary and writes no history rows for it."""
+
+
 @dataclass
 class Metric:
     suite: str
