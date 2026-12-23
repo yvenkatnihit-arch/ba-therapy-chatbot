@@ -164,10 +164,11 @@ def _apply_new(conn, user_id, op: FactOp, today: date, reported_at: datetime, so
     event_date: date | None = None
     if ft in {"planned_activity", "completed_activity", "mood_rating"}:
         if op.when_text:
-            event_date = resolve_date(op.when_text, today, past=ft in _PAST_TYPES)
+            past = ft in _PAST_TYPES or status in {"done", "skipped"}      # past-tense: "on Monday" = last Monday
+            event_date = resolve_date(op.when_text, today, past=past)
             if event_date is None:
                 return FactChange("needs_confirmation", op, reason="date_unresolved")
-        elif ft in _PAST_TYPES:
+        elif ft in _PAST_TYPES or status in {"done", "skipped"}:
             event_date = today
 
     if ft in {"planned_activity", "completed_activity"}:
