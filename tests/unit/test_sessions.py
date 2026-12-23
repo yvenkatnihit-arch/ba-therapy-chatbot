@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
+from app import vectorstore
 from app.clock import Clock
 from app.config import Settings
 from app.llm import LLM, FakeBackend, LLMError
@@ -136,12 +137,14 @@ def test_attach_embedding_and_marking(conn, uid, fclock, settings):
     s = S.ensure_session(conn, uid, fclock, settings)
     m = S.save_user_message(conn, s.id, uid, "words", "t", fclock)
     S.attach_embedding(conn, m, np.ones(4, dtype=np.float32), "emb-x", user_id=uid)
-    r = conn.execute("SELECT embedding, embed_model, text_hash FROM messages WHERE id=?", (m,)).fetchone()
-    assert len(r["embedding"]) == 16 and r["embed_model"] == "emb-x" and len(r["text_hash"]) == 64
+    r = conn.execute("SELECT embed_model, text_hash FROM messages WHERE id=?", (m,)).fetchone()
+    assert r["embed_model"] == "emb-x" and len(r["text_hash"]) == 64
+    assert vectorstore.store_for(conn).chat_get([m])[m].shape == (4,)             # the vector lives in Chroma
     S.attach_embedding(conn, m, np.zeros(4, dtype=np.float32), "other", user_id=2)      # wrong user: no-op
     assert conn.execute("SELECT embed_model FROM messages WHERE id=?", (m,)).fetchone()[0] == "emb-x"
     S.mark_message_safety(conn, uid, m, safety_label="crisis_self", route="crisis_self", risk="crisis")
     assert conn.execute("SELECT exclude_from_memory FROM messages WHERE id=?", (m,)).fetchone()[0] == 1
+    assert vectorstore.store_for(conn).chat_get([m]) == {}                         # a crisis message leaves vector memory
 
 
 # ------------------------------------------------------------------------------------ summaries

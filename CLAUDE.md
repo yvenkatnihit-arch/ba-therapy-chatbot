@@ -16,7 +16,7 @@ Read before working: `docs/PLAN.md` (what and why), `docs/DECISIONS.md` (decisio
 - When something breaks, explain the error before fixing it.
 
 ## Stack (decided)
-Python 3.12 (uv), Gemini via `google-genai` (models from `.env`, per-model settings in `config/models.yaml`), single SQLite DB (vectors as BLOB + numpy, FTS5), plain Python pipeline, Streamlit UI, Docker Compose. NeMo Guardrails optional behind `GUARDRAILS_NEMO_ENABLED`.
+Python 3.12 (uv), Gemini via `google-genai` (models from `.env`, per-model settings in `config/models.yaml`), SQLite for text/facts/chat history/telemetry (FTS5) + Chroma for vectors (folder next to the DB, `app/vectorstore.py`, D38), plain Python pipeline, Streamlit UI, Docker Compose. NeMo Guardrails optional behind `GUARDRAILS_NEMO_ENABLED`.
 
 ## Non-negotiable rules
 - Guardrails first: crisis detection runs on every message; crisis replies are code templates with contacts from `config/crisis_contacts.yaml`, never LLM-written, and work when Gemini is down. NeMo never decides a crisis. Never coach without a safety label.

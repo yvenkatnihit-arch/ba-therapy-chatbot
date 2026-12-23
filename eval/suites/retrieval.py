@@ -5,6 +5,7 @@ breaks dataclasses defined here). See that module for the metrics and the varian
 """
 from __future__ import annotations
 
+from app import vectorstore
 from eval.core import EvalContext, Metric, SuiteSkipped
 from eval.suites.retrieval_lib import (
     SUITE,
@@ -21,7 +22,7 @@ __all__ = ["SUITE", "Gold", "load_gold", "run"]
 
 def run(ctx: EvalContext) -> list[Metric]:
     conn = ctx.conn
-    if conn is None or conn.execute("SELECT COUNT(*) FROM ba_chunks WHERE embedding IS NOT NULL").fetchone()[0] == 0:
+    if conn is None or vectorstore.store_for(conn).ba_count() == 0:
         raise SuiteSkipped("no embedded ba_chunks in the app DB: run `python -m app.ingest.run` first")
     gold = load_gold()
     sv, mode = parse_variant(ctx.variant)

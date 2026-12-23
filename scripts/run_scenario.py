@@ -7,13 +7,12 @@ Synthetic data only.
 """
 from __future__ import annotations
 
-import shutil
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app import auth, db, logs  # noqa: E402
+from app import auth, db, logs, vectorstore  # noqa: E402
 from app.clock import Clock  # noqa: E402
 from app.config import load_settings  # noqa: E402
 from app.llm import LLM  # noqa: E402
@@ -33,9 +32,7 @@ def main() -> None:
     logs.configure("WARNING", s.log_hmac_salt)
     src = s.path(s.sqlite_path)
     dst = src.parent / "scenario.db"
-    shutil.copy(src, dst)
-    for ext in ("-wal", "-shm"):
-        Path(str(dst) + ext).unlink(missing_ok=True)
+    vectorstore.copy_database(src, dst)            # SQLite file + its Chroma folder
     conn = db.connect(dst)
     db.init_schema(conn)
     clock = Clock("2026-12-10")

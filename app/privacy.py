@@ -1,8 +1,11 @@
 """Privacy: export and delete a user's data (PLAN 4.4, G4).
 
-Delete runs in ONE transaction: messages, facts, sessions, agent_runs, llm_calls, the user's embed_cache rows
+Delete (D38): first the user's vectors in the Chroma store (a failure here raises before any SQL change, so the
+user can simply retry), then ONE SQLite transaction: messages, facts, sessions, agent_runs, llm_calls, the user's embed_cache rows
 (matched by message text_hash), then the user row, then an audit_log row WITHOUT content (HMAC user hash only).
 `secure_delete` makes SQLite zero deleted cells; `wal_checkpoint(TRUNCATE)` removes old page images from the WAL.
+Chroma keeps no message text (ids, vectors and user_id/role/date metadata only); its index files may keep deleted
+vectors until its own compaction, which we cannot force: documented limit.
 Known limit: embed_cache rows for LLM-derived query strings (kb/memory queries) have no link to a message and
 are not matched; they hold a hash and a vector, not text.
 """
@@ -14,7 +17,7 @@ import json
 import sqlite3
 from datetime import datetime
 
-from app import logs
+from app import logs, vectorstore
 from app.clock import Clock
 
 _MSG_EXPORT_COLS = ("id,session_id,seq,role,content,rendered_json,created_at_app,route,safety_label,risk,"
@@ -57,6 +60,7 @@ def delete_user_data(conn: sqlite3.Connection, user_id: int, clock: Clock, salt:
     conn.commit()
     conn.execute("PRAGMA secure_delete=ON")
     counts: dict[str, int] = {}
+    counts["vectors"] = vectorstore.store_for(conn).chat_delete_user(user_id)
     try:
         conn.execute("BEGIN IMMEDIATE")
         hashes = [r[0] for r in conn.execute("SELECT DISTINCT text_hash FROM messages WHERE user_id=? "

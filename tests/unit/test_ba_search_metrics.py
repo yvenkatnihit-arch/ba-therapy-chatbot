@@ -3,8 +3,8 @@ import dataclasses
 
 import pytest
 
+from app import vectorstore
 from app.config import Settings
-from app.db import vec_to_blob
 from app.retrieval import ba_search
 from eval.core import EvalContext
 from eval.run import load_suite
@@ -68,13 +68,16 @@ CORPUS = [
 def test_run_on_synthetic_corpus(conn, fake_llm, tmp_path, monkeypatch):
     ba_search.clear_cache()
     vecs = fake_llm.embed([t for _, _, t, _ in CORPUS], task="RETRIEVAL_DOCUMENT", conn=conn)
+    ids, vs, metas = [], [], []
     for i, (doc, page, text, flag) in enumerate(CORPUS):
         cid = f"{doc}-p{page}-0"
-        conn.execute("INSERT INTO ba_chunks(chunk_id,doc_id,doc_label,page,text,safety_flag,embedding) VALUES(?,?,?,?,?,?,?)",
-                     (cid, doc, "L", page, text, flag, None if flag else vec_to_blob(vecs[i])))
+        conn.execute("INSERT INTO ba_chunks(chunk_id,doc_id,doc_label,page,text,safety_flag) VALUES(?,?,?,?,?,?)",
+                     (cid, doc, "L", page, text, flag))
         if not flag:
             conn.execute("INSERT INTO ba_chunks_fts(chunk_id,text) VALUES(?,?)", (cid, text))
+            ids.append(cid), vs.append(vecs[i]), metas.append({"doc_id": doc, "page": page})
     conn.commit()
+    vectorstore.store_for(conn).ba_replace(ids, vs, metas)
     gold = [R.Gold("g1", "scenario", "activity monitoring write down what you do", frozenset({("guideA", 1)})),
             R.Gold("g2", "conversational", "what matters to you family values", frozenset({("guideB", 1)})),
             R.Gold("u1", "uncovered", "zebra", frozenset())]

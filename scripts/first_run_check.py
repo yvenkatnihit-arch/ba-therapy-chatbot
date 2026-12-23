@@ -36,6 +36,19 @@ def _count(sql: str) -> int:
         conn.close()
 
 
+def _vector_count() -> int:
+    from app import db, vectorstore
+    st = load_settings()
+    path = st.path(st.sqlite_path)
+    if not path.exists():
+        return 0
+    conn = db.connect(path)
+    try:
+        return vectorstore.store_for(conn).ba_count()
+    finally:
+        conn.close()
+
+
 def main(argv: list[str]) -> int:
     what = argv[0] if argv else ""
     if what == "pdfs":
@@ -44,8 +57,8 @@ def main(argv: list[str]) -> int:
             print(f"missing: {name}")
         return 1 if missing else 0
     if what == "index":
-        n = _count("SELECT COUNT(*) FROM ba_chunks WHERE embedding IS NOT NULL")
-        print(f"embedded BA chunks: {n}")
+        n = _vector_count()
+        print(f"embedded BA chunks (Chroma): {n}")
         return 0 if n > 0 else 1
     if what == "users":
         n = _count("SELECT COUNT(*) FROM users")

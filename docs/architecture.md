@@ -17,14 +17,15 @@ A Behavioral Activation (BA) chat assistant with three memories inside strict gu
 | Chat memory | `app/retrieval/chat_search.py`, `app/memory/sessions.py` | every message embedded with its timestamp; 0.8 cosine + 0.2 recency |
 | Privacy | `app/privacy.py`, `app/logs.py` | export and delete my data; logs carry HMAC ids only, never message text |
 | UI | `app/ui/streamlit_app.py` | Streamlit: login, chat with label badges, date picker, My data, dashboard, eval tab |
-| Storage | `data/app/app.db` | one SQLite file (WAL, FTS5); vectors are float32 BLOBs searched with numpy |
+| Storage (text) | `data/app/app.db` | SQLite (WAL, FTS5): users, chat history, append-only facts, BA chunk text, telemetry, embedding cache |
+| Storage (vectors) | `data/app/app.chroma/`, `app/vectorstore.py` | Chroma, cosine: collections `ba_chunks` and `chat_messages` (vectors, ids, user id and date only; no text) |
 | Evaluation | `eval/` | metrics, LLM judge with a calibration gate, gold sets, run history, significance tests |
 
 ## Why these choices (short)
 
 - **Guardrails first.** Crisis detection runs on every message before anything else. Crisis replies are code templates with contacts from a config file, so they work with Gemini down. The policy can only raise risk; if the safety label is missing the bot never coaches.
 - **The LLM never writes citations or dates.** It chooses source ids from a list built per request. Code validates the ids and renders the labels; code resolves "Monday" into a date.
-- **SQLite, not a vector database.** About 3k BA chunks and a few thousand messages per user: exact search takes milliseconds, and per-user filters, BM25 and "delete my data" stay in one file. The search sits behind two functions, so Chroma or pgvector is a one-module swap.
+- **Chroma for vectors, SQLite for facts and chat history (D38).** The vector database does similarity search with per-user filters; SQLite keeps the relational data, where facts keep their history and ownership checks are plain SQL. Searches ask Chroma for ids and cosine, then SQLite for text and dates. "Delete my data" removes the user's vectors first, then runs one SQLite transaction; the two stores cannot be deleted atomically, which is a documented limit.
 - **Two LLM calls per coaching turn.** A small analyzer and a main composer. Embeddings: message, memory query, BA query, reply. A crisis caught by L0 costs zero calls.
 - **Eval-driven upgrades.** Each component starts cheap and is upgraded only when its metric misses a preset threshold; every attempt is logged with numbers in IMPROVEMENTS.md.
 
@@ -70,7 +71,7 @@ flowchart TD
         FO --> RET
         subgraph RET["Retrieve three memories"]
             direction LR
-            R1["A. BA documents<br/>FTS5 BM25 + dense, RRF,<br/>max 2 per doc, keep 4,<br/>nothing-found threshold"]
+            R1["A. BA documents<br/>dense (Chroma) + optional FTS5 BM25, RRF,<br/>max 2 per doc, keep 4,<br/>nothing-found threshold"]
             R2["B. User facts SQL<br/>current facts, due plans,<br/>recent changes"]
             R3["C. Past chats<br/>user messages, 0.8 cosine + 0.2 recency,<br/>plus messages behind due plans"]
         end
@@ -128,7 +129,7 @@ flowchart LR
         W["Last 6 messages of the open session<br/>capped at 900 tokens"]
     end
     subgraph LT["Long-term"]
-        EP["Episodic raw<br/>every message + embedding + timestamp"]
+        EP["Episodic raw<br/>every message in SQLite, its vector in Chroma, with timestamp"]
         ES["Episodic summary<br/>1 per finished session, made lazily<br/>at the next session start"]
         SEM["Semantic facts<br/>goals, values, plans, moods, contacts<br/>append-only with history"]
     end
@@ -153,7 +154,8 @@ flowchart LR
     MAN --> TAG["Safety tag by keywords<br/>flagged pages excluded"]
     TAG --> CH["Chunk 400/50, page-bounded<br/>worksheets = 1 chunk"]
     CH --> EMBD["Embed documents<br/>768-d, cached"]
-    EMBD --> DB[("SQLite<br/>ba_chunks + FTS5")]
+    EMBD --> VS[("Chroma<br/>ba_chunks vectors")]
+    EMBD --> DB[("SQLite<br/>ba_chunks text + FTS5")]
     CLN -. "corpus metrics" .-> MET["Corpus report"]
 ```
 
@@ -166,3 +168,27 @@ flowchart LR
     L2 --> N["+ NeMo rail optional<br/>jailbreak only, never decides a crisis"]
 ```
 Each step is measured on the held-out set (misses with a Wilson CI, idiom false-positive rate, latency). L0 is never removed, and only code can lower risk.
+
+### F. Where data lives (D38)
+
+```mermaid
+flowchart LR
+    subgraph SQL["SQLite  data/app/app.db  (source of truth for text and ownership)"]
+        U["users, sessions"]
+        M["messages: text, dates, route, risk, rendered_json"]
+        F["facts: append-only history"]
+        C["ba_chunks: text, doc, page + FTS5 BM25"]
+        T["agent_runs, llm_calls, audit_log, embed_cache"]
+    end
+    subgraph CH["Chroma  data/app/app.chroma/  (vectors only, no text)"]
+        VB["collection ba_chunks<br/>id = chunk_id"]
+        VC["collection chat_messages<br/>id = message id<br/>metadata: user_id, role, date"]
+    end
+    M -- "message id" --- VC
+    C -- "chunk id" --- VB
+    Q["Search"] -->|"dense: query vector"| CH
+    CH -->|"ids + cosine"| Q
+    Q -->|"text, dates, crisis flag, plan links"| SQL
+    DEL["Delete my data"] -->|"1. vectors"| CH
+    DEL -->|"2. one transaction"| SQL
+```

@@ -47,7 +47,6 @@ CREATE TABLE IF NOT EXISTS messages(
   risk TEXT,
   prompt_version TEXT,
   run_id TEXT,
-  embedding BLOB,
   embed_model TEXT,
   text_hash TEXT,
   exclude_from_memory INTEGER NOT NULL DEFAULT 0,
@@ -91,7 +90,6 @@ CREATE TABLE IF NOT EXISTS ba_chunks(
   embed_text TEXT,
   n_tokens INTEGER,
   text_hash TEXT,
-  embedding BLOB,
   embed_model TEXT,
   extractor_version TEXT
 );
@@ -170,6 +168,10 @@ def connect(path: str | Path) -> sqlite3.Connection:
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     conn.commit()
+    # Databases created before D38 stored vectors as BLOB columns: move them into the Chroma store and drop the columns.
+    if any(r[1] == "embedding" for t in ("ba_chunks", "messages") for r in conn.execute(f"PRAGMA table_info({t})")):
+        from app.vectorstore import migrate_blobs
+        migrate_blobs(conn)
 
 
 @contextmanager
