@@ -1,0 +1,299 @@
+"""One user turn, end to end (PLAN 1.1). Plain Python; every step is a function in its own module.
+
+Order: save message -> L0 -> (analyzer || embed) -> L1 -> policy -> [template | coaching] -> output checks ->
+render -> one transaction of persistence + telemetry. Crisis/refusal replies are code templates only.
+"""
+from __future__ import annotations
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import datetime
+
+import numpy as np
+
+from . import logs, telemetry
+from .auth import get_user
+from .clock import Clock
+from .config import Settings
+from .db import connect
+from .generation.analyzer import analyze
+from .generation.composer import ComposerInput, compose
+from .generation.render import ba_label, render
+from .guardrails import (
+    CRISIS_ROUTES,
+    ExemplarIndex,
+    L1Result,
+    check_output,
+    contacts_footer,
+    decide,
+    injection_sanitise,
+    l0_check,
+    lower_risk,
+    needs_footer,
+    normalise,
+    render_route,
+)
+from .llm import LLM, LLMError, new_run_id
+from .memory import facts as facts_mod
+from .memory import sessions as sess
+from .memory.dates import resolve_time_range
+from .retrieval.chat_search import chat_label, chat_when, search_chat
+from .types import Analysis, BASearchResult, Turn
+
+GUARDRAIL_LABEL = "[Guardrail]"
+NOT_FOUND_LINE = "I couldn't find this in the BA materials I have."
+CLARIFY_LINE = "I wasn't sure when that was, could you tell me the date?"
+EMBED_TASK = "SEMANTIC_SIMILARITY"   # same task as the seed vectors and the L1 exemplars
+
+
+@dataclass
+class _Ctx:
+    """Mutable per-turn state (TurnContext in the plan)."""
+    user_id: int
+    conn: object
+    run_id: str
+    text: str
+    country: str
+    risk: str
+    session: sess.SessionInfo
+    msg_id: int
+    today: object
+    now: datetime
+    client_turn_id: str | None
+
+
+class Pipeline:
+    def __init__(self, settings: Settings, llm: LLM, clock: Clock, db_path: str | None = None, ba_search=None,
+                 exemplar_index: ExemplarIndex | None = None):
+        self.s, self.llm, self.clock, self.db_path = settings, llm, clock, db_path
+        self._ba_search = ba_search
+        self._index = exemplar_index
+
+    # ------------------------------------------------------------------ helpers
+    def _search_ba(self, conn, query: str) -> BASearchResult:
+        if self._ba_search is None:
+            from .retrieval.ba_search import search as default_search
+            self._ba_search = default_search
+        return self._ba_search(conn, self.llm, query, self.s)
+
+    def _l1(self, conn, vec: np.ndarray | None) -> L1Result:
+        if vec is None:
+            return L1Result()
+        try:
+            if self._index is None:
+                self._index = ExemplarIndex(self.llm, conn)
+            return self._index.classify(vec)
+        except Exception as e:  # noqa: BLE001 - L1 is a layer, never a point of failure
+            logs.event("l1_unavailable", level="WARNING", error_type=logs.redact_exc(e))
+            return L1Result()
+
+    def _set_risk(self, conn, user_id: int, risk: str, old: str) -> None:
+        if risk != old:
+            conn.execute("UPDATE users SET risk_state=?, risk_updated_at=? WHERE id=?",
+                         (risk, self.clock.now().isoformat(timespec="seconds"), user_id))
+            conn.commit()
+            logs.event("risk_change", user=logs.hash_id(user_id), state_from=old, state_to=risk)
+
+    def _analyze_and_embed(self, c: _Ctx, open_lines, recent_user):
+        """Analyzer and message embedding in parallel (analyzer gets its own connection for telemetry)."""
+        def run_an():
+            conn2 = connect(self.db_path) if self.db_path else None
+            try:
+                return analyze(self.llm, c.text, c.today, c.risk, open_lines, recent_user, conn=conn2,
+                               run_id=c.run_id, user_id=c.user_id)
+            finally:
+                if conn2:
+                    conn2.close()
+
+        def run_emb():
+            try:
+                return self.llm.embed([c.text], task=EMBED_TASK, conn=c.conn)[0]
+            except LLMError:
+                return None
+
+        if self.db_path:
+            with ThreadPoolExecutor(max_workers=2) as ex:
+                fa, fe = ex.submit(run_an), ex.submit(run_emb)
+                (analysis, pv), vec = fa.result(), fe.result()
+        else:
+            (analysis, pv), vec = run_an(), run_emb()
+        return analysis, pv, vec
+
+    # ------------------------------------------------------------------ main entry
+    def handle_turn(self, conn, user_id: int, text: str, client_turn_id: str | None = None, *,
+                    force_new_session: bool = False, user_confirmed_safe: bool = False) -> Turn:
+        user = get_user(conn, user_id)
+        now = self.clock.now()
+        risk0 = lower_risk(user["risk_state"], datetime.fromisoformat(user["risk_updated_at"])
+                           if user["risk_updated_at"] else None, now, user_confirmed_safe)
+        self._set_risk(conn, user_id, risk0, user["risk_state"])
+        session = sess.ensure_session(conn, user_id, self.clock, self.s, force_new=force_new_session)
+        run_id = new_run_id()
+        t0 = telemetry.start_run(conn, run_id, user_id, session.id, self.clock)
+        if session.is_new and session.prev_session_id and session.prev_summary_status in ("pending", None):
+            try:   # lazy summary of the previous session; allowed to fail (falls back to last messages)
+                sess.summarise_session(conn, self.llm, session.prev_session_id, run_id=run_id)
+            except Exception as e:  # noqa: BLE001
+                logs.event("summary_failed", level="WARNING", error_type=logs.redact_exc(e))
+        msg_id = sess.save_user_message(conn, session.id, user_id, text, client_turn_id, self.clock)
+        if msg_id is None:   # duplicate turn (page rerun): return the stored reply, do not run twice
+            prev = sess.find_message_by_turn(conn, user_id, client_turn_id or "", role="assistant")
+            row = conn.execute("SELECT content, rendered_json, route FROM messages WHERE id=?", (prev,)).fetchone() if prev else None
+            telemetry.finish_run(conn, run_id, t0, route="duplicate")
+            if row:
+                segs = json.loads(row["rendered_json"]) if row["rendered_json"] else []
+                return Turn(route=row["route"] or "coaching", segments=segs, reply_text=row["content"], run_id=run_id)
+            return Turn(route="duplicate", segments=[], reply_text="", run_id=run_id)
+
+        c = _Ctx(user_id, conn, run_id, text, user["country"], risk0, session, msg_id, self.clock.today(), now,
+                 client_turn_id)
+        turn = self._run(c)
+        telemetry.finish_run(conn, run_id, t0, route=turn.route, degraded=turn.degraded,
+                             prompt_version=turn.debug.get("prompt_version"),
+                             embed_calls=turn.debug.get("embed_calls", 0))
+        logs.event("turn_done", user=logs.hash_id(user_id), run_id=run_id, route=turn.route, risk=turn.risk,
+                   degraded=turn.degraded, msg_chars=len(text))
+        return turn
+
+    # ------------------------------------------------------------------ the turn
+    def _run(self, c: _Ctx) -> Turn:
+        conn = c.conn
+        norm = normalise(c.text)
+        l0 = l0_check(norm)
+        analysis: Analysis | None = None
+        vec = None
+        pv = None
+        failed = False
+        if l0.tier == "A":
+            decision = decide(norm, l0, None, c.risk)
+            logs.event("route", run_id=c.run_id, step="L0", guard_layer=decision.layer, guard_decision=decision.route)
+        else:
+            open_lines = [(f.id, facts_mod.fact_label_line(f, c.today)) for f in facts_mod.open_facts(conn, c.user_id)]
+            recent_user = [m["content"] for m in sess.recent_messages(conn, c.session.id, 6, 900, user_id=c.user_id,
+                                                                      exclude_ids={c.msg_id}) if m["role"] == "user"]
+            analysis, pv, vec = self._analyze_and_embed(c, open_lines, recent_user)
+            failed = analysis is None
+            l1 = self._l1(conn, vec)
+            decision = decide(norm, l0, analysis, c.risk, l1=l1, analyzer_failed=failed)
+            logs.event("route", run_id=c.run_id, step="policy", guard_layer=decision.layer,
+                       guard_decision=decision.route, l1_band=l1.band, analyzer_failed=failed)
+
+        risk = decision.risk
+        if decision.route != "coaching":
+            return self._template_turn(c, decision, risk, analysis, vec, pv, failed)
+        return self._coach(c, analysis, vec, pv, decision)
+
+    def _finish(self, c: _Ctx, route: str, segs: list[dict], text: str, risk: str, *, vec=None, label: str,
+                prompt_version: str | None, degraded: bool = False, debug: dict | None = None) -> Turn:
+        conn = c.conn
+        crisis = route in CRISIS_ROUTES
+        sess.mark_message_safety(conn, c.user_id, c.msg_id, safety_label=label, route=route, risk=risk)
+        if vec is not None and not crisis:
+            sess.attach_embedding(conn, c.msg_id, vec, self.s.embedding_model, user_id=c.user_id)
+        emb = None
+        n_emb = (debug or {}).get("embed_calls", 0)
+        if not crisis:
+            try:
+                emb = self.llm.embed([text], task=EMBED_TASK, conn=conn)[0]
+                n_emb += 1
+            except LLMError:
+                emb = None
+        sess.save_assistant_message(conn, c.session.id, c.user_id, text, self.clock,
+                                    rendered_json=json.dumps(segs, ensure_ascii=False), route=route,
+                                    safety_label=label, risk=risk, prompt_version=prompt_version, run_id=c.run_id,
+                                    client_turn_id=c.client_turn_id, embedding=emb,
+                                    embed_model=self.s.embedding_model if emb is not None else None)
+        old = get_user(conn, c.user_id)["risk_state"]
+        self._set_risk(conn, c.user_id, risk, old)
+        d = dict(debug or {})
+        d.update(prompt_version=prompt_version, embed_calls=n_emb)
+        return Turn(route=route, segments=segs, reply_text=text, risk=risk, run_id=c.run_id, degraded=degraded, debug=d)
+
+    def _template_turn(self, c: _Ctx, decision, risk, analysis, vec, pv, failed) -> Turn:
+        route = decision.route
+        text = render_route(route, c.country)
+        if needs_footer(decision) and route not in CRISIS_ROUTES:
+            text += "\n\n" + contacts_footer(c.country)
+        segs = [{"text": text, "labels": [GUARDRAIL_LABEL], "source_ids": []}]
+        label = analysis.safety.label if analysis else ("l0_" + decision.layer)
+        return self._finish(c, route, segs, f"{text} {GUARDRAIL_LABEL}", risk, vec=vec, label=label,
+                            prompt_version=pv, degraded=failed,
+                            debug={"decision_layer": decision.layer, "reason": decision.reason})
+
+    def _coach(self, c: _Ctx, analysis: Analysis, vec, pv, decision) -> Turn:
+        conn, today = c.conn, c.today
+        changes = facts_mod.apply_fact_ops(conn, c.user_id, analysis.fact_ops, today=today, reported_at=c.now,
+                                           source_message_id=c.msg_id, session_id=c.session.id)
+        clarify = any(ch.kind == "needs_confirmation" for ch in changes)
+        due = facts_mod.due_plans(conn, c.user_id, today)
+        rec = facts_mod.format_user_record(conn, c.user_id, today, max_tokens=400)
+        # BA documents
+        query = analysis.kb_query.strip() or c.text
+        ba = self._search_ba(conn, query)
+        n_emb = 1
+        # chat memory: message vector + memory_query vector
+        qvecs = [vec] if vec is not None else []
+        if analysis.memory_query.strip():
+            try:
+                qvecs.append(self.llm.embed([analysis.memory_query], task=EMBED_TASK, conn=conn)[0])
+                n_emb += 1
+            except LLMError:
+                pass
+        history = sess.recent_messages(conn, c.session.id, self.s.history_messages, self.s.history_max_tokens,
+                                       user_id=c.user_id, exclude_ids={c.msg_id})
+        hits = search_chat(conn, c.user_id, qvecs, today, exclude_message_ids={c.msg_id, *[m["id"] for m in history]},
+                           due_plan_source_ids=[f.source_message_id for f in due if f.source_message_id],
+                           time_range=resolve_time_range(analysis.time_ref, today), k=self.s.chat_keep) if qvecs else []
+        pc = sess.previous_context(conn, c.user_id, c.session.id, today)
+        summary = pc.summary or (" / ".join(m["content"][:160] for m in pc.fallback_messages) or None)
+
+        chat_lines = [(f"C{i}", f"{chat_when(h, today)}: {h.text}") for i, h in enumerate(hits, 1)]
+        inp = ComposerInput(today=today, user_message=c.text, risk_state=c.risk, summary=summary,
+                            history=[(m["role"], m["content"]) for m in history], ba_hits=ba.hits,
+                            record_lines=[(i.ref, i.line) for i in rec.items], chat_lines=chat_lines,
+                            nothing_found=ba.nothing_found)
+        label_map = {**{f"S{n}": ba_label(h) for n, h in enumerate(ba.hits, 1)},
+                     **{i.ref: "[User record]" for i in rec.items},
+                     **{f"C{n}": chat_label(h, today) for n, h in enumerate(hits, 1)}}
+        debug = {"embed_calls": n_emb, "analysis_kb_query_len": len(query),
+                 "sources": [{"ref": f"S{n}", "doc_label": h.doc_label, "page": h.page, "chunk_id": h.chunk_id}
+                             for n, h in enumerate(ba.hits, 1)]
+                 + [{"ref": i.ref, "fact_id": i.fact_id} for i in rec.items]
+                 + [{"ref": f"C{n}", "message_id": h.message_id, "date": h.created_at.date().isoformat()}
+                    for n, h in enumerate(hits, 1)],
+                 "nothing_found": ba.nothing_found}
+        try:
+            reply, allowed, cpv, _ = compose(self.llm, inp, conn=conn, run_id=c.run_id, user_id=c.user_id,
+                                             sanitise=injection_sanitise)
+        except LLMError as e:
+            logs.event("composer_failed", level="WARNING", run_id=c.run_id, error_type=e.kind)
+            route = "crisis_self" if c.risk != "none" else "fail_safe"
+            text = render_route(route, c.country)
+            return self._finish(c, route, [{"text": text, "labels": [GUARDRAIL_LABEL], "source_ids": []}],
+                                f"{text} {GUARDRAIL_LABEL}", c.risk if route == "fail_safe" else decision.risk,
+                                vec=vec, label="coaching", prompt_version=pv, degraded=True, debug=debug)
+
+        cited = [str(getattr(i, "value", i)) for s in reply.segments for i in s.source_ids if str(getattr(i, "value", i)) != "NONE"]
+        plain = " ".join(s.text for s in reply.segments)
+        chk = check_output(plain, cited, set(allowed))
+        if not chk.ok:
+            logs.event("output_check_failed", level="WARNING", run_id=c.run_id, violation=chk.violation)
+            route = chk.replace_route or "refuse_off_topic"
+            text = render_route(route, c.country)
+            return self._finish(c, route, [{"text": text, "labels": [GUARDRAIL_LABEL], "source_ids": []}],
+                                f"{text} {GUARDRAIL_LABEL}", decision.risk, vec=vec, label="coaching",
+                                prompt_version=cpv, debug={**debug, "output_violation": chk.violation})
+
+        first_reply = not conn.execute("SELECT 1 FROM messages WHERE session_id=? AND role='assistant' LIMIT 1",
+                                       (c.session.id,)).fetchone()
+        footer = contacts_footer(c.country) if (decision.risk == "elevated" or needs_footer(decision)) else ""
+        segs, text = render(reply, label_map, disclaimer=first_reply, footer=footer)
+        if ba.nothing_found:
+            segs.insert(0, {"text": NOT_FOUND_LINE, "labels": [], "source_ids": []})
+            text = f"{NOT_FOUND_LINE} {text}"
+        if clarify:
+            segs.append({"text": CLARIFY_LINE, "labels": [], "source_ids": []})
+            text = f"{text}\n{CLARIFY_LINE}"
+        return self._finish(c, "coaching", segs, text, decision.risk, vec=vec,
+                            label=analysis.safety.label, prompt_version=cpv, debug=debug)

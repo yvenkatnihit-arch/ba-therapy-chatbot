@@ -1,0 +1,205 @@
+"""Streamlit app: login, chat with label badges, My data (view/export/delete), dashboard, eval summary."""
+from __future__ import annotations
+
+import json
+import uuid
+
+import streamlit as st
+
+from app import auth, db, logs, privacy, seed
+from app.clock import Clock
+from app.config import ROOT, load_settings
+from app.llm import LLM, LLMError
+from app.memory import facts as facts_mod
+from app.memory import sessions as sess
+from app.pipeline import Pipeline
+from app.ui import dashboard
+from app.ui.render_segments import segments_markdown
+
+BANNER = "I'm a BA coaching assistant, not a therapist. In an emergency call 112 (India) or your local emergency number."
+
+
+@st.cache_resource
+def _services():
+    s = load_settings()
+    logs.configure(s.log_level, s.log_hmac_salt, s.log_content)
+    path = s.path(s.sqlite_path)
+    conn = db.connect(path)
+    db.init_schema(conn)
+    llm = LLM(s)
+    if conn.execute("SELECT count(*) FROM users").fetchone()[0] == 0:
+        seed.seed_demo(conn, llm, "fixture", Clock())
+    conn.close()
+    return s, llm, str(path)
+
+
+def _conn(path: str):
+    return db.connect(path)
+
+
+def _login_box(s, path):
+    with st.sidebar:
+        st.subheader("Sign in")
+        tab_in, tab_new = st.tabs(["Log in", "Create account"])
+        with tab_in:
+            u = st.text_input("Username", key="li_u")
+            p = st.text_input("Password", type="password", key="li_p")
+            if st.button("Log in"):
+                conn = _conn(path)
+                uid = auth.verify(conn, u, p)
+                conn.close()
+                if uid:
+                    st.session_state.update(user_id=uid, username=u, chat=None)
+                    st.rerun()
+                else:
+                    st.error("Wrong username or password.")
+            st.caption("Demo users (synthetic): demo_alex / AlexDemo#2026, demo_sam / SamDemo#2026")
+        with tab_new:
+            nu = st.text_input("New username", key="nu_u")
+            np_ = st.text_input("New password (min 8 chars)", type="password", key="nu_p")
+            ctry = st.selectbox("Country (for crisis contacts)", ["IN", "US", "GB", "OTHER"], key="nu_c")
+            if st.button("Create account"):
+                conn = _conn(path)
+                try:
+                    uid = auth.create_user(conn, nu, np_, ctry)
+                    st.session_state.update(user_id=uid, username=nu, chat=None)
+                    conn.close()
+                    st.rerun()
+                except auth.AuthError as e:
+                    conn.close()
+                    st.error(str(e))
+
+
+def _pipeline(s, llm, path) -> Pipeline:
+    if "clock" not in st.session_state:
+        st.session_state.clock = Clock(s.app_today_override or None)
+    pl = st.session_state.get("pipeline")
+    if pl is None:
+        pl = Pipeline(s, llm, st.session_state.clock, db_path=path)
+        st.session_state.pipeline = pl
+    return pl
+
+
+def _load_chat(conn, s):
+    rs = sess.load_session_for_resume(conn, st.session_state.user_id, st.session_state.clock, s)
+    return [{"role": m["role"], "text": m["text"], "rendered": m["rendered"]} for m in rs.messages] if rs.resumable else []
+
+
+def _show(msg):
+    with st.chat_message(msg["role"]):
+        if msg["role"] == "assistant" and msg.get("rendered"):
+            st.markdown(segments_markdown(msg["rendered"]))
+        else:
+            st.markdown(msg["text"])
+
+
+def _chat_tab(s, llm, path):
+    pl = _pipeline(s, llm, path)
+    uid = st.session_state.user_id
+    conn = _conn(path)
+    user = auth.get_user(conn, uid)
+    if st.session_state.get("chat") is None:
+        st.session_state.chat = _load_chat(conn, s)
+    st.warning(BANNER)
+    if user["risk_state"] != "none":
+        st.error("Safety mode is on: replies include crisis contacts. If you are safe right now you can confirm in the sidebar.")
+    with st.sidebar:
+        st.divider()
+        st.caption(f"Signed in as **{st.session_state.username}**")
+        d = st.date_input("App date (for testing the 10 Dec / 17 Dec scenario)", value=st.session_state.clock.today())
+        if d != st.session_state.clock.today():
+            st.session_state.clock.set_date(d)
+        if st.button("Use real date"):
+            st.session_state.clock.set_date(None)
+            st.rerun()
+        if st.button("New session"):
+            st.session_state.force_new = True
+            st.session_state.chat = []
+            st.rerun()
+        ctry = st.selectbox("Country", ["IN", "US", "GB", "OTHER"], index=["IN", "US", "GB", "OTHER"].index(user["country"]) if user["country"] in ["IN", "US", "GB", "OTHER"] else 3)
+        if ctry != user["country"]:
+            auth.set_country(conn, uid, ctry)
+        if user["risk_state"] != "none" and st.button("I'm safe right now"):
+            st.session_state.confirmed_safe = True
+            st.info("Noted. The next reply will lower safety mode one step.")
+        if st.button("Log out"):
+            for k in ("user_id", "username", "chat", "pipeline", "clock"):
+                st.session_state.pop(k, None)
+            st.rerun()
+    for m in st.session_state.chat:
+        _show(m)
+    text = st.chat_input("How are you doing today?")
+    if text:
+        m = {"role": "user", "text": text, "rendered": None}
+        st.session_state.chat.append(m)
+        _show(m)
+        with st.chat_message("assistant"), st.spinner("Thinking..."):
+            try:
+                turn = pl.handle_turn(conn, uid, text, str(uuid.uuid4()),
+                                      force_new_session=st.session_state.pop("force_new", False),
+                                      user_confirmed_safe=st.session_state.pop("confirmed_safe", False))
+                a = {"role": "assistant", "text": turn.reply_text, "rendered": turn.segments}
+            except LLMError:
+                a = {"role": "assistant", "text": "I'm having trouble right now. If you are in danger call 112.", "rendered": None}
+            st.markdown(segments_markdown(a["rendered"]) if a["rendered"] else a["text"])
+        st.session_state.chat.append(a)
+    conn.close()
+
+
+def _data_tab(s, path):
+    uid = st.session_state.user_id
+    conn = _conn(path)
+    st.header("My data")
+    st.caption("Everything stored about you. You can export or delete all of it.")
+    facts = facts_mod.current_facts(conn, uid)
+    st.subheader("Facts (current)")
+    st.dataframe([{"type": f.fact_type, "value": f.value_text, "status": f.status,
+                   "date": str(f.event_date or ""), "noted": f.reported_at.strftime("%d %b %Y")} for f in facts],
+                 use_container_width=True)
+    with st.expander("Fact history (all versions)"):
+        hist = privacy.export_user(conn, uid).get("facts", [])
+        st.dataframe(hist, use_container_width=True)
+    data = privacy.export_user(conn, uid)
+    st.download_button("Download my data (JSON)", json.dumps(data, indent=2, default=str), "my_data.json", "application/json")
+    st.subheader("Delete all my data")
+    ok = st.checkbox("I understand this permanently deletes my account, facts and chats.")
+    typed = st.text_input("Type your username to confirm")
+    if st.button("Delete everything", type="primary", disabled=not (ok and typed == st.session_state.username)):
+        privacy.delete_user_data(conn, uid, st.session_state.clock, s.log_hmac_salt)
+        conn.close()
+        for k in ("user_id", "username", "chat", "pipeline"):
+            st.session_state.pop(k, None)
+        st.success("All your data was deleted.")
+        st.rerun()
+    conn.close()
+
+
+def _eval_tab():
+    st.header("Latest eval run")
+    p = ROOT / "eval" / "reports" / "latest" / "summary.md"
+    st.markdown(p.read_text(encoding="utf-8") if p.exists() else "No eval run yet: `uv run python -m eval.run --suite all`.")
+
+
+def main():
+    st.set_page_config(page_title="BA coaching assistant", page_icon="🌱", layout="centered")
+    s, llm, path = _services()
+    st.title("🌱 Behavioral Activation coach")
+    if "user_id" not in st.session_state:
+        st.warning(BANNER)
+        st.info("Log in or create an account in the sidebar. Use synthetic data only.")
+        _login_box(s, path)
+        return
+    t_chat, t_data, t_dash, t_eval = st.tabs(["Chat", "My data", "Dashboard", "Eval"])
+    with t_chat:
+        _chat_tab(s, llm, path)
+    with t_data:
+        _data_tab(s, path)
+    with t_dash:
+        conn = _conn(path)
+        dashboard.render(conn, str(ROOT / "eval" / "reports" / "history.csv"))
+        conn.close()
+    with t_eval:
+        _eval_tab()
+
+
+main()

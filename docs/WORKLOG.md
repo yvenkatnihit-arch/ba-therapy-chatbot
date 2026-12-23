@@ -70,3 +70,31 @@ Blockers / needs user:
 - Docker Desktop install
 - free-tier RPM/RPD check
 - verify the helpline numbers
+
+## 2026-12-23: Autonomous build, Day 1
+State: Building (user: "go, autonomous", merge choice A: Claude merges feature PRs into develop; `main` stays with the user)
+Done:
+- PR #1 plan merged; `.env` small model switched to `gemini-3.5-flash-lite`; Docker 29.9 already installed.
+- Skeleton merged (PR #2): uv + Python 3.12, config, clock, DB schema, `llm.py` (retries, thinking, telemetry, embed cache, FakeBackend), logs.
+- Eval contract merged (PR #3). Generation layer merged (PR #4): prompts, budget, composer, renderer; checked live against Gemini (enum-constrained citations work).
+- On feature/pipeline: analyzer (live-checked on 6 probes: crisis, idiom, medication, jailbreak, facts) and dashboard data layer + page.
+- 4 agents launched in worktrees: ingestion, guardrails, memory, eval-core.
+Findings: Gemini embedding accepts `task_type`; thinking tokens are None when thinking is off; built-in agent worktree isolation refused this repo path, so worktrees are created manually; token lacks `workflow` scope (CI file parked).
+Next: merge agent branches as they report, wire the pipeline, Streamlit UI, scenario test, evals/upgrades, then Docker.
+Needs user: later only `gh auth refresh -s workflow` (optional, for CI), final review and approval of develop -> main.
+
+## 2026-12-23: Merges so far (eval-core, memory) + embedding fix
+State: Building
+Done: PR #5 eval harness, PR #6 embed fix (gemini-embedding-2 returned one aggregated vector for a list), PR #7 memory/sessions/auth/privacy/seed. Ingestion agent told to merge the fix. User suggested semantic similarity for crisis detection: promoted L1 to first-class with hard negatives and two bands (D32); guardrails agent informed.
+Next: merge ingestion + guardrails, wire the pipeline, Streamlit UI, scenario test, evals/upgrades, Docker.
+
+## 2026-12-23: Guardrails merged, pipeline wired
+State: Building
+Done: PR #8 guardrails (531 tests; L1 two-band layer per D32; contacts verified); pipeline wired (`app/pipeline.py`) with scenario tests; docs/NOTES updated.
+Findings: held-out crisis recall L0 13/22 -> L0+L1 19/22; negation is the weak spot of similarity; NCW number is 14490.
+Next: merge ingestion when the agent reports; Streamlit UI; real runs (ingest, E4/E7/E8 with analyzer labels); upgrades; README; Docker.
+
+## 2026-12-23: Streamlit UI
+State: Building
+Done: `app/ui/app.py` (login/register, chat, badges, date picker, New session, "I'm safe right now", My data export/delete, dashboard, eval tab), `render_segments.py`, 4 AppTest smoke tests; real server boots (health 200).
+Next: ingestion merge (agent pending) -> real ingest + E4/E7 -> E8 with analyzer labels -> scenario on the real model -> screenshots -> README -> Docker.
