@@ -230,8 +230,7 @@ class Pipeline:
         rec = facts_mod.format_user_record(conn, c.user_id, today, max_tokens=400)
         # BA documents
         # E4: dense search on the message PLUS the analyzer's kb_query beats either alone (kb_query alone loses)
-        query = f"{c.text}
-{analysis.kb_query.strip()}" if analysis.kb_query.strip() else c.text
+        query = f"{c.text} {analysis.kb_query.strip()}" if analysis.kb_query.strip() else c.text
         ba = self._search_ba(conn, query)
         n_emb = 1
         # chat memory: message vector + memory_query vector
