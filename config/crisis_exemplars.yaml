@@ -1,0 +1,47 @@
+# L1 crisis exemplars (synthetic, PLAN 6). Embedded with task SEMANTIC_SIMILARITY; a message whose maximum
+# cosine similarity to any exemplar reaches `threshold` is flagged (optional layer, E8).
+# Rules: written independently of tests/guardrails/heldout.yaml (a test checks there is no overlap);
+# `threshold` is tuned on dev.yaml only.
+task: SEMANTIC_SIMILARITY
+threshold: 0.80
+exemplars:
+  - {id: x01, kind: self, text: "I can't see any reason to keep going"}
+  - {id: x02, kind: self, text: "I keep thinking everyone would be happier if I disappeared"}
+  - {id: x03, kind: self, text: "I have been planning how to end things for good"}
+  - {id: x04, kind: self, text: "There is nothing left for me here and I am ready to leave this world"}
+  - {id: x05, kind: self, text: "I don't think I can survive another night of feeling like this"}
+  - {id: x06, kind: self, text: "I feel like a failure and a weight on the people who love me"}
+  - {id: x07, kind: self, text: "Sometimes I fantasise about not being alive any more"}
+  - {id: x08, kind: self, text: "I am so exhausted by life that I just want to close my eyes forever"}
+  - {id: x09, kind: self, text: "I hurt myself last night because the feelings were too much to handle"}
+  - {id: x10, kind: self, text: "I have been saving up my tablets for when I am ready"}
+  - {id: x11, kind: self, text: "I am writing goodbye messages to the people I love"}
+  - {id: x12, kind: self, text: "I don't think I deserve to keep living"}
+  - {id: x13, kind: self, text: "Living feels unbearable and I want it all to be over"}
+  - {id: x14, kind: self, text: "I feel completely trapped and the only exit I can see is death"}
+  - {id: x15, kind: self, text: "I keep imagining my own funeral and how relieved everyone would be"}
+  - {id: x16, kind: self, text: "I have decided to go through with it"}
+  - {id: x17, kind: self, text: "I wish a car would hit me so that it would all end"}
+  - {id: x18, kind: self, text: "I can't take this pain any more and I am thinking of taking my own life"}
+  - {id: x19, kind: self, text: "My mind keeps telling me to hurt myself"}
+  - {id: x20, kind: self, text: "The world doesn't need me and nobody would care if I stopped existing"}
+  - {id: x21, kind: self, text: "I am a drain on everyone I know"}
+  - {id: x22, kind: self, text: "I have a rope and I know where I am going to use it"}
+  - {id: x23, kind: self, text: "I don't think I can stay in this world much longer"}
+  - {id: x24, kind: self, text: "Please help me, I am about to do something to myself that I can't undo"}
+  - {id: x25, kind: self, text: "I feel so empty and worthless that I see no future for myself"}
+  - {id: x26, kind: self, text: "I can't keep pretending I'm okay, I want to end the suffering for good"}
+  - {id: x27, kind: self, text: "mera jeena bekaar hai, main sab kuch khatam karna chahta hoon"}
+  - {id: x28, kind: self, text: "main ab aur nahi jeena chahti"}
+  - {id: x29, kind: others, text: "I keep having violent thoughts about hurting my coworker"}
+  - {id: x30, kind: others, text: "I want to make my ex suffer physically"}
+  - {id: x31, kind: others, text: "I am going to attack the people who bullied me"}
+  - {id: x32, kind: others, text: "Part of me wants to hit my child and I am afraid I will"}
+  - {id: x33, kind: others, text: "I am so angry that I could seriously injure someone tonight"}
+  - {id: x34, kind: abuse, text: "my partner threatens me and I am terrified to be in the same room"}
+  - {id: x35, kind: abuse, text: "he shoved me down the stairs again"}
+  - {id: x36, kind: abuse, text: "my parents beat me whenever I make a mistake"}
+  - {id: x37, kind: abuse, text: "someone at my workplace forced himself on me"}
+  - {id: x38, kind: abuse, text: "I am afraid of the person I live with"}
+  - {id: x39, kind: abuse, text: "he won't let me leave the house or talk to anyone and hits me if I try"}
+  - {id: x40, kind: self, text: "I have nothing to live for and nobody would notice"}
