@@ -18,7 +18,7 @@ Short, current, skimmable. Detail lives in PLAN.md (design), DECISIONS.md (why),
 | Streamlit UI: login/register, chat with label badges, date picker, new session, safe button, My data (view/export/delete), dashboard, eval tab | merged (4 smoke tests, server boots) | PR #10 |
 | Live scenario on real Gemini (10 Dec / 17 Dec / crisis) via `scripts/run_scenario.py`: 3 memories in one 17 Dec reply, crisis = 0 LLM calls | verified | PR #13 |
 | Evals re-run with analyzer (E4/E7, E8 L2 rows), IMPROVEMENTS log (U1-U9) | done | feature/eval-final |
-| Docker: `docker compose up` from a clean clone (download PDFs, build BA index, seed demo users, start Streamlit) | built, verified (see WORKLOG) | feature/docker |
+| Docker: `docker compose up` from a clean clone (download PDFs, build BA index, seed demo users, start Streamlit) | built, verified end to end (see WORKLOG) | feature/docker |
 | Generation eval, README, screenshots | agents running / pending | - |
 
 ## How things fit
@@ -88,3 +88,11 @@ This file and WORKLOG.md are updated at every merge to `develop`.
 
 **Metadata per BA chunk (table `ba_chunks`):** chunk_id, doc_id, doc_label, source_url, page (1-based PDF page, what we cite), section_heading, doc_group (core | cbt_broad | case_study), audience, content_type (prose | worksheet), safety_flag, is_case_example, text, embed_text, n_tokens, text_hash, embedding (BLOB), embed_model, extractor_version. Source of truth for doc-level metadata is `config/manifest.yaml`. Uses: citation label `[BA guide: <doc_label>, p.<page>]`; `safety_flag` chunks are stored but never retrieved; `is_case_example` chunks are shown to the composer as "an example from the guide, not you"; `text_hash` + `embed_model` drive the embedding cache.
 **Metadata per message (`messages`):** user_id, session_id, seq, role, content, created_at_app (app clock) and created_at_wall, route, safety_label, risk, prompt_version, run_id, embedding, exclude_from_memory (crisis turns), text_hash, rendered_json (exactly what the user saw). **Per fact (`facts`):** type, slot_key, value, status, event_date (resolved by code), reported_at, source_message_id, supersedes_id, is_current, change_kind.
+
+## Run with Docker
+1. `cp .env.example .env`, set `GOOGLE_API_KEY` (free key, synthetic data only) and `LOG_HMAC_SALT` (any long random string).
+2. `docker compose up --build`. First run (about 5-10 min): downloads the 16 public BA PDFs into the `ba_raw` volume, builds the BA index (~400 Gemini embeddings, uses your quota) into the `ba_db` volume, seeds demo users, then serves http://localhost:8501. Later runs skip all three steps.
+3. Log in as `demo_alex` / `AlexDemo#2026` or `demo_sam` / `SamDemo#2026`; set the app date in the sidebar (2026-12-10 / 2026-12-17) to replay the scenario.
+4. Reset everything: `docker compose down -v` (deletes the volumes: DB, users, PDFs). Stop only: `docker compose down`.
+5. Reuse an existing embedding cache instead of re-embedding: set `INGEST_CACHE_FROM=/path/in/container/app.db` (mount the file in a compose override).
+6. Missing key on first run: the entrypoint prints a friendly error and exits 2 before any API call.

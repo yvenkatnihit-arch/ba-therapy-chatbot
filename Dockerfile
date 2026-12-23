@@ -29,7 +29,7 @@ COPY . .
 RUN mkdir -p data/app data/raw \
     && sed -i 's/\r$//' scripts/docker_entrypoint.sh scripts/download_raw.sh \
     && chmod +x scripts/docker_entrypoint.sh \
-    && chown -R app:app /app
+    && chown app:app /app /app/data /app/data/app /app/data/raw
 
 USER app
 EXPOSE 8501
