@@ -133,11 +133,15 @@ class GeminiBackend:
         from google.genai import types
 
         try:
+            # gemini-embedding-2 aggregates a plain list of strings into ONE vector; one Content per text
+            # gives one vector per text (verified live 2026-12-23).
             r = self._client.models.embed_content(
-                model=model, contents=texts,
+                model=model, contents=[types.Content(parts=[types.Part(text=t)]) for t in texts],
                 config=types.EmbedContentConfig(task_type=task, output_dimensionality=dim))
         except Exception as e:  # noqa: BLE001
             raise LLMError(self._kind(e)) from None
+        if len(r.embeddings) != len(texts):
+            raise LLMError("bad_output")
         return [list(e.values) for e in r.embeddings]
 
 
