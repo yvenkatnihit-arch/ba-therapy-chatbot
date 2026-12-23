@@ -60,7 +60,7 @@ def test_entrypoint_is_idempotent_and_safe():
     # missing key stops before ingest, with a non-zero exit
     assert s.index('[ -z "${GOOGLE_API_KEY:-}" ]') < s.index("  python -m app.ingest.run")
     assert re.search(r"GOOGLE_API_KEY is not set.*?exit 2", s, re.S)
-    assert "exec streamlit run app/ui/app.py --server.address 0.0.0.0 --server.port 8501" in s
+    assert "exec streamlit run app/ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501" in s
     # never echo the key
     stripped = s.replace("${GOOGLE_API_KEY:-}", "")
     assert not [ln for ln in stripped.splitlines() if re.match(r"\s*(echo|say)\b", ln) and "$GOOGLE_API_KEY" in ln]

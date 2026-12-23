@@ -62,4 +62,4 @@ if [ -z "${GOOGLE_API_KEY:-}" ]; then
   say "WARNING: no GOOGLE_API_KEY, chat replies will use the offline fake model (only template routes work)"
 fi
 say "starting Streamlit on http://localhost:8501"
-exec streamlit run app/ui/app.py --server.address 0.0.0.0 --server.port 8501
+exec streamlit run app/ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501

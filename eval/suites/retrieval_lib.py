@@ -6,7 +6,7 @@ candidate list). Abstention is scored over all queries with `nothing_found` as t
 split per qtype, because page-seeded queries favour lexical matching and conversational ones do not.
 
 Variant string: "<dense|hybrid|bm25|hybrid_stem>+<raw|kb|cat>", default "hybrid+kb" (what the live pipeline does:
-search on the analyzer's kb_query). `raw` searches on the user message itself; `cat` on message + kb_query joined.
+search on the analyzer's kb_query). `raw` searches on the user message itself; `cat` on message + kb_query joined (stand-alone rewrite), `ana` on message + the analyzer's kb_query (the live pipeline).
 """
 from __future__ import annotations
 
@@ -69,9 +69,24 @@ def parse_variant(variant: str | None) -> tuple[str, str]:
     """"hybrid+kb" -> ("hybrid", "kb"). A bare search variant means the kb_query mode."""
     sv, _, mode = (variant or DEFAULT_VARIANT).partition("+")
     mode = mode or "kb"
-    if mode not in ("raw", "kb", "cat"):
+    if mode not in ("raw", "kb", "cat", "ana"):
         raise ValueError(f"unknown query mode {mode!r}")
     return sv, mode
+
+
+_ANA_CACHE: dict[str, str] = {}
+
+
+def _pipeline_query(llm: LLM, text: str) -> str:
+    """Exactly what `Pipeline` searches with: f"{message} {analysis.kb_query}" (analyzer v5, run once per text)."""
+    if text not in _ANA_CACHE:
+        from datetime import date
+
+        from app.generation.analyzer import analyze
+        analysis, _ = analyze(llm, text, date(2026, 12, 17), "none", [], [])
+        kb = (analysis.kb_query or "").strip() if analysis else ""
+        _ANA_CACHE[text] = f"{text} {kb}" if kb else text
+    return _ANA_CACHE[text]
 
 
 def run_queries(conn: sqlite3.Connection, llm: LLM, settings: Settings, gold: list[Gold], search_variant: str,
@@ -79,9 +94,12 @@ def run_queries(conn: sqlite3.Connection, llm: LLM, settings: Settings, gold: li
     """Search every gold query once (kb rewrites and embeddings are cached, so reruns cost nothing)."""
     out: dict[str, QueryResult] = {}
     for g in gold:
-        q = g.text if mode == "raw" else rewrite_query(llm, g.text, settings)
-        if mode == "cat":
-            q = g.text + "\n" + q
+        if mode == "ana":                       # the live pipeline's query: message + the analyzer's kb_query
+            q = _pipeline_query(llm, g.text)
+        else:
+            q = g.text if mode == "raw" else rewrite_query(llm, g.text, settings)
+            if mode == "cat":
+                q = g.text + "\n" + q
         res = search(conn, llm, q, settings, variant=search_variant)
         out[g.id] = QueryResult(
             pages=[p for p in dedupe_to_pages(res.hits)],

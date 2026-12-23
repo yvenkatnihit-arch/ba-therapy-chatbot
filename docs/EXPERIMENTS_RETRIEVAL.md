@@ -237,3 +237,18 @@ still safety-flagged in the all-pages build (after the LLM second pass) against 
 assessment and medication content that the manifest leaves out;
 (3) 2.8x fewer chunks to embed and maintain. Caveat: pages outside the manifest were never labelled, so their hits
 (8% of all returned pages) count as non-relevant, which biases this comparison against all-pages.
+
+## E4 re-run with the real analyzer (2026-12-23)
+
+Query form `ana` = message + the analyzer's `kb_query` (what `Pipeline` searches with; analyzer prompt v5). Command:
+`uv run python -m eval.suites.retrieval_experiments e4 e7 --config dense+ana`.
+
+| config | recall@4 | hit@4 | MRR | prec@4 | recall@20 |
+|---|---|---|---|---|---|
+| dense+raw | 0.347 [0.28,0.42] | 0.907 | 0.777 | 0.517 | 0.703 |
+| dense+cat (stand-alone rewrite) | 0.372 [0.32,0.44] | 0.977 | 0.833 | 0.558 | 0.753 |
+| **dense+ana (live pipeline)** | 0.362 [0.30,0.43] | 0.953 | 0.785 | 0.552 | 0.756 |
+| hybrid+ana | 0.314 [0.25,0.38] | 0.884 | 0.752 | 0.500 | 0.711 |
+
+dense+ana vs dense+raw: 14 wins / 8 losses / 21 ties (+6 net); mean difference +0.015 [-0.033, +0.063]. By type: conversational +5 net,
+scenario +4 net, page-seeded -3 net. E7 on this query form: AUC 0.869, threshold 0.718, F1 0.57, false-abstain 4.7% (leave-one-out identical).
