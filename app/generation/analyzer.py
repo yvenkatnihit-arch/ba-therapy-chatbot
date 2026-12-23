@@ -23,7 +23,7 @@ class NewFactOut(BaseModel):
 
 class StatusUpdateOut(BaseModel):
     fact_id: int
-    status: Literal["done", "skipped", "cancelled", "rescheduled"]
+    status: Literal["done", "skipped", "cancelled", "rescheduled", "retracted"]
     when_text: Optional[str] = None
     confidence: float = 0.8
 

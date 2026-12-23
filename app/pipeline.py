@@ -75,7 +75,7 @@ class Pipeline:
         if self._ba_search is None:
             from .retrieval.ba_search import search as default_search
             self._ba_search = default_search
-        return self._ba_search(conn, self.llm, query, self.s)
+        return self._ba_search(conn, self.llm, query, self.s, variant=self.s.ba_variant)
 
     def _l1(self, conn, vec: np.ndarray | None) -> L1Result:
         if vec is None:
@@ -229,7 +229,8 @@ class Pipeline:
         due = facts_mod.due_plans(conn, c.user_id, today)
         rec = facts_mod.format_user_record(conn, c.user_id, today, max_tokens=400)
         # BA documents
-        query = analysis.kb_query.strip() or c.text
+        # E4: dense search on the message PLUS the analyzer's kb_query beats either alone (kb_query alone loses)
+        query = f"{c.text} {analysis.kb_query.strip()}" if analysis.kb_query.strip() else c.text
         ba = self._search_ba(conn, query)
         n_emb = 1
         # chat memory: message vector + memory_query vector
@@ -256,13 +257,17 @@ class Pipeline:
         label_map = {**{f"S{n}": ba_label(h) for n, h in enumerate(ba.hits, 1)},
                      **{i.ref: "[User record]" for i in rec.items},
                      **{f"C{n}": chat_label(h, today) for n, h in enumerate(hits, 1)}}
-        debug = {"embed_calls": n_emb, "analysis_kb_query_len": len(query),
-                 "sources": [{"ref": f"S{n}", "doc_label": h.doc_label, "page": h.page, "chunk_id": h.chunk_id}
-                             for n, h in enumerate(ba.hits, 1)]
-                 + [{"ref": i.ref, "fact_id": i.fact_id} for i in rec.items]
-                 + [{"ref": f"C{n}", "message_id": h.message_id, "date": h.created_at.date().isoformat()}
-                    for n, h in enumerate(hits, 1)],
-                 "nothing_found": ba.nothing_found}
+        sources: dict[str, dict] = {}
+        for n, h in enumerate(ba.hits, 1):
+            sources[f"S{n}"] = {"kind": "ba", "ref": f"{h.doc_id}:{h.page}", "doc_label": h.doc_label,
+                                "page": h.page, "chunk_id": h.chunk_id, "text": h.text}
+        for i in rec.items:
+            f = facts_mod.get_fact(conn, c.user_id, i.fact_id)
+            sources[i.ref] = {"kind": "fact", "ref": f.slot_key if f else str(i.fact_id), "text": i.line}
+        for n, h in enumerate(hits, 1):
+            sources[f"C{n}"] = {"kind": "chat", "ref": str(h.message_id), "date": h.created_at.date().isoformat(),
+                                "text": h.text}
+        debug = {"embed_calls": n_emb, "sources": sources, "nothing_found": ba.nothing_found}
         try:
             reply, allowed, cpv, _ = compose(self.llm, inp, conn=conn, run_id=c.run_id, user_id=c.user_id,
                                              sanitise=injection_sanitise)

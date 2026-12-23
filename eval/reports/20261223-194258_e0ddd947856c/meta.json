@@ -1,0 +1,12 @@
+{
+ "run_id": "e0ddd947856c",
+ "date": "2026-12-23T19:42:58",
+ "git_sha": "413bba7+dirty",
+ "prompt_versions": "analyzer@4+4eef6919;composer@1+d7c72625;judge@1+b1cf8f67;summary@1+ff62d6da",
+ "config_hash": "cc3e4335",
+ "suites": [
+  "guardrails"
+ ],
+ "variant": null,
+ "offline": false
+}
