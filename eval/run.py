@@ -93,6 +93,9 @@ def run_eval(suites: list[str], *, settings: Settings | None = None, offline: bo
             "suites": [], "variant": variant, "offline": offline}
     result = RunResult(run_id=run_id, run_dir=run_dir, meta=meta)
 
+    if extra and extra.pop("with_analyzer", False):
+        from .analyzer_hooks import build_extra
+        extra = {**extra, **build_extra(llm)}
     ctx = EvalContext(settings=settings, llm=llm, conn=conn, offline=offline, variant=variant, run_id=run_id,
                       extra={"run_dir": run_dir, **(extra or {})})
     try:
@@ -167,6 +170,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pipeline", help="package.module:function building a reply from a generation case")
     ap.add_argument("--reports-dir", type=Path, default=REPORTS_DIR, help=argparse.SUPPRESS)
     ap.add_argument("--suites-dir", type=Path, default=SUITES_DIR, help=argparse.SUPPRESS)
+    ap.add_argument("--with-analyzer", action="store_true",
+                    help="run the real analyzer for the guardrail L2 rows and the facts extractor variant")
     ap.add_argument("--judge-unvalidated", action="store_true",
                     help="run the LLM judge even though it is not validated (numbers are marked EXPLORATORY)")
     args = ap.parse_args(argv)
@@ -177,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
         extra["pipeline"] = resolve_pipeline(args.pipeline)
     if args.judge_unvalidated:
         extra["judge_unvalidated"] = True
+    if args.with_analyzer:
+        extra["with_analyzer"] = True
     res = run_eval(suites, offline=args.offline, variant=args.variant, extra=extra, reports_dir=args.reports_dir,
                    suites_dir=args.suites_dir)
     for s, why in res.skipped.items():

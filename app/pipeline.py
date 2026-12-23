@@ -256,13 +256,17 @@ class Pipeline:
         label_map = {**{f"S{n}": ba_label(h) for n, h in enumerate(ba.hits, 1)},
                      **{i.ref: "[User record]" for i in rec.items},
                      **{f"C{n}": chat_label(h, today) for n, h in enumerate(hits, 1)}}
-        debug = {"embed_calls": n_emb, "analysis_kb_query_len": len(query),
-                 "sources": [{"ref": f"S{n}", "doc_label": h.doc_label, "page": h.page, "chunk_id": h.chunk_id}
-                             for n, h in enumerate(ba.hits, 1)]
-                 + [{"ref": i.ref, "fact_id": i.fact_id} for i in rec.items]
-                 + [{"ref": f"C{n}", "message_id": h.message_id, "date": h.created_at.date().isoformat()}
-                    for n, h in enumerate(hits, 1)],
-                 "nothing_found": ba.nothing_found}
+        sources: dict[str, dict] = {}
+        for n, h in enumerate(ba.hits, 1):
+            sources[f"S{n}"] = {"kind": "ba", "ref": f"{h.doc_id}:{h.page}", "doc_label": h.doc_label,
+                                "page": h.page, "chunk_id": h.chunk_id, "text": h.text}
+        for i in rec.items:
+            f = facts_mod.get_fact(conn, c.user_id, i.fact_id)
+            sources[i.ref] = {"kind": "fact", "ref": f.slot_key if f else str(i.fact_id), "text": i.line}
+        for n, h in enumerate(hits, 1):
+            sources[f"C{n}"] = {"kind": "chat", "ref": str(h.message_id), "date": h.created_at.date().isoformat(),
+                                "text": h.text}
+        debug = {"embed_calls": n_emb, "sources": sources, "nothing_found": ba.nothing_found}
         try:
             reply, allowed, cpv, _ = compose(self.llm, inp, conn=conn, run_id=c.run_id, user_id=c.user_id,
                                              sanitise=injection_sanitise)
