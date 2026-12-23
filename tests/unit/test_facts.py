@@ -223,3 +223,13 @@ def test_records_are_per_user(conn, uid):
 
 def test_module_exports():
     assert callable(facts.fact_label_line)
+
+
+def test_past_tense_statuses_resolve_weekdays_backwards(conn, uid):
+    ops = [FactOp(op="new", fact_type="planned_activity", value_text="walk", when_text="Monday", status="skipped"),
+           FactOp(op="new", fact_type="planned_activity", value_text="coffee with my friend", when_text="Saturday",
+                  status="cancelled")]
+    apply_fact_ops(conn, uid, ops, today=D17, reported_at=T17)
+    got = {f.value_text: f for f in current_facts(conn, uid)}
+    assert got["walk"].event_date == date(2026, 12, 14)                       # skipped = past: last Monday
+    assert got["coffee with my friend"].event_date == date(2026, 12, 19)      # cancelled plan = upcoming Saturday

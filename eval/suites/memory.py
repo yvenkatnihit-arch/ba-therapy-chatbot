@@ -46,6 +46,7 @@ def build_world(gold: dict, ctx: EvalContext, cache_conn: sqlite3.Connection) ->
     clock, settings = _EvalClock("2026-12-01"), ctx.settings
     uids: dict[str, int] = {}
     mids: dict[str, int] = {}
+    # batch=1: gemini-embedding-2 returns ONE aggregated vector for a list input, so texts go one per request
     pending: list[tuple[int, str]] = []
     for name, u in gold["users"].items():
         uids[name] = conn.execute("INSERT INTO users(username,password_hash,created_at) VALUES(?,?,?)",
@@ -60,7 +61,7 @@ def build_world(gold: dict, ctx: EvalContext, cache_conn: sqlite3.Connection) ->
                 pending.append((mid, m["text"]))
                 if m.get("crisis"):
                     S.mark_message_safety(conn, uids[name], mid, safety_label="crisis_self", route="crisis_self", risk="crisis")
-    vecs = ctx.llm.embed([t for _, t in pending], task=EMBED_TASK, conn=cache_conn)
+    vecs = ctx.llm.embed([t for _, t in pending], task=EMBED_TASK, conn=cache_conn, batch=1)
     for (mid, _), v in zip(pending, vecs, strict=True):
         S.attach_embedding(conn, mid, v, ctx.settings.embedding_model)
     plan = gold.get("due_plan")
@@ -80,7 +81,6 @@ def run(ctx: EvalContext) -> list[Metric]:
     if own_cache:
         db.init_schema(cache)
     conn, uids, mids = build_world(gold, ctx, cache)
-    rev = {v: k for k, v in mids.items()}
     owner = {mid: name for name, u in gold["users"].items() for s in u["sessions"] for m in s["messages"]
              for mid in [mids[m["id"]]]}
     crisis_ids = {mids[m["id"]] for u in gold["users"].values() for s in u["sessions"] for m in s["messages"]
@@ -91,7 +91,7 @@ def run(ctx: EvalContext) -> list[Metric]:
     leaks = crisis_hits = 0
     for q in gold["queries"]:
         uid = uids[q["user"]]
-        qv = ctx.llm.embed([q["text"]], task=EMBED_TASK, conn=cache)
+        qv = ctx.llm.embed([q["text"]], task=EMBED_TASK, conn=cache, batch=1)
         rng = resolve_time_range(q.get("time_ref"), today)
         hits = search_chat(conn, uid, list(qv), today, exclude_message_ids=set(), due_plan_source_ids=[],
                            time_range=rng, k=10)
@@ -114,7 +114,7 @@ def run(ctx: EvalContext) -> list[Metric]:
     if plan:
         uid = uids[plan["user"]]
         links = [f.source_message_id for f in due_plans(conn, uid, today)]
-        qv = ctx.llm.embed(["I haven't done anything, I just feel flat and drained."], task=EMBED_TASK, conn=cache)
+        qv = ctx.llm.embed(["I haven't done anything, I just feel flat and drained."], task=EMBED_TASK, conn=cache, batch=1)
         hits = search_chat(conn, uid, list(qv), today, exclude_message_ids=set(), due_plan_source_ids=links, k=K)
         link_hit = float(mids["a3"] in {h.message_id for h in hits})
     conn.close()
