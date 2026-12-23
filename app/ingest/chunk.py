@@ -93,22 +93,28 @@ def _split(text: str, seps: list[str], size: int) -> list[str]:
     return pieces
 
 
+def _tail(text: str, n: int) -> str:
+    """Last <= n characters of `text`, starting at a word boundary."""
+    if len(text) <= n:
+        return text
+    t = text[-n:]
+    cut = t.find(" ")
+    return t[cut + 1:] if cut != -1 else ""
+
+
 def split_with_overlap(text: str, size: int, overlap: int) -> list[str]:
-    """Pack split pieces into chunks of <= size characters; consecutive chunks share ~`overlap` characters."""
-    pieces = _split(text, _SEPS, size)
+    """Pack split pieces into chunks of <= size characters; each chunk starts with the last ~`overlap`
+    characters of the previous one (cut at a word boundary), so ideas that straddle a cut stay retrievable."""
     chunks: list[str] = []
-    cur: list[str] = []
-    cur_len = 0
-    for piece in pieces:
-        if cur and cur_len + len(piece) > size:
-            chunks.append("".join(cur).strip())
-            while cur and (cur_len > overlap or cur_len + len(piece) > size):
-                cur_len -= len(cur.pop(0))
-        cur.append(piece)
-        cur_len += len(piece)
-    if cur:
-        chunks.append("".join(cur).strip())
-    return [c for c in chunks if c]
+    cur = ""
+    for piece in _split(text, _SEPS, size - overlap):
+        if cur.strip() and len(cur) + len(piece) > size:
+            chunks.append(cur.strip())
+            cur = _tail(cur, overlap)
+        cur += piece
+    if cur.strip():                      # always holds the last piece, so never overlap-only
+        chunks.append(cur.strip())
+    return chunks
 
 
 def chunk_page(doc_id: str, page: int, text: str, *, running_heading: str | None = None,
