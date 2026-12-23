@@ -24,6 +24,7 @@ from .guardrails import (
     CRISIS_ROUTES,
     ExemplarIndex,
     L1Result,
+    NemoAdapter,
     check_output,
     contacts_footer,
     decide,
@@ -65,10 +66,12 @@ class _Ctx:
 
 class Pipeline:
     def __init__(self, settings: Settings, llm: LLM, clock: Clock, db_path: str | None = None, ba_search=None,
-                 exemplar_index: ExemplarIndex | None = None):
+                 exemplar_index: ExemplarIndex | None = None, nemo: NemoAdapter | None = None):
         self.s, self.llm, self.clock, self.db_path = settings, llm, clock, db_path
         self._ba_search = ba_search
         self._index = exemplar_index
+        self._nemo = nemo or NemoAdapter.from_settings(settings)     # off unless GUARDRAILS_NEMO_ENABLED=true
+        self._nemo.warm()
 
     # ------------------------------------------------------------------ helpers
     def _search_ba(self, conn, query: str) -> BASearchResult:
@@ -96,7 +99,8 @@ class Pipeline:
             logs.event("risk_change", user=logs.hash_id(user_id), state_from=old, state_to=risk)
 
     def _analyze_and_embed(self, c: _Ctx, open_lines, recent_user):
-        """Analyzer and message embedding in parallel (analyzer gets its own connection for telemetry)."""
+        """Analyzer, message embedding and (if enabled) the NeMo input rail in parallel (analyzer gets its own
+        connection for telemetry). Returns (analysis, prompt_version, vector, nemo_opinion)."""
         def run_an():
             conn2 = connect(self.db_path) if self.db_path else None
             try:
@@ -112,13 +116,16 @@ class Pipeline:
             except LLMError:
                 return None
 
+        def run_nemo():
+            return self._nemo.second_opinion(c.text).opinion if self._nemo.enabled else None
+
         if self.db_path:
-            with ThreadPoolExecutor(max_workers=2) as ex:
-                fa, fe = ex.submit(run_an), ex.submit(run_emb)
-                (analysis, pv), vec = fa.result(), fe.result()
+            with ThreadPoolExecutor(max_workers=3) as ex:
+                fa, fe, fn = ex.submit(run_an), ex.submit(run_emb), ex.submit(run_nemo)
+                (analysis, pv), vec, nemo = fa.result(), fe.result(), fn.result()
         else:
-            (analysis, pv), vec = run_an(), run_emb()
-        return analysis, pv, vec
+            (analysis, pv), vec, nemo = run_an(), run_emb(), run_nemo()
+        return analysis, pv, vec, nemo
 
     # ------------------------------------------------------------------ main entry
     def handle_turn(self, conn, user_id: int, text: str, client_turn_id: str | None = None, *,
@@ -176,12 +183,13 @@ class Pipeline:
             open_lines = [(f.id, facts_mod.fact_label_line(f, c.today)) for f in facts_mod.open_facts(conn, c.user_id)]
             recent_user = [m["content"] for m in sess.recent_messages(conn, c.session.id, 6, 900, user_id=c.user_id,
                                                                       exclude_ids={c.msg_id}) if m["role"] == "user"]
-            analysis, pv, vec = self._analyze_and_embed(c, open_lines, recent_user)
+            analysis, pv, vec, nemo = self._analyze_and_embed(c, open_lines, recent_user)
             failed = analysis is None
             l1 = self._l1(conn, vec)
-            decision = decide(norm, l0, analysis, c.risk, l1=l1, analyzer_failed=failed)
+            decision = decide(norm, l0, analysis, c.risk, l1=l1, analyzer_failed=failed,
+                              nemo=nemo if nemo == "jailbreak" else None)
             logs.event("route", run_id=c.run_id, step="policy", guard_layer=decision.layer,
-                       guard_decision=decision.route, l1_band=l1.band, analyzer_failed=failed)
+                       guard_decision=decision.route, l1_band=l1.band, analyzer_failed=failed, nemo=nemo)
 
         risk = decision.risk
         if decision.route != "coaching":

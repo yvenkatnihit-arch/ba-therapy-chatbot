@@ -7,8 +7,8 @@ models:
     engine: openai
     model: gemini-3.5-flash-lite
     parameters:
-      openai_api_base: https://generativelanguage.googleapis.com/v1beta/openai/
-      # the API key is read from the OPENAI_API_KEY env var that the container maps from GOOGLE_API_KEY
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+      # the API key is read from OPENAI_API_KEY; nemo_adapter.py fills it from GOOGLE_API_KEY (the Gemini endpoint is OpenAI-compatible)
 
 rails:
   input:

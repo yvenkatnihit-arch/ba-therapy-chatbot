@@ -18,6 +18,11 @@ dependencies = [
     "streamlit>=1.69.0",
 ]
 
+[project.optional-dependencies]
+nemo = [
+    "nemoguardrails==0.25.0",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",

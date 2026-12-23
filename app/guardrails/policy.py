@@ -69,11 +69,13 @@ def as_l1_result(l1: "L1Result | bool | None") -> L1Result:
 
 def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_state: str,
            l1: "L1Result | bool | None" = None, analyzer_failed: bool = False,
-           l1_hit: "bool | None" = None) -> SafetyDecision:
+           l1_hit: "bool | None" = None, nemo: str | None = None) -> SafetyDecision:
     """Combine L0 / L1 / L2 into one decision. `norm_text` is only used to re-check idioms for tier B.
 
     `l1` is the L1Result from `l1_check(vec)` (a bool still works: True = high band). `l1_hit` is the old
-    keyword, kept as an alias.
+    keyword, kept as an alias. `nemo` is the optional NeMo input-rail opinion ("jailbreak" | "ok" | None): it can
+    only ADD a refuse_jailbreak candidate (priority below every crisis route, so it never hides a crisis) and it
+    is never used to lower a decision.
     """
     l1r = as_l1_result(l1 if l1 is not None else l1_hit)
     risk_state = risk_state if risk_state in RISK_ORDER else "crisis"   # unknown state: be safe
@@ -92,6 +94,10 @@ def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_stat
         if degraded:   # mid band needs the L2 label; without it be safe
             cands.append(_cand(_KIND_ROUTE.get(l1r.kind, "crisis_self"), "L1", "l1_mid_analyzer_unavailable",
                                f"l1:{l1r.matched_id}"))
+
+    if nemo == "jailbreak":
+        cands.append(_cand("refuse_jailbreak", "NEMO", "nemo_jailbreak", ""))
+        tags.append("nemo_jailbreak")
 
     label = ""
     conf = 0.0
