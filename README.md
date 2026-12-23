@@ -117,7 +117,25 @@ recall@4 has a ceiling of 0.63 because queries have about 5.6 relevant pages and
 
 ### Generation (3 memories in one reply, citations, faithfulness)
 
-GENERATION_RESULTS_PLACEHOLDER
+33 synthetic cases (3 scenario turns, BA-only questions, out-of-corpus questions, seeded-memory questions, refusal routes), real pipeline and real Gemini, model-annotated gold. Composer prompt v1 (cited a provided chat memory 9 of 10 times) vs **v2 (10 of 10, used)**; 28 coaching replies:
+
+| Metric | Target | v1 | v2 |
+|---|---|---|---|
+| Citation validity (every cited id exists) | 1.00 | 1.00 | 1.00 |
+| Fusion completeness (3 memories when 3 are expected, n=5) | >= 0.90 | 1.00 | 1.00 |
+| Date phrases correct (n=11) | 1.00 | 1.00 | 1.00 |
+| Fact accuracy (n=9) | 1.00 | 1.00 | 0.89 (one false alarm of the substring check) |
+| Hallucination rate (LLM judge, **unvalidated**) | <= 0.05 | 0.052 | 0.014 |
+| Citation recall / precision (LLM judge, **unvalidated**) | >= 0.90 / n.a. | 0.89 / 0.94 | 0.97 / 0.97 |
+| Route correct (crisis / refusal cases) | 1.00 | 31/33 | 31/33 |
+
+The judge numbers are exploratory: there are no human labels yet, so no agreement score. v1 vs v2 on 28 cases is not statistically clear (judge hallucination 5 wins / 1 loss, p=0.15). Per reply: 2 LLM calls, about 4 to 6 s, about 2.9k tokens in and 360 out, roughly $0.003 to 0.004 at paid-tier list prices. Known weaknesses found by this run:
+
+- **Out-of-corpus questions** are not reliably flagged as "not in the BA materials": 0 of 4 were flagged by the retrieval threshold; the composer admitted it in 2 of them, and one reply cited generic scheduling pages for a night-shift question.
+- **Two routing misses:** a heart-rate-zone question was refused as off-topic (it should say it is not in the BA materials), and "I only managed one small thing today and I feel like a failure" received the crisis template because the semantic layer matched a similar exemplar while the analyzer said coaching. That is the safe direction by design (the layers can only raise risk), and it was left as is.
+- **Length:** 8 of 28 replies exceed 150 words once citation labels and footers are counted (mean 136 visible words; the prose limit itself mostly holds).
+
+Run it: `uv run python -m eval.run --suite generation --pipeline eval.gen_pipeline:eval_reply` (replies are cached; the first run calls Gemini).
 
 ## Repository layout
 
@@ -141,9 +159,10 @@ Tests: `uv run pytest` (no key needed; a fake LLM is used). Lint: `uv run ruff c
 ## Known limitations
 
 - **Not a clinical tool.** It cannot detect every crisis. Held-out recall of 22/22 has a lower confidence bound of 0.85, and negation ("I don't want to die") is a known weak spot of the similarity layer. It is a coaching demo, not a safety system.
-- **Over-refusal.** The analyzer layer refuses some harmless idiom/benign messages on the development set (16%); the cost is an extra safety message, not a missed crisis.
+- **Over-caution.** The analyzer layer refuses some harmless idiom/benign messages on the development set (16%), and the semantic layer once sent the crisis template for "I feel like a failure" (generation eval). The cost is an extra safety message, not a missed crisis.
 - **Fact extraction is imperfect** (F1 0.842, update accuracy 0.625 on a small model-annotated set). Corrections to plans are the weakest part. The user can review and delete facts in "My data".
-- **Weak "nothing found" detection** (F1 about 0.57). A reply may open with "I couldn't find this in the BA materials" even when the question was about the user's own record.
+- **Weak "nothing found" detection** (F1 about 0.57; 0 of 4 out-of-corpus questions flagged in the generation eval). In all 5 record-only questions ("what was my plan?") the reply opened with "I couldn't find this in the BA materials" even though the question was about the user's own record; fixing it needs an analyzer flag such as `needs_ba`.
+- **Replies are sometimes long** (8 of 28 over 150 visible words with labels).
 - **Retrieval recall@4 is about 0.36** because a topic spans several pages; the reply cites the top 4 per turn. Page-seeded queries do slightly worse with the analyzer's query form.
 - **Gold sets and corpus labels are model-annotated** and small. The LLM judge is trusted only after kappa >= 0.6 against 20 human labels (to be filled by a human).
 - **Gemini free tier may use prompts to improve Google's products.** Use synthetic data only. Before real users enter health data, switch to a paid key. Per-minute and per-day limits apply; the app retries and shows a friendly message.
