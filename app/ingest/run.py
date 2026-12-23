@@ -12,16 +12,13 @@ import sys
 from .. import db, logs
 from ..config import load_settings
 from ..llm import LLM
-from .backend import BatchedGeminiBackend
 from .index import DocReport, build_records, embed_records, load_clean_pages, write_records
 from .manifest import load_manifest
 
 
 def make_llm(settings) -> LLM:
-    """Real Gemini backend with true batching when a key is set, otherwise the offline fake backend."""
-    if settings.llm_fake or not settings.google_api_key:
-        return LLM(settings)
-    return LLM(settings, backend=BatchedGeminiBackend(settings.google_api_key))
+    """The shared LLM wrapper (real Gemini backend when a key is set, otherwise the offline fake backend)."""
+    return LLM(settings)
 
 
 def copy_embed_cache(conn: sqlite3.Connection, source_db: str) -> int:
