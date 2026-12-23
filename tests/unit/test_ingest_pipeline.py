@@ -3,7 +3,7 @@ import pymupdf
 import pytest
 import yaml
 
-from app import db
+from app import db, vectorstore
 from app.ingest.run import ingest
 
 HEADER = "Test Guide to Activity 2026"
@@ -74,9 +74,12 @@ def test_ingest_builds_chunks_fts_and_vectors(synthetic):
     assert all(r["embed_text"].startswith("Synthetic Guide, page %d" % r["page"]) for r in rows)
     flagged = [r for r in rows if r["safety_flag"]]
     assert [r["page"] for r in flagged] == [4]
-    assert flagged[0]["embedding"] is None and flagged[0]["embed_model"] is None
+    assert flagged[0]["embed_model"] is None
     ok = [r for r in rows if not r["safety_flag"]]
-    assert all(r["embedding"] is not None and len(r["embedding"]) == 768 * 4 for r in ok)
+    assert all(r["embed_model"] for r in ok)
+    store = vectorstore.store_for(conn)
+    assert store.ba_ids() == {r["chunk_id"] for r in ok}               # vectors live in Chroma, flagged chunks have none
+    assert all(len(v) == 768 for v in store.ba_get([r["chunk_id"] for r in ok]).values())
     assert {r["is_case_example"] for r in rows if r["page"] == 3} == {1}
     assert {r["is_case_example"] for r in rows if r["page"] == 2} == {0}
     fts_ids = {r[0] for r in conn.execute("SELECT chunk_id FROM ba_chunks_fts")}
@@ -107,4 +110,5 @@ def test_no_embed_mode_stores_text_without_vectors(synthetic):
     tmp, manifest = synthetic
     dbp = tmp / "noemb.db"
     ingest(db_path=str(dbp), manifest_path=str(manifest), embed=False)
-    assert all(r["embedding"] is None for r in _rows(db.connect(dbp)))
+    assert all(r["embed_model"] is None for r in _rows(db.connect(dbp)))
+    assert vectorstore.store_for(db.connect(dbp)).ba_count() == 0

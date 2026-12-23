@@ -15,10 +15,9 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from app import logs
+from app import logs, vectorstore
 from app.clock import Clock
 from app.config import Settings
-from app.db import vec_to_blob
 from app.llm import normalise_text
 
 from .txn import atomic
@@ -155,15 +154,24 @@ def _save(conn, session_id: int, user_id: int, role: str, text: str, client_turn
         excl = int(exclude_from_memory or is_crisis(safety_label, route))
         cur = conn.execute(
             "INSERT INTO messages(session_id,user_id,seq,client_turn_id,role,content,rendered_json,created_at_app,"
-            "created_at_wall,route,safety_label,risk,prompt_version,run_id,embedding,embed_model,text_hash,"
-            "exclude_from_memory) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "created_at_wall,route,safety_label,risk,prompt_version,run_id,embed_model,text_hash,"
+            "exclude_from_memory) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (session_id, user_id, last["s"] + 1, client_turn_id, role, text, rendered_json, _iso(stamp),
              _iso(datetime.now()), route, safety_label, risk, prompt_version, run_id,
-             vec_to_blob(embedding) if embedding is not None else None, embed_model if embedding is not None else None,
-             text_hash(text), excl))
+             embed_model if embedding is not None else None, text_hash(text), excl))
         conn.execute("UPDATE sessions SET last_activity_at=? WHERE id=? AND user_id=?",
                      (_iso(stamp), session_id, user_id))
-        return cur.lastrowid
+        mid = cur.lastrowid
+    if embedding is not None and not excl:         # vector store second: a failure leaves the message unsearchable only
+        _put_vector(conn, mid, user_id, role, embedding, _iso(stamp))
+    return mid
+
+
+def _put_vector(conn, message_id: int, user_id: int, role: str, vec, created_at: str) -> None:
+    try:
+        vectorstore.store_for(conn).chat_upsert(message_id, user_id, vec, created_at, role)
+    except Exception as e:  # noqa: BLE001  (the SQLite row is already saved; reconcile_chat can re-add the vector)
+        logs.event("vector_write_failed", level="WARNING", error_type=type(e).__name__)
 
 
 def save_user_message(conn, session_id: int, user_id: int, text: str, client_turn_id: str | None, clock: Clock, *,
@@ -192,16 +200,26 @@ def mark_message_safety(conn, user_id: int, message_id: int, *, safety_label: st
         conn.execute("UPDATE messages SET safety_label=COALESCE(?,safety_label), route=COALESCE(?,route), "
                      "risk=COALESCE(?,risk), exclude_from_memory=MAX(exclude_from_memory,?) "
                      "WHERE id=? AND user_id=?", (safety_label, route, risk, excl, message_id, user_id))
+    if excl:                                        # a crisis message leaves memory: drop its vector too
+        try:
+            vectorstore.store_for(conn).chat_delete([message_id])
+        except Exception as e:  # noqa: BLE001
+            logs.event("vector_delete_failed", level="WARNING", error_type=type(e).__name__)
 
 
 def attach_embedding(conn, message_id: int, vec, model: str, *, user_id: int | None = None) -> None:
     """Store the message vector after the fact (embedding runs in parallel with the analyzer)."""
-    q, args = "UPDATE messages SET embedding=?, embed_model=? WHERE id=?", [vec_to_blob(vec), model, message_id]
+    q, args = "SELECT user_id, role, created_at_app, exclude_from_memory FROM messages WHERE id=?", [message_id]
     if user_id is not None:
         q += " AND user_id=?"
         args.append(user_id)
+    row = conn.execute(q, args).fetchone()
+    if row is None:
+        return
     with atomic(conn):
-        conn.execute(q, args)
+        conn.execute("UPDATE messages SET embed_model=? WHERE id=?", (model, message_id))
+    if not row["exclude_from_memory"]:
+        _put_vector(conn, message_id, row["user_id"], row["role"], vec, row["created_at_app"])
 
 
 # ---------------------------------------------------------------------------------- history window

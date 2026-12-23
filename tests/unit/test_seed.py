@@ -3,8 +3,7 @@ from datetime import date, datetime
 import numpy as np
 import pytest
 
-from app import auth, seed
-from app.db import blob_to_vec
+from app import auth, seed, vectorstore
 from app.llm import LLM, FakeBackend
 from app.memory import sessions as S
 from app.memory.facts import current_facts, due_plans, fact_label_line, format_user_record
@@ -54,12 +53,15 @@ def test_scenario_facts_for_alex(conn, seeded):
 
 
 def test_vectors_are_precomputed_unit_768d(conn, seeded):
-    rows = conn.execute("SELECT embedding, embed_model, role FROM messages WHERE role='user'").fetchall()
-    assert rows and all(r["embedding"] is not None and r["embed_model"] for r in rows)
-    for r in rows:
-        v = blob_to_vec(r["embedding"])
+    rows = conn.execute("SELECT id, embed_model FROM messages WHERE role='user'").fetchall()
+    assert rows and all(r["embed_model"] for r in rows)
+    store = vectorstore.store_for(conn)
+    vecs = store.chat_get([r["id"] for r in rows])                      # vectors are in Chroma, not in SQLite
+    assert set(vecs) == {r["id"] for r in rows}
+    for v in vecs.values():
         assert v.shape == (768,) and np.isclose(np.linalg.norm(v), 1.0, atol=1e-3)
-    assert all(r["embedding"] is None for r in conn.execute("SELECT embedding FROM messages WHERE role='assistant'"))
+    asst = [r["id"] for r in conn.execute("SELECT id FROM messages WHERE role='assistant'")]
+    assert not store.chat_get(asst)                                      # canned assistant lines have no vector
 
 
 def test_scenario_17_dec_finds_the_tired_message_and_never_the_other_user(conn, seeded):
@@ -114,7 +116,7 @@ def test_unknown_mode_rejected(conn, llm, clock):
 def test_missing_vector_falls_back_to_the_embedder(conn, settings, clock, monkeypatch):
     monkeypatch.setattr(seed, "load_vectors", lambda *a, **k: {"model": "", "vectors": {}})
     res = seed.seed_demo(conn, LLM(settings, backend=FakeBackend(), clock=clock), "fixture", clock)
-    n = conn.execute("SELECT count(*) FROM messages WHERE role='user' AND embedding IS NOT NULL").fetchone()[0]
+    n = vectorstore.store_for(conn).chat_count()
     assert res.messages > 0 and n >= 10
 
 

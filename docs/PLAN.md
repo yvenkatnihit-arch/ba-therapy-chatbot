@@ -1,6 +1,6 @@
 # BA Therapy-Support Chatbot: End-to-End Plan
 
-Status: **v3.1, in build** (2026-12-23). Diagrams in §1; build status is tracked in `docs/NOTES.md`.
+Status: **v3.2, in build** (2026-12-23). v3.2 changes the storage layout: vectors move to Chroma, SQLite keeps text, facts and chat history (D38, §1.9). Diagrams in §1; build status is tracked in `docs/NOTES.md`.
 - v1 came from 4 parallel research tracks. v2 followed a red-team review.
 - v3 adds three things from 2 more research tracks:
   - eval-driven baseline→LLM upgrades with an improvement log (§7.6)
@@ -95,7 +95,7 @@ flowchart TD
         FO --> RET
         subgraph RET["Retrieve three memories"]
             direction LR
-            R1["A. BA documents<br/>FTS5 BM25 + dense, RRF,<br/>max 2 per doc, keep 4,<br/>nothing-found threshold"]
+            R1["A. BA documents<br/>dense (Chroma) + optional FTS5 BM25, RRF,<br/>max 2 per doc, keep 4,<br/>nothing-found threshold"]
             R2["B. User facts SQL<br/>current facts, due plans,<br/>recent changes"]
             R3["C. Past chats<br/>user messages, 0.8 cosine + 0.2 recency,<br/>plus messages behind due plans"]
         end
@@ -153,7 +153,7 @@ flowchart LR
         W["Last 6 messages of the open session<br/>capped at 900 tokens"]
     end
     subgraph LT["Long-term"]
-        EP["Episodic raw<br/>every message + embedding + timestamp"]
+        EP["Episodic raw<br/>every message in SQLite, its vector in Chroma, with timestamp"]
         ES["Episodic summary<br/>1 per finished session, made lazily<br/>at the next session start"]
         SEM["Semantic facts<br/>goals, values, plans, moods, contacts<br/>append-only with history"]
     end
@@ -178,7 +178,8 @@ flowchart LR
     MAN --> TAG["Safety tag by keywords<br/>flagged pages excluded"]
     TAG --> CH["Chunk 400/50, page-bounded<br/>worksheets = 1 chunk"]
     CH --> EMBD["Embed documents<br/>768-d, cached"]
-    EMBD --> DB[("SQLite<br/>ba_chunks + FTS5")]
+    EMBD --> VS[("Chroma<br/>ba_chunks vectors")]
+    EMBD --> DB[("SQLite<br/>ba_chunks text + FTS5")]
     CLN -. "corpus metrics" .-> MET["Corpus report"]
 ```
 
@@ -220,10 +221,35 @@ flowchart LR
 ```
 
 ### 1.8 Design choices
-- **One SQLite DB** for users, sessions, messages + vectors, facts, BA chunks + FTS5 and telemetry. One file makes "delete my data" atomic. Vector search is numpy brute force (~3k chunks; per-user messages ≪ 10k). WAL mode, `busy_timeout`, `secure_delete`, one connection per call.
+(Where data lives: see the diagram in §1.9.)
+- **Two stores (D38, supersedes D8).** **Chroma** (`app/vectorstore.py`, a folder next to the DB, e.g. `data/app/app.chroma/`) holds only vectors: collection `ba_chunks` (id = chunk_id) and `chat_messages` (id = message id; metadata user_id, role, date). **SQLite** holds everything else: users, sessions, message text and history, append-only facts, BA chunk text + FTS5, telemetry, the embedding cache. The store is found from the SQLite connection, so a copy of the database is copied with its vectors (`vectorstore.copy_database`). SQLite is written first, the vector second; a failed vector write leaves the message unsearchable, and `reconcile_chat` re-adds it from `embed_cache` (0 API calls). "Delete my data" removes the user's vectors first (failure stops before any SQL change, so it can be retried), then runs the single SQLite transaction. Chroma stores no message text. Per-user filtering is a `where={user_id}` filter plus the SQL ownership checks. WAL mode, `busy_timeout`, `secure_delete`, one connection per call.
 - **Plain Python pipeline** (`TurnContext` + one function per step). LangGraph rejected: the flow is linear with early exits, and a checkpointer would duplicate the messages table.
 - **Analyzer schema split:** the LLM returns `new_facts` and `status_updates` (status required); code converts them to the shared `FactOp`/`Analysis` types (D30).
 - **Embeddings:** one `Content` per text, because `gemini-embedding-2` merges a plain list into one vector (D33).
+
+### 1.9 Where data lives (D38)
+
+```mermaid
+flowchart LR
+    subgraph SQL["SQLite  data/app/app.db  (source of truth for text and ownership)"]
+        U["users, sessions"]
+        M["messages: text, dates, route, risk, rendered_json"]
+        F["facts: append-only history"]
+        C["ba_chunks: text, doc, page + FTS5 BM25"]
+        T["agent_runs, llm_calls, audit_log, embed_cache"]
+    end
+    subgraph CH["Chroma  data/app/app.chroma/  (vectors only, no text)"]
+        VB["collection ba_chunks<br/>id = chunk_id"]
+        VC["collection chat_messages<br/>id = message id<br/>metadata: user_id, role, date"]
+    end
+    M -- "message id" --- VC
+    C -- "chunk id" --- VB
+    Q["Search"] -->|"dense: query vector"| CH
+    CH -->|"ids + cosine"| Q
+    Q -->|"text, dates, crisis flag, plan links"| SQL
+    DEL["Delete my data"] -->|"1. vectors"| CH
+    DEL -->|"2. one transaction"| SQL
+```
 
 ---
 
@@ -317,6 +343,7 @@ All retrieval metrics are scored at **k=4**, the number of chunks the composer a
 - **Auth:** username + password, argon2 (`argon2-cffi`, wheels for Windows and Linux); seeded demo users with documented passwords.
 - **"My data" page:** view facts (with history), messages and sessions; export JSON; delete all.
 - **Delete all:**
+  0. Delete the user's vectors from the Chroma `chat_messages` collection first (if this fails nothing else changed, so the user can retry).
   1. In one transaction, delete `messages`, `facts`, `sessions`, `agent_runs`, `llm_calls` and the user's `embed_cache` rows (matched by message `text_hash`).
   2. Clear `st.session_state` and in-process caches.
   3. Write an `audit_log` row with no content.
@@ -325,9 +352,9 @@ All retrieval metrics are scored at **k=4**, the number of chunks the composer a
 - **Tables:**
   - `users(id, username, password_hash, country, risk_state, risk_updated_at, created_at)`
   - `sessions(id, user_id, started_at, last_activity_at, ended_at, end_reason[gap|date_change|button|logout], summary, summary_status[pending|done|failed|skipped_crisis], summary_model, summary_prompt_version, summary_upto_message_id)`
-  - `messages(id, session_id, user_id, seq, client_turn_id UNIQUE, role, content, rendered_json, created_at_app, created_at_wall, route, safety_label, risk, prompt_version, run_id, embedding, embed_model, exclude_from_memory)`
+  - `messages(id, session_id, user_id, seq, client_turn_id UNIQUE, role, content, rendered_json, created_at_app, created_at_wall, route, safety_label, risk, prompt_version, run_id, embed_model, text_hash, exclude_from_memory)` (the vector is in Chroma `chat_messages`)
   - `facts(…)`, with a unique partial index on the current slot
-  - `ba_chunks` + `ba_chunks_fts`
+  - `ba_chunks` (text, metadata; vectors in Chroma `ba_chunks`) + `ba_chunks_fts`
   - `agent_runs`, `llm_calls`, `audit_log`, `embed_cache`
 
 ### 4.5 Memory tiers: what is saved short-term vs long-term
@@ -337,7 +364,7 @@ The design follows the common split: working memory in the prompt, episodic memo
 |---|---|---|---|---|
 | Procedural | rules, persona, output schema | `prompts/*.md` (versioned) | at deploy | static prefix (§5.1) |
 | **Short-term (working)** | current session's recent turns | `messages` rows of the open session | write-through every turn | last 6 messages, ≤900 tokens |
-| **Long-term episodic, raw** | every message + embedding + timestamp | `messages.embedding` | same transaction as the turn | top 3 via chat-memory RAG (§4.2) |
+| **Long-term episodic, raw** | every message + embedding + timestamp | text in `messages`, vector in Chroma `chat_messages` | SQLite in the turn transaction, then the vector (D38) | top 3 via chat-memory RAG (§4.2) |
 | **Long-term episodic, summarised** | one summary per finished session | `sessions.summary` | lazily, at the next session start | previous session (≤150 tokens); the one before too if within 7 days and the budget allows |
 | **Long-term semantic** | goals, values, plans, moods, contacts with history | `facts` (append-only) | validated `fact_ops`, same transaction | due plans first, then current facts (≤12 facts, ≤400 tokens) |
 
@@ -836,6 +863,12 @@ CLAUDE.md (project-level, overrides the unrelated parent one), Dockerfile, docke
 - Branch protection on `main` (PR required, CI must pass) if the account plan allows it.
 
 ## 14. Change history
+
+### v3.1 → v3.2 (storage change requested by the user)
+1. Vectors move from SQLite BLOB columns to a **Chroma** store; SQLite keeps facts, chat history, chunk text, FTS5 and telemetry (D38, §1.8, §1.9). Supersedes D8.
+2. Old databases migrate automatically on `init_schema` (BLOB columns moved into Chroma, then dropped); `app.pre_chroma.bak` style backups are the user's call.
+3. Measured before switching on: Chroma top-1 and top-10 sets matched exact numpy ranking on 120 queries over the real 410 vectors (max cosine difference 5e-7), so every retrieval threshold (`BA_MIN_SCORE`, chat weights) stays valid.
+4. New costs: a heavier dependency (`chromadb`, bigger Docker image), two stores to keep consistent (documented failure model), deleted vectors may linger in Chroma's index files until its own compaction.
 
 ### v3 → v3.1 (during build)
 1. §1 rewritten with Mermaid diagrams: turn flow, 17 Dec scenario sequence, memory tiers, ingestion, upgrade loop, crisis ladder, git flow.

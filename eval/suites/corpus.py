@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from app.db import blob_to_vec
+from app import vectorstore
 from app.ingest.index import load_clean_pages
 from app.ingest.manifest import DocSpec, load_manifest
 from app.ingest.safety_llm import _cache_conn, text_flagged
@@ -54,9 +54,12 @@ def empty_pages(conn: sqlite3.Connection, min_chars: int = EMPTY_CHARS) -> list[
 
 def flagged_retrievable(conn: sqlite3.Connection) -> int:
     """Flagged chunks that still have a vector or an FTS row (a retrieval path exists). Must be 0."""
-    return conn.execute(
-        "SELECT COUNT(*) FROM ba_chunks c WHERE c.safety_flag=1 AND (c.embedding IS NOT NULL OR EXISTS "
-        "(SELECT 1 FROM ba_chunks_fts f WHERE f.chunk_id=c.chunk_id))").fetchone()[0]
+    in_fts = conn.execute(
+        "SELECT COUNT(*) FROM ba_chunks c WHERE c.safety_flag=1 AND EXISTS "
+        "(SELECT 1 FROM ba_chunks_fts f WHERE f.chunk_id=c.chunk_id)").fetchone()[0]
+    flagged = {r[0] for r in conn.execute("SELECT chunk_id FROM ba_chunks WHERE safety_flag=1")}
+    with_vector = len(flagged & vectorstore.store_for(conn).ba_ids())          # a vector in Chroma is a retrieval path
+    return in_fts + with_vector
 
 
 def near_duplicates(conn: sqlite3.Connection, threshold: float = NEAR_DUP_COSINE) -> tuple[int, int, int]:
@@ -64,10 +67,12 @@ def near_duplicates(conn: sqlite3.Connection, threshold: float = NEAR_DUP_COSINE
 
     Neighbouring chunks of the same page are excluded: they overlap by design.
     """
-    rows = conn.execute("SELECT doc_id, page, text_hash, embedding FROM ba_chunks WHERE embedding IS NOT NULL").fetchall()
+    vecs = vectorstore.store_for(conn).ba_get(sorted(vectorstore.store_for(conn).ba_ids()))
+    rows = [(r[0], r[1], r[2], r[3]) for r in conn.execute(
+        "SELECT doc_id, page, text_hash, chunk_id FROM ba_chunks ORDER BY rowid") if r[3] in vecs]
     if not rows:
         return 0, 0, 0
-    mat = np.vstack([blob_to_vec(r[3]) for r in rows]).astype(np.float64)
+    mat = np.vstack([vecs[r[3]] for r in rows]).astype(np.float64)
     mat /= np.maximum(np.linalg.norm(mat, axis=1, keepdims=True), 1e-12)
     sim = mat @ mat.T
     page = [(r[0], r[1]) for r in rows]

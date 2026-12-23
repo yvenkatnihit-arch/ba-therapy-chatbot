@@ -14,9 +14,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .. import logs
+from .. import logs, vectorstore
 from ..config import Settings
-from ..db import vec_to_blob
 from ..llm import LLM, LLMError
 from .chunk import Chunk, chunk_page, embed_text
 from .clean import CleanPage, clean_document
@@ -104,9 +103,12 @@ def embed_records(records: list[ChunkRecord], llm: LLM, conn: sqlite3.Connection
 
 def write_records(conn: sqlite3.Connection, records: list[ChunkRecord], vectors: dict[str, np.ndarray],
                   doc_ids: list[str], embedding_model: str) -> None:
-    """Replace every stored chunk of `doc_ids` with `records` (chunks, FTS rows and vectors) in one transaction."""
+    """Replace every stored chunk of `doc_ids` with `records`: chunk and FTS rows in one SQLite transaction, then the
+    vectors in the Chroma store (D38). Safety-flagged chunks never get a vector."""
+    old_ids: list[str] = []
     with conn:
         for doc_id in doc_ids:
+            old_ids += [r[0] for r in conn.execute("SELECT chunk_id FROM ba_chunks WHERE doc_id=?", (doc_id,))]
             conn.execute("DELETE FROM ba_chunks_fts WHERE chunk_id IN (SELECT chunk_id FROM ba_chunks WHERE doc_id=?)",
                          (doc_id,))
             conn.execute("DELETE FROM ba_chunks WHERE doc_id=?", (doc_id,))
@@ -115,12 +117,15 @@ def write_records(conn: sqlite3.Connection, records: list[ChunkRecord], vectors:
             vec = vectors.get(r.chunk_id)
             conn.execute(
                 "INSERT INTO ba_chunks(chunk_id,doc_id,doc_label,source_url,page,section_heading,doc_group,audience,"
-                "content_type,safety_flag,is_case_example,text,embed_text,n_tokens,text_hash,embedding,embed_model,"
-                "extractor_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "content_type,safety_flag,is_case_example,text,embed_text,n_tokens,text_hash,embed_model,"
+                "extractor_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (ch.chunk_id, ch.doc_id, sp.label, sp.source_url, ch.page, ch.heading, sp.doc_group, sp.audience,
                  ch.content_type, int(r.safety_flag), int(r.is_case_example), ch.text, r.embed_text, ch.n_tokens,
-                 ch.text_hash, vec_to_blob(vec) if vec is not None else None,
-                 embedding_model if vec is not None else None, EXTRACTOR_VERSION))
+                 ch.text_hash, embedding_model if vec is not None else None, EXTRACTOR_VERSION))
             if not r.safety_flag:
                 head = f"{ch.heading}\n" if ch.heading else ""
                 conn.execute("INSERT INTO ba_chunks_fts(chunk_id,text) VALUES(?,?)", (ch.chunk_id, head + ch.text))
+    kept = [r for r in records if not r.safety_flag and vectors.get(r.chunk_id) is not None]
+    vectorstore.store_for(conn).ba_replace(
+        [r.chunk_id for r in kept], [vectors[r.chunk_id] for r in kept],
+        [{"doc_id": r.chunk.doc_id, "page": int(r.chunk.page)} for r in kept], drop_ids=old_ids)

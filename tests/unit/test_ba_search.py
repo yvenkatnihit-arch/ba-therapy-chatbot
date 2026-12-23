@@ -4,8 +4,8 @@ import dataclasses
 import numpy as np
 import pytest
 
+from app import vectorstore
 from app.config import Settings
-from app.db import vec_to_blob
 from app.retrieval import ba_search
 from app.retrieval.ba_search import VARIANTS, build_fts_query, diversify, fts_terms, search
 
@@ -31,15 +31,18 @@ def _settings(**kw):
 def corpus(conn, fake_llm):
     ba_search.clear_cache()
     vecs = fake_llm.embed([t for _, _, t, _, _ in CORPUS], task="RETRIEVAL_DOCUMENT", conn=conn)
+    ids, vs, metas = [], [], []
     for i, (doc, page, text, flag, case) in enumerate(CORPUS):
         cid = f"{doc}-p{page}-0"
         conn.execute(
-            "INSERT INTO ba_chunks(chunk_id,doc_id,doc_label,page,text,safety_flag,is_case_example,embedding,"
-            "source_url) VALUES(?,?,?,?,?,?,?,?,?)",
-            (cid, doc, f"Label {doc}", page, text, flag, case, None if flag else vec_to_blob(vecs[i]), "https://x.test"))
+            "INSERT INTO ba_chunks(chunk_id,doc_id,doc_label,page,text,safety_flag,is_case_example,"
+            "source_url) VALUES(?,?,?,?,?,?,?,?)",
+            (cid, doc, f"Label {doc}", page, text, flag, case, "https://x.test"))
         if not flag:
             conn.execute("INSERT INTO ba_chunks_fts(chunk_id,text) VALUES(?,?)", (cid, text))
+            ids.append(cid), vs.append(vecs[i]), metas.append({"doc_id": doc, "page": page})
     conn.commit()
+    vectorstore.store_for(conn).ba_replace(ids, vs, metas)
     return conn
 
 
@@ -156,8 +159,9 @@ def test_cache_rebuilds_when_the_chunk_table_changes(corpus, fake_llm):
     s = _settings()
     search(corpus, fake_llm, "relapse prevention plan", s)
     vec = fake_llm.embed(["brand new chunk about gardening"], task="RETRIEVAL_DOCUMENT", conn=corpus)[0]
-    corpus.execute("INSERT INTO ba_chunks(chunk_id,doc_id,doc_label,page,text,embedding) VALUES(?,?,?,?,?,?)",
-                   ("new-p1-0", "new", "Label new", 1, "brand new chunk about gardening", vec_to_blob(np.asarray(vec))))
+    corpus.execute("INSERT INTO ba_chunks(chunk_id,doc_id,doc_label,page,text) VALUES(?,?,?,?,?)",
+                   ("new-p1-0", "new", "Label new", 1, "brand new chunk about gardening"))
+    vectorstore.store_for(corpus).ba_replace(["new-p1-0"], [np.asarray(vec)], [{"doc_id": "new", "page": 1}])
     corpus.execute("INSERT INTO ba_chunks_fts(chunk_id,text) VALUES('new-p1-0','brand new chunk about gardening')")
     corpus.commit()
     assert search(corpus, fake_llm, "gardening", s).hits[0].chunk_id == "new-p1-0"

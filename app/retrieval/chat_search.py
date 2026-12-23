@@ -1,5 +1,6 @@
 """Chat-memory RAG (PLAN 4.2): which of THIS user's past messages relate to the new one?
 
+- Vectors live in Chroma (`app/vectorstore.py`); text, dates and the crisis flag live in SQLite (D38).
 - User-role messages only; crisis / exclude_from_memory rows never come back; every query filters by user_id.
 - score = 0.8 * cosine (max over the query vectors) + 0.2 * exp(-delta_days / 14).
 - Only messages already in the prompt's 6-message window are excluded; older messages of the same session
@@ -17,12 +18,13 @@ from datetime import date, datetime
 
 import numpy as np
 
-from app.db import blob_to_vec
+from app import logs, vectorstore
 from app.memory.dates import relative_phrase, short_date
 from app.memory.sessions import NOT_CRISIS_SQL
 from app.types import ChatHit
 
 W_COSINE, W_RECENCY, HALF_LIFE_DAYS = 0.8, 0.2, 14.0
+MAX_CANDIDATES = 2000        # vectors fetched per query vector; far above any demo user's history
 
 
 def _unit(v: np.ndarray) -> np.ndarray:
@@ -51,8 +53,19 @@ def search_chat(conn: sqlite3.Connection, user_id: int, query_vecs: list[np.ndar
             [user_id, *due_plan_source_ids])}
     source_ids = set(due_plan_source_ids or [])
 
+    # cosine per message from the vector store (this user's user-role vectors only); SQLite holds the text and dates
+    cos_by_id: dict[int, float] = {}
+    if qs:
+        store = vectorstore.store_for(conn)
+        try:
+            for q in qs:
+                for mid, c in store.chat_query(user_id, q, MAX_CANDIDATES):
+                    cos_by_id[mid] = max(c, cos_by_id.get(mid, -1.0))
+        except Exception as e:  # noqa: BLE001  (e.g. a vector of the wrong size): fall back to plan links only
+            logs.event("chat_vector_query_failed", level="WARNING", error_type=type(e).__name__)
+            cos_by_id = {}
     rows = conn.execute(
-        "SELECT id, session_id, content, created_at_app, embedding FROM messages "
+        "SELECT id, session_id, content, created_at_app FROM messages "
         f"WHERE user_id=? AND role='user' AND {NOT_CRISIS_SQL}", (user_id,)).fetchall()
 
     scored: list[tuple[float, int, ChatHit]] = []
@@ -63,13 +76,9 @@ def search_chat(conn: sqlite3.Connection, user_id: int, query_vecs: list[np.ndar
         if time_range and not (time_range[0] <= created.date() <= time_range[1]):
             continue
         linked = r["session_id"] in linked_sessions or r["id"] in source_ids
-        cos = 0.0
-        if r["embedding"] is not None and qs:
-            v = _unit(blob_to_vec(r["embedding"]))
-            if v.shape == qs[0].shape:
-                cos = max(float(q @ v) for q in qs)
-        elif not linked:
-            continue                                   # un-embedded rows are only candidates via a plan link
+        cos = cos_by_id.get(r["id"], 0.0)
+        if r["id"] not in cos_by_id and not linked:
+            continue                                   # rows without a vector are only candidates via a plan link
         score = W_COSINE * cos + W_RECENCY * recency(created.date(), today)
         scored.append((score, r["id"], ChatHit(message_id=r["id"], created_at=created, text=r["content"],
                                                score=score, linked_to_due_plan=linked)))

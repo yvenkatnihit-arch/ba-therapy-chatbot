@@ -3,6 +3,7 @@ from datetime import date, datetime
 import numpy as np
 import pytest
 
+from app import vectorstore
 from app.memory import sessions as S
 from app.memory.facts import apply_fact_ops, due_plans
 from app.retrieval.chat_search import chat_label, chat_when, search_chat
@@ -122,7 +123,7 @@ def test_due_plan_link_guarantees_a_slot(conn, fake_llm, world):
 
 
 def test_linked_message_without_embedding_is_a_candidate(conn, fake_llm, settings, world):
-    conn.execute("UPDATE messages SET embedding=NULL, embed_model=NULL WHERE id=?", (world["plan"],))
+    vectorstore.store_for(conn).chat_delete([world["plan"]])           # the plan message has no vector any more
     hits = search_chat(conn, 1, q(fake_llm, conn, "zebra"), TODAY, exclude_message_ids=set(),
                        due_plan_source_ids=[world["plan"]], time_range=None, k=5)
     assert world["plan"] in {h.message_id for h in hits}

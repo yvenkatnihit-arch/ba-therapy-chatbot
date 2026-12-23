@@ -17,7 +17,7 @@ import uuid
 from datetime import date
 from pathlib import Path
 
-from app import auth, db, seed
+from app import auth, db, seed, vectorstore
 from app.clock import Clock
 from app.config import load_settings
 from app.llm import LLM
@@ -42,7 +42,7 @@ def eval_reply(case: dict, *, ba_search=None, base_db: Path | None = None) -> di
     tmp = Path(tempfile.mkdtemp(prefix="gen_eval_"))
     dbp = tmp / "case.db"
     if src.exists():
-        shutil.copy(src, dbp)
+        vectorstore.copy_database(src, dbp)        # the SQLite file and its Chroma folder
     conn = db.connect(dbp)
     db.init_schema(conn)
     clock = Clock(case["today"])

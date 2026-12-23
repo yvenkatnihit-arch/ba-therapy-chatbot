@@ -18,9 +18,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .. import logs
+from .. import logs, vectorstore
 from ..config import Settings
-from ..db import blob_to_vec
 from ..llm import LLM
 from ..types import BAHit, BASearchResult
 
@@ -45,7 +44,6 @@ _SUFFIXES = ("ations", "ation", "ments", "ment", "ances", "ance", "ences", "ence
 class _Index:
     key: tuple
     ids: list[str]
-    matrix: np.ndarray
     meta: list[dict]
     pos: dict[str, int]
 
@@ -93,24 +91,23 @@ def _db_key(conn: sqlite3.Connection) -> object:
 
 
 def _load_index(conn: sqlite3.Connection, settings: Settings) -> _Index:
-    state = conn.execute(
-        "SELECT COUNT(*), COALESCE(MAX(rowid),0), COALESCE(SUM(LENGTH(embedding)),0) FROM ba_chunks "
-        "WHERE safety_flag=0 AND embedding IS NOT NULL").fetchone()
-    key = (tuple(state), settings.embedding_model, settings.embedding_dim)
+    """Chunk text and metadata from SQLite for the chunks that have a vector in the Chroma store (D38)."""
+    store = vectorstore.store_for(conn)
+    state = conn.execute("SELECT COUNT(*), COALESCE(MAX(rowid),0) FROM ba_chunks WHERE safety_flag=0").fetchone()
+    key = (tuple(state), store.ba_count(), settings.embedding_model, settings.embedding_dim)
     cache_id = _db_key(conn)
     hit = _CACHE.get(cache_id)
     if hit is not None and hit.key == key:
         return hit
-    rows = conn.execute(
-        "SELECT chunk_id,doc_id,doc_label,page,text,is_case_example,source_url,embedding FROM ba_chunks "
-        "WHERE safety_flag=0 AND embedding IS NOT NULL ORDER BY rowid").fetchall()
+    have = store.ba_ids()
+    rows = [r for r in conn.execute(
+        "SELECT chunk_id,doc_id,doc_label,page,text,is_case_example,source_url FROM ba_chunks "
+        "WHERE safety_flag=0 ORDER BY rowid") if r["chunk_id"] in have]
     ids = [r["chunk_id"] for r in rows]
-    matrix = (np.vstack([blob_to_vec(r["embedding"]) for r in rows]).astype(np.float32)
-              if rows else np.zeros((0, settings.embedding_dim), dtype=np.float32))
     meta = [dict(chunk_id=r["chunk_id"], doc_id=r["doc_id"], doc_label=r["doc_label"], page=r["page"],
                  text=r["text"], is_case_example=bool(r["is_case_example"]), source_url=r["source_url"] or "")
             for r in rows]
-    idx = _Index(key=key, ids=ids, matrix=matrix, meta=meta, pos={c: i for i, c in enumerate(ids)})
+    idx = _Index(key=key, ids=ids, meta=meta, pos={c: i for i, c in enumerate(ids)})
     _CACHE[cache_id] = idx
     return idx
 
@@ -175,7 +172,10 @@ def search(conn: sqlite3.Connection, llm: LLM, kb_query: str, settings: Settings
     if not kb_query.strip() or not idx.ids:
         return BASearchResult(hits=[], nothing_found=True)
     q = llm.embed([kb_query], task="RETRIEVAL_QUERY", conn=conn)[0]
-    dense = idx.matrix @ q
+    dense = np.zeros(len(idx.ids), dtype=np.float32)          # cosine of every indexed chunk, from the Chroma store
+    for cid, cos in vectorstore.store_for(conn).ba_query(q, len(idx.ids)):
+        if cid in idx.pos:
+            dense[idx.pos[cid]] = cos
     dense_rank = [int(i) for i in np.argsort(-dense, kind="stable")[:POOL]]
     if variant == "dense":
         ordered, fused = dense_rank, {int(p): float(dense[p]) for p in dense_rank}

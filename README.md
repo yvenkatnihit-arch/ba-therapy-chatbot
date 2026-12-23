@@ -21,7 +21,7 @@ cp .env.example .env          # set GOOGLE_API_KEY (free key: https://aistudio.g
 docker compose up --build
 ```
 
-Open http://localhost:8501. The first run (about 5 to 10 minutes) downloads the 16 public BA PDFs, builds the BA index (about 400 Gemini embedding calls on your quota), seeds two synthetic demo users and starts the app. Later runs skip all three steps. `docker compose down -v` resets everything (database, users, PDFs).
+Open http://localhost:8501. The first run (about 5 to 10 minutes) downloads the 16 public BA PDFs, builds the BA index in SQLite + Chroma (about 400 Gemini embedding calls on your quota), seeds two synthetic demo users and starts the app. Later runs skip all three steps. `docker compose down -v` resets everything (database, users, PDFs).
 
 ### Without Docker
 
@@ -72,7 +72,7 @@ Full architecture note with diagrams: [docs/architecture.md](docs/architecture.m
 2. **Analyzer (small model, one call):** safety label, new facts, status changes ("I skipped the walk"), and queries for the BA documents and chat memory.
 3. **Three memories are retrieved:** BA chunks (dense search, page-bounded chunks, nothing-found threshold), the user's current facts and due plans (SQL), and past messages (0.8 cosine + 0.2 recency).
 4. **Composer (main model, one call):** writes segments that cite source ids from a per-request list. Code validates the ids, checks the text (no medication, diagnosis, method or crisis phrases) and renders every label and date. The model never writes a page number and never computes a date.
-5. **Storage:** one SQLite file (facts are append-only with history; every message is embedded with its timestamp). Short-term memory is the last 6 messages; long-term is the embedded history, a lazy per-session summary and the facts.
+5. **Storage, two stores:** **Chroma** holds the vectors (BA chunks and every chat message, each with its timestamp and user id); **SQLite** holds the text and structure: users, chat history, the append-only facts (a correction keeps the old row), BA chunk text with BM25 search, and telemetry. Short-term memory is the last 6 messages; long-term is the embedded history, a lazy per-session summary and the facts.
 
 **LLM calls per coaching turn:** 2 (analyzer, composer) and 4 embeddings. A crisis caught by the regex layer costs 0 calls.
 
@@ -148,6 +148,7 @@ tests/          unit, guardrail case sets (114 dev + 40 held-out), scenario, del
 scripts/        download_raw.sh, run_scenario.py, run_guardrail_probes.py, Docker entrypoint
 docs/           PLAN, DECISIONS, IMPROVEMENTS, architecture, NOTES, WORKLOG, experiment write-ups
 data/seed/      synthetic demo users and history
+data/app/        runtime only (gitignored): app.db (SQLite) and app.chroma/ (Chroma vectors)
 ```
 
 Tests: `uv run pytest` (no key needed; a fake LLM is used). Lint: `uv run ruff check .`.
@@ -168,7 +169,7 @@ Tests: `uv run pytest` (no key needed; a fake LLM is used). Lint: `uv run ruff c
 - **Gemini free tier may use prompts to improve Google's products.** Use synthetic data only. Before real users enter health data, switch to a paid key. Per-minute and per-day limits apply; the app retries and shows a friendly message.
 - **India-first crisis contacts** (112, Tele-MANAS 14416, Women Helpline 181, Childline 1098), with a generic fallback list for other countries. English only. Text only, no images.
 - **Prompt caching is not used** (our static prefix is about 1.5k tokens; Gemini needs 4,096 or more). Cached tokens are logged anyway.
-- Embedding cache rows for LLM-derived search queries are not removed by "delete my data" (they hold hashes and vectors only, no text).
+- Embedding cache rows for LLM-derived search queries are not removed by "delete my data" (they hold hashes and vectors only, no text). Chroma may keep deleted vectors in its index files until its own compaction, and the two stores cannot be deleted atomically (vectors go first, then one SQLite transaction).
 - The Docker first-run time (5 to 10 minutes) is an estimate; the embedding step from scratch with a live key was not timed.
 
 ## Next steps

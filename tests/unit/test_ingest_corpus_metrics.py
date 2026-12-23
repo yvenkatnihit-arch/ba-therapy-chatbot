@@ -4,8 +4,8 @@ import dataclasses
 import numpy as np
 import pytest
 
+from app import vectorstore
 from app.config import Settings
-from app.db import vec_to_blob
 from app.ingest.chunk import Chunk
 from app.ingest.index import ChunkRecord
 from app.ingest.safety_llm import clear_soft_flags, soft_only, text_flagged
@@ -14,11 +14,11 @@ from eval.suites import corpus as C
 
 
 def _ins(conn, cid, doc, page, text, flag=0, vec=None, thash=None):
-    conn.execute("INSERT INTO ba_chunks(chunk_id,doc_id,doc_label,page,text,safety_flag,embedding,n_tokens,text_hash) "
-                 "VALUES(?,?,?,?,?,?,?,?,?)",
-                 (cid, doc, "L", page, text, flag, vec_to_blob(vec) if vec is not None else None,
-                  len(text) // 4, thash or cid))
+    conn.execute("INSERT INTO ba_chunks(chunk_id,doc_id,doc_label,page,text,safety_flag,n_tokens,text_hash) "
+                 "VALUES(?,?,?,?,?,?,?,?)", (cid, doc, "L", page, text, flag, len(text) // 4, thash or cid))
     conn.commit()
+    if vec is not None:
+        vectorstore.store_for(conn).ba_replace([cid], [vec], [{"doc_id": doc, "page": page}])
 
 
 def test_prf_and_confusion():
