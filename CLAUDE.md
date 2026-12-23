@@ -27,7 +27,7 @@ Python 3.12 (uv), Gemini via `google-genai` (models from `.env`, per-model setti
 - Every user-owned row carries `user_id`; delete-my-data removes everything for that user.
 - Small files with clear names; follow the layout in PLAN §10.
 
-## Git workflow (PLAN §14)
+## Git workflow (PLAN §13)
 - Repo: `github.com/yvenkatnihit-arch/ba-therapy-chatbot` (public: never commit secrets, raw/derived PDF text, or real personal data).
 - Every step on its own `feature/<step>` branch from `develop`; PR to `develop` once tests pass; merge only when the user says so.
 - `main` changes only via a `develop → main` PR after all tests + evals pass and the user approves; tag releases.

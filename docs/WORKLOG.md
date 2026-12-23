@@ -48,3 +48,25 @@ Blockers / needs user: Docker Desktop install; check free-tier RPM/RPD in AI Stu
 State: Planning complete → repo set up
 Done: public repo `ba-therapy-chatbot`; `main` (initial setup commit), `develop`, `feature/planning-docs` (plan, decisions, worklog, data audit, download script, CLAUDE.md, .env.example). PR feature/planning-docs → develop opened. Workflow in PLAN §14, decision D21.
 Next: user reviews/merges the PR; Day 1 starts on `feature/skeleton`.
+
+## 2026-12-23: Plan v3 (eval-driven upgrades, metrics, memory + caching)
+State: Planning complete → plan v3 FINAL
+Done:
+- 2 research tracks: RAG eval metrics; memory tiers + Gemini prompt caching.
+- PLAN v3:
+  - §7.6 baseline→LLM upgrade table U1–U11 + improvement log
+  - §7.3 metrics rebuilt (k=4, Recall@4 primary, G-1…G-7, judge κ, significance)
+  - §4.5 short-term vs long-term memory tiers, write-through, exact resume, secure delete
+  - §5.1 versioned prompts, token budgets, caching analysis
+  - §13/§14 order fixed
+- New `docs/IMPROVEMENTS.md` template.
+- DECISIONS D22–D28.
+- `.env.example` + `.env`: `LLM_MODEL_JUDGE`, `HISTORY_MAX_TOKENS`, `EVAL_CACHE_PATH`.
+- `.gitignore`: `eval/cache.sqlite`.
+Finding: Gemini implicit caching needs ≥4,096 identical prefix tokens on 3.x; our prefix is ~1.5k → no caching expected; logged anyway (D27).
+Next: user reviews PR #1 and says "go" → Day 1 `feature/skeleton`.
+Blockers / needs user:
+- switch `LLM_MODEL_SMALL` to `gemini-3.5-flash-lite` (D28)
+- Docker Desktop install
+- free-tier RPM/RPD check
+- verify the helpline numbers
