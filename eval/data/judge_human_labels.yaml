@@ -1,0 +1,24 @@
+# Human labels used to validate the LLM judge (PLAN 7.3). The judge's numbers are reported only when
+# Cohen's kappa >= 0.6 on >= 20 claim labels; until then reports say "judge not validated".
+# Check with:  python -m eval.judge --calibrate
+#
+# One entry per labelled reply (aim for ~20 replies, a mix of supported, unsupported and uncited claims).
+# Synthetic data only. Do NOT paste BA PDF text here: reference BA passages by chunk_id and the harness
+# loads the text from the app DB (ba_chunks). fact / chat sources carry short synthetic text inline.
+#
+# labels:
+#   - id: h01
+#     sources:
+#       S1: {kind: ba, chunk_id: "<chunk_id from ba_chunks>"}
+#       R1: {kind: fact, text: "Planned: 15-minute walk on 2026-12-14 (noted 2026-12-10)."}
+#       C1: {kind: chat, text: "I felt too tired to do anything after work."}
+#     segments:                       # same shape as a pipeline reply; claim ids are 1-based positions
+#       - {text: "...", source_ids: [S1]}
+#       - {text: "...", source_ids: [R1, C1]}
+#       - {text: "...", source_ids: []}
+#     claims:                         # your verdict per claim: is it supported by its cited sources?
+#       - {claim_id: 1, supported: true}
+#       - {claim_id: 2, supported: false}
+#       - {claim_id: 3, supported: false}    # uncited clinical or user-fact claim => false
+#       # empathy / questions / greetings (nothing to check) => supported: true
+labels: []
