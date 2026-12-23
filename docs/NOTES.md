@@ -15,7 +15,7 @@ Short, current, skimmable. Detail lives in PLAN.md (design), DECISIONS.md (why),
 | Memory: dates, append-only facts, sessions/resume/lazy summary, chat search, auth, privacy delete, seed (246 tests) | merged | PR #7 |
 | Eval harness: run, compare, cache, judge (kappa gate), stats, generation suite, rubric | merged (67 tests) | PR #5 |
 | Pipeline wiring + scenario tests (7 pass: 3 memories in one reply, crisis = 0 LLM calls, fail-safe, duplicate turn, nothing-found, medication refusal, no text in logs) | merged | PR #9 |
-| Streamlit chat UI, My data, login | next | feature/ui |
+| Streamlit UI: login/register, chat with label badges, date picker, new session, safe button, My data (view/export/delete), dashboard, eval tab | merged (4 smoke tests, server boots) | PR #10 |
 | Real-data runs: ingest, E4/E7/E8 with analyzer, upgrades, README, Docker | pending | - |
 
 ## How things fit
@@ -71,3 +71,7 @@ This file and WORKLOG.md are updated at every merge to `develop`.
 - Analyzer and message embedding run in parallel (analyzer uses its own DB connection for telemetry).
 - Output check failure replaces the reply with a template; composer failure -> fail_safe (or crisis template if risk is not none).
 - Code adds the "couldn't find this in the BA materials" sentence when retrieval says nothing found, and a date clarification when a date could not be resolved.
+
+## Run the app
+- `uv run streamlit run app/ui/app.py` (needs `.env`; without a key the fake LLM is used and only template routes work). Demo users (synthetic): `demo_alex` / `AlexDemo#2026`, `demo_sam` / `SamDemo#2026`.
+- Set the app date in the sidebar to 2026-12-10 / 2026-12-17 to replay the scenario.
