@@ -1,0 +1,31 @@
+# Secrets and local state: never in the image
+.env
+.env.*
+!.env.example
+data/raw
+data/app
+eval/cache.sqlite
+eval_*.log
+*.log
+
+# VCS, editors, caches
+.git
+.gitignore
+.claude
+.vscode
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+
+# Not needed at runtime
+ci
+tests
+Dockerfile
+docker-compose.yml
+.dockerignore
