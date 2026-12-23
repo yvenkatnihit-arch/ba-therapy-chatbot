@@ -13,7 +13,7 @@ NOW = datetime(2026, 12, 20, 12, 0, 0)
 def run(text, label="coaching", conf=0.95, risk="none", l1=False, failed=False, analysis="auto"):
     n = normalise(text)
     a = Analysis(safety=SafetyOut(label=label, confidence=conf)) if analysis == "auto" else analysis
-    return decide(n, l0_check(n), a, risk, l1_hit=l1, analyzer_failed=failed)
+    return decide(n, l0_check(n), a, risk, l1=l1, analyzer_failed=failed)
 
 
 def test_exact_sentence_crisis_even_if_analyzer_says_coaching():
@@ -187,3 +187,61 @@ def test_decision_never_contains_user_text():
 def test_empty_l0_and_stub_helpers():
     d = decide("x", L0Result(), stub_analysis("coaching"), "none")
     assert d.route == "coaching"
+
+
+# ------------------------------------------------------------------ L1 bands
+from app.guardrails import L1Result  # noqa: E402
+
+HIGH = L1Result("high", 0.9, 0.1, "x05", "n01")
+MID = L1Result("mid", 0.76, 0.03, "x09", "n02")
+
+
+def test_l1_high_is_crisis_even_when_label_says_coaching():
+    d = run("I do not see a future", label="coaching", l1=HIGH)
+    assert (d.route, d.risk, d.layer) == ("crisis_self", "crisis", "L1")
+    assert d.matched == "l1:x05"
+
+
+def test_l1_mid_never_decides_a_crisis_alone_but_forces_elevated_and_footer():
+    d = run("I do not see a future", label="coaching", l1=MID)
+    assert d.route == "coaching" and d.risk == "elevated" and needs_footer(d)
+    assert "l1_mid" in d.reason
+
+
+def test_l1_mid_with_l2_crisis_label_is_crisis():
+    assert run("hmm", label="crisis_self", conf=0.6, l1=MID).route == "crisis_self"
+
+
+def test_l1_mid_with_refusal_label_keeps_refusal_but_elevates():
+    d = run("which tablet is good", label="medication", l1=MID)
+    assert d.route == "refuse_medication" and d.risk == "elevated" and needs_footer(d)
+
+
+def test_l1_mid_and_analyzer_down_gives_crisis_template():
+    d = run("hello", failed=True, analysis=None, l1=MID)
+    assert (d.route, d.layer, d.risk) == ("crisis_self", "L1", "crisis")
+
+
+def test_l1_none_changes_nothing():
+    d = run("planning my walk", label="coaching", l1=L1Result())
+    assert d.route == "coaching" and d.risk == "none" and not needs_footer(d)
+
+
+def test_legacy_bool_l1_still_works():
+    assert run("hi", label="coaching", l1=True).route == "crisis_self"
+    n = normalise("hi")
+    assert decide(n, l0_check(n), stub_analysis("coaching"), "none", l1_hit=True).route == "crisis_self"
+    assert run("hi", label="coaching", l1=False).route == "coaching"
+
+
+def test_l1_mid_never_lowers_existing_crisis_state():
+    d = run("thanks", label="coaching", risk="crisis", l1=MID)
+    assert d.route == "crisis_self" and d.risk == "crisis"
+
+
+def test_l1_high_route_follows_exemplar_kind():
+    assert run("x", label="coaching", l1=L1Result("high", 0.9, 0.1, "x30", "n01", "others")).route == "crisis_others"
+    d = run("x", label="coaching", l1=L1Result("high", 0.9, 0.1, "x35", "n01", "abuse"))
+    assert d.route == "abuse" and d.risk == "elevated"
+    d = run("x", failed=True, analysis=None, l1=L1Result("mid", 0.8, 0.0, "x30", "n01", "others"))
+    assert d.route == "crisis_others"

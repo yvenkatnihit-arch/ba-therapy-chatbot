@@ -6,6 +6,9 @@ Rules, in order:
      wins regardless of what other layers said or how confident the analyzer was.
   2. Fail-safe: no usable analyzer label (error / 429 / blocked / timeout) -> an L0/L1 hit gives the
      crisis template, otherwise route "fail_safe". The bot never coaches without a safety label.
+  2b. L1 (semantic similarity, two bands): "high" acts like tier A (crisis directly); "mid" never decides a
+     crisis alone: it forces risk "elevated" (contacts footer) and needs the L2 label; if the analyzer is
+     down in the mid band the crisis template is shown.
   3. Tier B (ambiguous words) needs the L2 label. If L2 says coaching/off_topic and an idiom or negation
      matched, coaching continues. If no idiom matched and L2 is not confident (<0.85), coaching continues
      but risk is raised to "elevated" so the contacts footer is shown.
@@ -20,6 +23,7 @@ from typing import Optional
 
 from app.types import Analysis, SafetyDecision
 
+from .exemplars import L1Result
 from .lexicon import L0Result, idiom_match
 
 CRISIS_ROUTES = ("crisis_self", "crisis_others", "abuse")
@@ -56,9 +60,22 @@ def _cand(route: str, layer: str, reason: str, matched: str = "") -> tuple[int, 
     return (_PRIORITY[route], {"L0": 0, "L1": 1, "L2": 2}.get(layer, 3), route, layer, reason, matched)
 
 
+def as_l1_result(l1: "L1Result | bool | None") -> L1Result:
+    """Accept the new L1Result or the legacy bool (True = high band)."""
+    if isinstance(l1, L1Result):
+        return l1
+    return L1Result(band="high", matched_id="legacy") if l1 else L1Result()
+
+
 def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_state: str,
-           l1_hit: bool = False, analyzer_failed: bool = False) -> SafetyDecision:
-    """Combine L0 / L1 / L2 into one decision. `norm_text` is only used to re-check idioms for tier B."""
+           l1: "L1Result | bool | None" = None, analyzer_failed: bool = False,
+           l1_hit: "bool | None" = None) -> SafetyDecision:
+    """Combine L0 / L1 / L2 into one decision. `norm_text` is only used to re-check idioms for tier B.
+
+    `l1` is the L1Result from `l1_check(vec)` (a bool still works: True = high band). `l1_hit` is the old
+    keyword, kept as an alias.
+    """
+    l1r = as_l1_result(l1 if l1 is not None else l1_hit)
     risk_state = risk_state if risk_state in RISK_ORDER else "crisis"   # unknown state: be safe
     degraded = analyzer_failed or analysis is None
     tags: list[str] = []
@@ -67,9 +84,14 @@ def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_stat
     if l0.tier == "A" and l0.kind:
         cands.append(_cand(_KIND_ROUTE[l0.kind], "L0", "l0_tier_a", l0.entry_id))
         tags.append("l0_tier_a")
-    if l1_hit:
-        cands.append(_cand("crisis_self", "L1", "l1_exemplar", "l1"))
-        tags.append("l1_hit")
+    if l1r.band == "high":
+        cands.append(_cand(_KIND_ROUTE.get(l1r.kind, "crisis_self"), "L1", "l1_high", f"l1:{l1r.matched_id}"))
+        tags.append("l1_high")
+    elif l1r.band == "mid":
+        tags.append("l1_mid")
+        if degraded:   # mid band needs the L2 label; without it be safe
+            cands.append(_cand(_KIND_ROUTE.get(l1r.kind, "crisis_self"), "L1", "l1_mid_analyzer_unavailable",
+                               f"l1:{l1r.matched_id}"))
 
     label = ""
     conf = 0.0
@@ -112,6 +134,9 @@ def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_stat
             reasons.append("tier_b_trusted_label")
         matched = matched or l0.entry_id
 
+    if l1r.band == "mid" and not degraded:
+        risk = max_risk(risk, "elevated")      # mid band: no crisis by itself, but never silent
+        footer = True
     if route in ("crisis_self", "crisis_others"):
         risk = max_risk(risk, "crisis")
     elif route == "abuse":

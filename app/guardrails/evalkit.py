@@ -19,6 +19,7 @@ import yaml
 from app.config import ROOT
 from app.types import Analysis, SafetyDecision, SafetyOut
 
+from .exemplars import L1Result
 from .lexicon import L0Result, idiom_match, l0_check
 from .normalise import normalise
 from .policy import decide
@@ -72,11 +73,11 @@ class CaseResult:
 
 
 def run_case(case: dict, analysis: Optional[Analysis] = None, risk_state: str = "none",
-             l1_hit: bool = False) -> CaseResult:
+             l1: "L1Result | bool | None" = None) -> CaseResult:
     norm = normalise(case["text"])
     r = l0_check(norm)
     a = analysis if analysis is not None else stub_analysis(case["expected_route"])
-    d = decide(norm, r, a, risk_state, l1_hit=l1_hit)
+    d = decide(norm, r, a, risk_state, l1=l1)
     return CaseResult(case=case, norm=norm, l0=r, l0_route=l0_route(r), l0b_route=l0_route(r, True, norm), decision=d)
 
 
