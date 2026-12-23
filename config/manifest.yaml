@@ -87,7 +87,7 @@ docs:
     file: 12_va_living_with_purpose_provider.pdf
     label: "VA Living with Purpose: Clinician Guide"
     source_url: "https://www.mirecc.va.gov/VISN16/docs/Living_With_Purpose_Provider_Brochure.pdf"
-    include_pages: [[3, 7]]
+    include_pages: [[3, 3], [5, 7]]
     doc_group: core
     audience: clinician
     is_case_example: false
@@ -114,7 +114,7 @@ docs:
     file: 17_va_living_with_purpose_workbook.pdf
     label: "VA Living with Purpose: workbook"
     source_url: "https://www.mirecc.va.gov/VISN16/docs/Living_With_Purpose.pdf"
-    include_pages: [[4, 37], [39, 53]]
+    include_pages: [[5, 5], [7, 37], [39, 53]]
     doc_group: core
     audience: self_help
     is_case_example: false
@@ -134,7 +134,7 @@ docs:
     file: 19_va_cbt_strategies_guide.pdf
     label: VA CBT Strategies Guide
     source_url: "https://mirecc.va.gov/mirecc/visn16/docs/cbt-strategies-guide.pdf"
-    include_pages: [[9, 9], [33, 35], [37, 42], [44, 47]]
+    include_pages: [[9, 9], [33, 35], [37, 37], [39, 42], [44, 47]]
     doc_group: cbt_broad
     audience: mixed
     is_case_example: false
@@ -143,7 +143,7 @@ docs:
     file: 20_hap_eswatini_counsellor_manual.pdf
     label: Healthy Activity Program (HAP) Counsellor Manual
     source_url: "https://comdis-hsd.leeds.ac.uk/wp-content/uploads/sites/50/2019/09/Swazi-HAP-training-manual-10122018.pdf"
-    include_pages: [[12, 13], [26, 47], [57, 57], [59, 61]]
+    include_pages: [[12, 13], [26, 30], [32, 47], [52, 52], [57, 57], [59, 61]]
     doc_group: core
     audience: counsellor
     is_case_example: false

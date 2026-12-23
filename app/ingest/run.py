@@ -1,4 +1,4 @@
-"""CLI: python -m app.ingest.run [--limit-docs N] [--all-pages] [--db PATH] [--no-embed] [--cache-from PATH]
+"""CLI: python -m app.ingest.run [--limit-docs N] [--all-pages] [--db PATH] [--no-embed] [--cache-from PATH] [--llm-safety]
 
 Reads the PDFs in RAW_DOCS_DIR, applies config/manifest.yaml, writes ba_chunks (+FTS5 +vectors) to the app DB.
 Prints counts only, never document text.
@@ -14,6 +14,7 @@ from ..config import load_settings
 from ..llm import LLM
 from .index import DocReport, build_records, embed_records, load_clean_pages, write_records
 from .manifest import load_manifest
+from .safety_llm import clear_soft_flags
 
 
 def make_llm(settings) -> LLM:
@@ -33,7 +34,8 @@ def copy_embed_cache(conn: sqlite3.Connection, source_db: str) -> int:
 
 
 def ingest(*, db_path: str | None = None, limit_docs: int | None = None, all_pages: bool = False,
-           embed: bool = True, cache_from: str | None = None, manifest_path: str | None = None) -> list[DocReport]:
+           embed: bool = True, cache_from: str | None = None, manifest_path: str | None = None,
+           llm_safety: bool = False) -> list[DocReport]:
     settings = load_settings()
     logs.configure(settings.log_level, settings.log_hmac_salt, settings.log_content)
     specs = load_manifest(manifest_path)
@@ -50,7 +52,10 @@ def ingest(*, db_path: str | None = None, limit_docs: int | None = None, all_pag
         records += recs
         reports.append(rep)
         logs.event("ingest_doc", doc_id=spec.doc_id, pages=rep.pages_indexed, chunks=rep.chunks, flagged=rep.flagged)
-    vectors = embed_records(records, make_llm(settings), conn) if embed else {}
+    llm = make_llm(settings)
+    if llm_safety:                          # U1: let the small model clear chunks flagged only by soft rules
+        clear_soft_flags(records, llm, settings)
+    vectors = embed_records(records, llm, conn) if embed else {}
     write_records(conn, records, vectors, [s.doc_id for s in specs], settings.embedding_model)
     if not limit_docs:                      # drop chunks of documents that left the manifest
         marks = ",".join("?" * len(specs))
@@ -68,10 +73,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--all-pages", action="store_true", help="ignore include_pages (experiment E2)")
     ap.add_argument("--db", default=None, help="target SQLite file (default SQLITE_PATH)")
     ap.add_argument("--no-embed", action="store_true", help="chunk and tag only, skip embeddings")
+    ap.add_argument("--llm-safety", action="store_true", help="U1: small-model second look at soft-flagged chunks")
     ap.add_argument("--cache-from", default=None, help="app DB whose embed_cache seeds this build")
     a = ap.parse_args(argv)
     reports = ingest(db_path=a.db, limit_docs=a.limit_docs, all_pages=a.all_pages, embed=not a.no_embed,
-                     cache_from=a.cache_from)
+                     cache_from=a.cache_from, llm_safety=a.llm_safety)
     print(f"{'doc':<20}{'pages':>6}{'empty':>6}{'chunks':>7}{'flagged':>8}{'case':>6}")
     for r in reports:
         print(f"{r.doc_id:<20}{r.pages_indexed:>6}{r.pages_skipped_empty:>6}{r.chunks:>7}{r.flagged:>8}{r.case_chunks:>6}")
