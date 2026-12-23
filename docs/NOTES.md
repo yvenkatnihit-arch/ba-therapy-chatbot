@@ -13,7 +13,7 @@ Short, current, skimmable. Detail lives in PLAN.md (design), DECISIONS.md (why),
 | Ingestion + BA retrieval | agent running | feature/ingestion |
 | Guardrails (L0/L1/policy/templates/output checks) | agent running | feature/guardrails |
 | Memory, sessions, auth, privacy, seed | agent running | feature/memory |
-| Eval harness (run, compare, judge, stats) | agent running | feature/eval-core |
+| Eval harness: run, compare, cache, judge (kappa gate), stats, generation suite, rubric | merged (67 tests) | PR #5 |
 | Pipeline wiring, Streamlit chat UI, scenario test, Docker | not started | - |
 
 ## How things fit
@@ -38,3 +38,10 @@ Short, current, skimmable. Detail lives in PLAN.md (design), DECISIONS.md (why),
 
 ## Notes rule
 This file and WORKLOG.md are updated at every merge to `develop`.
+
+## Eval harness (how to use)
+- `python -m eval.run --suite <corpus|retrieval|facts|memory|generation|guardrails|all> [--offline] [--variant NAME]` writes `eval/reports/<ts>_<run>/` and appends to `eval/reports/history.csv` (append-only).
+- `python -m eval.compare RUN_A RUN_B --suite S --metric M [--log-entry U4 --title "..."]`: wins/losses, McNemar, paired bootstrap; "clear" = net wins >= 6 and CI excludes 0.
+- Judge is trusted only after kappa >= 0.6 on >= 20 human claim labels in `eval/data/judge_human_labels.yaml` (`python -m eval.judge --calibrate`); user fills these at the end.
+- Metric names must match `eval/targets.yaml` keys for PASS/FAIL; unmatched show as INFO.
+- Run folders are committed: never put BA PDF text in them (labels reference `chunk_id`).
