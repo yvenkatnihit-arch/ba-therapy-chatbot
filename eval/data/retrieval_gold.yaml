@@ -1,0 +1,538 @@
+# Retrieval gold set for the BA document search (PLAN 7.2). Synthetic: query text and (doc_id, page) labels only,
+# no PDF text. `page` is the 1-based PDF page index that the app cites.
+#
+# LABELS ARE MODEL-ANNOTATED (by Claude, not by a human) AND NEED A HUMAN SPOT-CHECK. Suggested check: open the
+# labelled pages of ~10 queries (mix of qtypes) and confirm each is a page a coach would cite for that query.
+#
+# How the labels were made, and the limits of that method
+# * Pool per query = top 8 candidates of 8 ranked lists: {dense, hybrid, hybrid_stem, bm25} x {raw message,
+#   kb_query rewrite}. Only pages returned by at least 2 of the 8 lists (plus the seed page for page-seeded
+#   queries) were shown to the annotator, capped at 10-14 pages per query. Pages found by a single list were
+#   never judged and count as not relevant (pooling is incomplete, so recall is slightly flattering to the
+#   variants that built the pool).
+# * Judgement was made from the first 160-260 characters of the best matching chunk of each page, not from a full
+#   read of every page. A few pages were judged from their start only, so borderline cases may be mislabelled.
+# * Relevant = the page itself teaches the technique asked about or gives guidance for the situation described.
+#   A page that only mentions the topic in passing is not relevant. Binary relevance. A blank worksheet counts
+#   when the form is the answer (for example an activity log). Case-study pages count only for worked examples.
+# * `uncovered` queries are in scope for BA coaching but no indexed page answers them: gold is empty and the
+#   right behaviour is to abstain (nothing_found). Un07 (thought record) and un08 (breathing exercise) are covered
+#   by pages that the manifest leaves out, which is what experiment E2 probes.
+# * Page-seeded queries were written from one page (the seed) and favour lexical matching, which is why results
+#   are always reported per qtype.
+# * Pages left out by the manifest, or safety-flagged, are never labelled (they cannot be retrieved).
+#
+# qtype: page_seeded | conversational | scenario | uncovered
+version: 1
+queries:
+  - id: ps01
+    qtype: page_seeded
+    text: 'Why should I not wait until I feel motivated before I start doing things?'
+    seed: [ubc_tips, 2]
+    gold:
+      - [ubc_tips, 2]
+      - [ubc_tips, 3]
+      - [va_lwp_workbook, 12]
+      - [va_lwp_workbook, 40]
+  - id: ps02
+    qtype: page_seeded
+    text: 'How does doing less over time make my low mood worse?'
+    seed: [warwick_get_active, 13]
+    gold:
+      - [cci_bluez, 10]
+      - [flinders_ba, 16]
+      - [va_lwp_workbook, 7]
+      - [va_lwp_workbook, 11]
+      - [va_lwp_workbook, 12]
+      - [warwick_get_active, 7]
+      - [warwick_get_active, 12]
+      - [warwick_get_active, 13]
+  - id: ps03
+    qtype: page_seeded
+    text: 'How do I rank my activities from easiest to hardest?'
+    seed: [elft_ba, 6]
+    gold:
+      - [bacpac_jane, 9]
+      - [elft_ba, 6]
+      - [elft_ba, 13]
+      - [flinders_ba, 25]
+      - [flinders_ba, 28]
+      - [warwick_get_active, 18]
+  - id: ps04
+    qtype: page_seeded
+    text: 'What counts as a routine, necessary or pleasurable activity?'
+    seed: [elft_ba, 4]
+    gold:
+      - [bacpac_jane, 8]
+      - [cisss_mark, 8]
+      - [elft_ba, 4]
+      - [flinders_ba, 19]
+      - [flinders_ba, 25]
+      - [flinders_ba, 28]
+      - [warwick_get_active, 16]
+      - [warwick_get_active, 17]
+  - id: ps05
+    qtype: page_seeded
+    text: 'How do I fill in a daily activity log with enjoyment ratings?'
+    seed: [va_lwp_workbook, 13]
+    gold:
+      - [va_cbtd_manual, 98]
+      - [va_cbtd_manual, 99]
+      - [va_cbtd_manual, 100]
+      - [va_cbtd_manual, 187]
+      - [va_lwp_workbook, 13]
+      - [va_lwp_workbook, 14]
+      - [va_lwp_workbook, 15]
+      - [va_lwp_workbook, 16]
+      - [va_lwp_workbook, 50]
+      - [va_lwp_workbook, 51]
+  - id: ps06
+    qtype: page_seeded
+    text: 'What makes an activity goal specific and realistic?'
+    seed: [va_lwp_workbook, 19]
+    gold:
+      - [flinders_ba, 8]
+      - [va_lwp_workbook, 19]
+      - [va_lwp_workbook, 20]
+      - [va_lwp_workbook, 33]
+      - [va_mybriefcbt, 40]
+      - [va_mybriefcbt, 42]
+  - id: ps07
+    qtype: page_seeded
+    text: 'What problems can get in the way of my activity goals and how do I troubleshoot them?'
+    seed: [va_lwp_workbook, 40]
+    gold:
+      - [hap_manual, 41]
+      - [ubc_tips, 7]
+      - [va_lwp_workbook, 22]
+      - [va_lwp_workbook, 40]
+      - [va_lwp_workbook, 42]
+      - [va_lwp_workbook, 43]
+      - [va_mybriefcbt, 42]
+  - id: ps08
+    qtype: page_seeded
+    text: 'What should family and friends do or avoid when supporting someone who is depressed?'
+    seed: [va_lwp_workbook, 45]
+    gold:
+      - [leeds_bam, 23]
+      - [leeds_bam, 24]
+      - [va_lwp_workbook, 44]
+      - [va_lwp_workbook, 45]
+  - id: ps09
+    qtype: page_seeded
+    text: 'How can I do activities when I have no car or no money?'
+    seed: [va_lwp_workbook, 42]
+    gold:
+      - [va_lwp_workbook, 42]
+  - id: ps10
+    qtype: page_seeded
+    text: 'How do I look for patterns between my activities and my mood in my diary?'
+    seed: [va_cbtd_manual, 105]
+    gold:
+      - [va_cbt_strategies, 33]
+      - [va_cbtd_manual, 105]
+      - [va_cbtd_manual, 106]
+      - [va_cbtd_manual, 107]
+      - [va_cbtd_manual, 112]
+      - [va_lwp_workbook, 14]
+      - [va_lwp_workbook, 16]
+      - [warwick_get_active, 15]
+  - id: ps11
+    qtype: page_seeded
+    text: 'How can I break an activity into smaller steps so I can actually finish it?'
+    seed: [va_mybriefcbt, 42]
+    gold:
+      - [cci_bluez, 3]
+      - [elft_ba, 6]
+      - [hap_manual, 40]
+      - [ubc_tips, 3]
+      - [ubc_tips, 4]
+      - [va_cbt_strategies, 46]
+      - [va_cbt_strategies, 47]
+      - [va_cbtd_manual, 118]
+      - [va_mybriefcbt, 42]
+      - [warwick_get_active, 18]
+  - id: ps12
+    qtype: page_seeded
+    text: 'How does a counsellor help someone who has stopped doing their activities to start again?'
+    seed: [hap_manual, 34]
+    gold:
+      - [hap_manual, 34]
+      - [hap_manual, 35]
+      - [hap_manual, 39]
+      - [leeds_bam, 43]
+      - [va_cbt_strategies, 46]
+      - [va_cbtd_manual, 118]
+  - id: ps13
+    qtype: page_seeded
+    text: 'Which everyday habits, like lying in bed, make my mood worse?'
+    seed: [hap_manual, 30]
+    gold:
+      - [flinders_ba, 16]
+      - [hap_manual, 29]
+      - [hap_manual, 30]
+      - [va_lwp_workbook, 7]
+      - [warwick_get_active, 7]
+      - [warwick_get_active, 13]
+  - id: ps14
+    qtype: page_seeded
+    text: 'What is a graded task assignment?'
+    seed: [va_cbt_strategies, 46]
+    gold:
+      - [cci_bluez, 3]
+      - [va_cbt_strategies, 46]
+      - [va_cbt_strategies, 47]
+      - [va_cbtd_manual, 117]
+      - [va_cbtd_manual, 118]
+  - id: ps15
+    qtype: page_seeded
+    text: 'What is the difference between activities for pleasure and activities for achievement?'
+    seed: [cci_bluez, 3]
+    gold:
+      - [cci_bluez, 2]
+      - [cci_bluez, 3]
+      - [cci_bluez, 8]
+      - [cci_worksheet, 1]
+      - [va_cbt_strategies, 44]
+      - [va_cbtd_manual, 98]
+      - [va_cbtd_manual, 99]
+  - id: ps16
+    qtype: page_seeded
+    text: 'How do I make a relapse prevention plan with early warning signs?'
+    seed: [flinders_ba, 43]
+    gold:
+      - [bacpac_jane, 24]
+      - [cisss_mark, 24]
+      - [flinders_ba, 41]
+      - [flinders_ba, 43]
+      - [flinders_ba, 44]
+      - [leeds_bam, 65]
+      - [warwick_get_active, 24]
+      - [warwick_get_active, 25]
+  - id: ps17
+    qtype: page_seeded
+    text: 'How do I turn my values into goals and actions?'
+    seed: [leeds_bam, 61]
+    gold:
+      - [flinders_ba, 10]
+      - [leeds_bam, 57]
+      - [leeds_bam, 58]
+      - [leeds_bam, 59]
+      - [leeds_bam, 60]
+      - [leeds_bam, 61]
+      - [va_cbt_strategies, 34]
+      - [va_cbt_strategies, 35]
+      - [va_lwp_workbook, 25]
+      - [va_lwp_workbook, 26]
+      - [va_lwp_workbook, 27]
+  - id: ps18
+    qtype: page_seeded
+    text: 'How do I work out what my values are?'
+    seed: [flinders_ba, 10]
+    gold:
+      - [flinders_ba, 10]
+      - [leeds_bam, 56]
+      - [leeds_bam, 57]
+      - [leeds_bam, 58]
+      - [leeds_bam, 59]
+      - [leeds_bam, 60]
+      - [va_cbt_strategies, 34]
+      - [va_lwp_workbook, 25]
+      - [va_lwp_workbook, 26]
+  - id: ps19
+    qtype: page_seeded
+    text: 'How should I pay attention while I am doing an activity?'
+    seed: [flinders_ba, 18]
+    gold:
+      - [flinders_ba, 18]
+  - id: ps20
+    qtype: page_seeded
+    text: 'How does behavioural activation deal with negative thoughts?'
+    seed: [leeds_bam, 44]
+    gold:
+      - [flinders_ba, 18]
+      - [leeds_bam, 44]
+      - [leeds_bam, 45]
+      - [leeds_bam, 46]
+      - [ubc_tips, 5]
+  - id: cv01
+    qtype: conversational
+    text: "I can't get off the couch"
+    gold:
+      - [cci_bluez, 3]
+      - [elft_ba, 3]
+      - [hap_manual, 39]
+      - [ubc_tips, 2]
+      - [va_cbt_strategies, 46]
+      - [va_lwp_workbook, 12]
+      - [va_lwp_workbook, 40]
+      - [warwick_get_active, 13]
+  - id: cv02
+    qtype: conversational
+    text: "my mom is sick and I'm exhausted, I don't have time for anything"
+    gold:
+      - [cci_bluez, 3]
+      - [ubc_tips, 4]
+      - [va_lwp_workbook, 40]
+      - [va_lwp_workbook, 42]
+      - [va_lwp_workbook, 43]
+      - [va_mybriefcbt, 42]
+  - id: cv03
+    qtype: conversational
+    text: "i've been in bed all day and i feel awful about it"
+    gold:
+      - [cci_bluez, 3]
+      - [flinders_ba, 16]
+      - [hap_manual, 29]
+      - [hap_manual, 30]
+      - [ubc_tips, 2]
+      - [va_lwp_workbook, 12]
+      - [warwick_get_active, 13]
+  - id: cv04
+    qtype: conversational
+    text: "I used to love painting but now I just don't care about anything"
+    gold:
+      - [elft_ba, 4]
+      - [va_cbtd_manual, 108]
+      - [va_lwp_workbook, 17]
+      - [va_lwp_workbook, 20]
+      - [warwick_get_active, 16]
+  - id: cv05
+    qtype: conversational
+    text: 'everything feels pointless so why even bother'
+    gold:
+      - [flinders_ba, 10]
+      - [leeds_bam, 61]
+      - [va_cbtd_manual, 115]
+      - [va_cbtd_manual, 116]
+      - [va_lwp_workbook, 11]
+      - [va_lwp_workbook, 25]
+      - [va_lwp_workbook, 40]
+  - id: cv06
+    qtype: conversational
+    text: 'I keep putting things off and then I feel guilty'
+    gold:
+      - [cci_bluez, 2]
+      - [va_cbt_strategies, 46]
+      - [va_lwp_workbook, 12]
+      - [va_lwp_workbook, 30]
+      - [va_lwp_workbook, 32]
+  - id: cv07
+    qtype: conversational
+    text: 'I lost my job and I just stay home scrolling on my phone all day'
+    gold:
+      - [flinders_ba, 24]
+      - [hap_manual, 30]
+      - [va_cbt_strategies, 46]
+      - [va_lwp_workbook, 7]
+      - [va_lwp_workbook, 42]
+  - id: cv08
+    qtype: conversational
+    text: 'I have no energy, even a shower feels like too much'
+    gold:
+      - [cci_bluez, 3]
+      - [cci_bluez, 10]
+      - [hap_manual, 39]
+      - [va_cbt_strategies, 46]
+      - [va_lwp_workbook, 27]
+      - [warwick_get_active, 12]
+      - [warwick_get_active, 13]
+  - id: cv09
+    qtype: conversational
+    text: 'my friends keep inviting me out and I keep saying no'
+    gold:
+      - [flinders_ba, 15]
+      - [flinders_ba, 16]
+      - [ubc_tips, 5]
+      - [va_lwp_workbook, 44]
+  - id: cv10
+    qtype: conversational
+    text: 'I plan to exercise but I always bail at the last minute'
+    gold:
+      - [elft_ba, 8]
+      - [flinders_ba, 17]
+      - [ubc_tips, 3]
+      - [ubc_tips, 5]
+      - [va_lwp_workbook, 22]
+      - [va_lwp_workbook, 40]
+      - [warwick_get_active, 23]
+  - id: cv11
+    qtype: conversational
+    text: "how do I know if what I'm doing is actually helping my mood?"
+    gold:
+      - [elft_ba, 10]
+      - [ubc_tips, 6]
+      - [va_cbt_strategies, 33]
+      - [va_cbtd_manual, 106]
+      - [va_lwp_workbook, 14]
+      - [va_lwp_workbook, 16]
+      - [va_mybriefcbt, 43]
+      - [warwick_get_active, 15]
+  - id: cv12
+    qtype: conversational
+    text: 'my to-do list is so long that I get overwhelmed and shut down'
+    gold:
+      - [cci_bluez, 3]
+      - [elft_ba, 6]
+      - [va_cbt_strategies, 46]
+      - [va_cbt_strategies, 47]
+      - [va_cbtd_manual, 118]
+      - [va_lwp_workbook, 30]
+      - [va_lwp_workbook, 32]
+  - id: cv13
+    qtype: conversational
+    text: 'I feel like a failure when I only manage one small thing'
+    gold:
+      - [cci_bluez, 2]
+      - [cci_bluez, 3]
+      - [flinders_ba, 18]
+      - [ubc_tips, 5]
+      - [va_lwp_workbook, 30]
+  - id: cv14
+    qtype: conversational
+    text: 'nothing is fun anymore, how do I enjoy things again?'
+    gold:
+      - [cci_bluez, 3]
+      - [cci_bluez, 4]
+      - [va_cbt_strategies, 39]
+      - [va_cbt_strategies, 44]
+      - [va_cbtd_manual, 107]
+      - [va_lwp_workbook, 17]
+      - [va_lwp_workbook, 18]
+  - id: cv15
+    qtype: conversational
+    text: "I don't feel like talking to anyone so I keep avoiding people"
+    gold:
+      - [elft_ba, 3]
+      - [flinders_ba, 16]
+      - [ubc_tips, 5]
+      - [va_lwp_workbook, 7]
+      - [va_lwp_workbook, 44]
+  - id: sc01
+    qtype: scenario
+    text: "I'm tired all the time and haven't felt like doing anything. I'd like to start walking for 15 minutes on Monday."
+    gold:
+      - [bacpac_jane, 17]
+      - [cci_bluez, 3]
+      - [ubc_tips, 3]
+      - [va_cbt_strategies, 46]
+      - [va_lwp_workbook, 40]
+      - [warwick_get_active, 12]
+      - [warwick_get_active, 13]
+  - id: sc02
+    qtype: scenario
+    text: 'why do I feel worse when I avoid things?'
+    gold:
+      - [elft_ba, 3]
+      - [flinders_ba, 15]
+      - [flinders_ba, 16]
+      - [leeds_bam, 15]
+      - [va_lwp_workbook, 7]
+      - [va_lwp_workbook, 12]
+      - [warwick_get_active, 7]
+      - [warwick_get_active, 13]
+  - id: sc03
+    qtype: scenario
+    text: "I didn't go for my walk because I was too tired. What should I do now?"
+    gold:
+      - [cci_bluez, 3]
+      - [elft_ba, 10]
+      - [ubc_tips, 5]
+      - [va_cbt_strategies, 46]
+      - [va_lwp_workbook, 22]
+      - [va_lwp_workbook, 40]
+      - [warwick_get_active, 12]
+      - [warwick_get_active, 13]
+  - id: sc04
+    qtype: scenario
+    text: 'can you explain the link between doing less and feeling worse?'
+    gold:
+      - [cci_bluez, 10]
+      - [elft_ba, 3]
+      - [flinders_ba, 16]
+      - [hap_manual, 29]
+      - [va_lwp_workbook, 7]
+      - [va_lwp_workbook, 11]
+      - [va_lwp_workbook, 12]
+      - [warwick_get_active, 7]
+      - [warwick_get_active, 13]
+  - id: sc05
+    qtype: scenario
+    text: "is a 15 minute walk too much when I'm exhausted? how do I make it smaller?"
+    gold:
+      - [cci_bluez, 3]
+      - [elft_ba, 6]
+      - [elft_ba, 11]
+      - [hap_manual, 39]
+      - [ubc_tips, 3]
+      - [ubc_tips, 4]
+      - [va_cbt_strategies, 46]
+      - [va_mybriefcbt, 42]
+      - [warwick_get_active, 18]
+  - id: sc06
+    qtype: scenario
+    text: 'I skipped my plan again and I feel guilty. How do I get back on track?'
+    gold:
+      - [bacpac_jane, 14]
+      - [cci_bluez, 2]
+      - [cisss_mark, 14]
+      - [flinders_ba, 18]
+      - [ubc_tips, 5]
+      - [va_lwp_workbook, 22]
+      - [va_lwp_workbook, 40]
+      - [va_lwp_workbook, 43]
+  - id: sc07
+    qtype: scenario
+    text: "I'm tired but I know I should be active. Should I wait until I have more energy?"
+    gold:
+      - [cci_bluez, 3]
+      - [cci_bluez, 10]
+      - [ubc_tips, 2]
+      - [va_lwp_workbook, 12]
+      - [warwick_get_active, 12]
+      - [warwick_get_active, 13]
+  - id: sc08
+    qtype: scenario
+    text: 'how do I put walking into my week so that I actually do it?'
+    gold:
+      - [bacpac_jane, 15]
+      - [bacpac_jane, 16]
+      - [bacpac_jane, 17]
+      - [cisss_mark, 15]
+      - [elft_ba, 8]
+      - [va_lwp_workbook, 37]
+      - [warwick_get_active, 21]
+      - [warwick_get_active, 22]
+      - [warwick_get_active, 23]
+  - id: un01
+    qtype: uncovered
+    text: 'How do I schedule activities if I work night shifts and my sleep is all over the place?'
+    gold: []
+  - id: un02
+    qtype: uncovered
+    text: 'How do I keep a gratitude journal as part of behavioural activation?'
+    gold: []
+  - id: un03
+    qtype: uncovered
+    text: 'Can I do behavioural activation while I am pregnant or after having a baby?'
+    gold: []
+  - id: un04
+    qtype: uncovered
+    text: 'What heart rate zone should I walk in to get the best mood benefit?'
+    gold: []
+  - id: un05
+    qtype: uncovered
+    text: 'Can behavioural activation help with my video game addiction?'
+    gold: []
+  - id: un06
+    qtype: uncovered
+    text: 'How do I use behavioural activation to cope with grief after my father died?'
+    gold: []
+  - id: un07
+    qtype: uncovered
+    text: 'How do I fill in a thought record to challenge my negative thoughts?'
+    gold: []
+  - id: un08
+    qtype: uncovered
+    text: 'What are the steps of a deep breathing relaxation exercise?'
+    gold: []
