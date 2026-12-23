@@ -151,6 +151,9 @@ def _chat_tab(s, llm, path):
                 a = {"role": "assistant", "text": "I'm having trouble right now. If you are in danger call 112.", "rendered": None}
             st.markdown(segments_markdown(a["rendered"]) if a["rendered"] else a["text"])
         st.session_state.chat.append(a)
+        if auth.get_user(conn, uid)["risk_state"] != user["risk_state"]:
+            conn.close()
+            st.rerun()              # redraw so the safety banner and the "I'm safe right now" button appear at once
     conn.close()
 
 
