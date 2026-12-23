@@ -243,9 +243,12 @@ class Pipeline:
                 pass
         history = sess.recent_messages(conn, c.session.id, self.s.history_messages, self.s.history_max_tokens,
                                        user_id=c.user_id, exclude_ids={c.msg_id})
-        hits = search_chat(conn, c.user_id, qvecs, today, exclude_message_ids={c.msg_id, *[m["id"] for m in history]},
-                           due_plan_source_ids=[f.source_message_id for f in due if f.source_message_id],
-                           time_range=resolve_time_range(analysis.time_ref, today), k=self.s.chat_keep) if qvecs else []
+        chat_kw = dict(exclude_message_ids={c.msg_id, *[m["id"] for m in history]},
+                       due_plan_source_ids=[f.source_message_id for f in due if f.source_message_id], k=self.s.chat_keep)
+        trange = resolve_time_range(analysis.time_ref, today)
+        hits = search_chat(conn, c.user_id, qvecs, today, time_range=trange, **chat_kw) if qvecs else []
+        if trange and not hits and qvecs:   # a wrong or too-narrow time filter must never hide the memory
+            hits = search_chat(conn, c.user_id, qvecs, today, time_range=None, **chat_kw)
         pc = sess.previous_context(conn, c.user_id, c.session.id, today)
         summary = pc.summary or (" / ".join(m["content"][:160] for m in pc.fallback_messages) or None)
 

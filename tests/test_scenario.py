@@ -143,3 +143,20 @@ def test_logs_contain_no_message_text(env, capsys):
     pipe, _ = _pipe(env)
     pipe.handle_turn(conn, uid, "My secret phrase is pineapple-submarine-42", "l1")
     assert "pineapple" not in capsys.readouterr().out
+
+
+def test_time_filter_that_hides_the_memory_is_retried_without_it(env):
+    conn, clock, settings, uid, _ = env
+
+    def h(system, contents, schema):
+        out = _handler()(system, contents, schema)
+        if "safety-and-understanding" in (system or ""):
+            d = json.loads(out)
+            d["time_ref"] = "on Monday"                  # the analyzer confused an event time with a recall time
+            return json.dumps(d)
+        return out
+    pipe, _ = _pipe(env, handler=h)
+    pipe.handle_turn(conn, uid, "I'm so tired lately and have no energy. I'll try a walk on Monday, I value walking.", "t1")
+    clock.set_date("2026-12-17")
+    t2 = pipe.handle_turn(conn, uid, "I skipped the walk, too tired again.", "t2")
+    assert "[Chat, 10 Dec]" in t2.reply_text
