@@ -252,6 +252,63 @@ flowchart LR
     DEL -->|"2. one transaction"| SQL
 ```
 
+### 1.10 Retrieval pipeline (the three memories, per coaching turn)
+
+Runs only on the coaching path (a crisis, refusal or fail-safe reply retrieves nothing). The analyzer's output (`kb_query`, `memory_query`, `time_ref`) shapes the queries; code does all ranking, filtering and date maths.
+
+```mermaid
+flowchart TD
+    AN["Analyzer output<br/>kb_query, memory_query, time_ref"] --> QB
+    MSG["User message<br/>(its embedding is already computed)"] --> QB
+
+    QB["Build queries<br/>BA query = message + kb_query<br/>chat queries = message vector + memory_query vector<br/>(1 extra embedding for memory_query)"]
+
+    subgraph A["A. BA documents  (app/retrieval/ba_search.py)"]
+        direction TB
+        A1["Embed BA query<br/>task RETRIEVAL_QUERY, 768 dims"] --> A2["Chroma ba_chunks: cosine of every chunk<br/>(chunks with safety_flag = 1 are never returned)"]
+        A2 --> A3["Rank by dense cosine<br/>live variant = dense (E4);<br/>hybrid with FTS5 BM25 + RRF exists, measured worse"]
+        A3 --> A4["Diversify: top 8 candidates, max 2 per document, keep 4<br/>(backfill from later ones if short)"]
+        A4 --> A5{"Best cosine among kept hits<br/>below BA_MIN_SCORE 0.718?"}
+        A5 -- "yes" --> A6["nothing_found = true<br/>reply says it could not find this in the BA materials"]
+        A5 -- "no" --> A7["Hits: text, doc label, page"]
+    end
+
+    subgraph B["B. User facts  (app/memory/facts.py, SQL only, no vectors)"]
+        direction TB
+        B1["Facts after this turn's changes<br/>(fact ops applied in code first)"] --> B2["Due plans first, then most recent current facts<br/>max 12 facts, about 400 tokens, cut whole items"]
+        B2 --> B3["Record lines R1..Rn with code-rendered dates"]
+    end
+
+    subgraph C["C. Past chats  (app/retrieval/chat_search.py)"]
+        direction TB
+        C0["time_ref -> date range by calendar rules in code<br/>(LLM never computes dates)"] --> C1["Chroma chat_messages<br/>filter user_id and role = user<br/>cosine for each query vector, keep the max"]
+        C1 --> C2["Drop: crisis messages, rows without a vector,<br/>messages already in the 6-message prompt window,<br/>messages outside the time range"]
+        C2 --> C3["score = 0.8 x cosine + 0.2 x exp(-days / 14)<br/>take top 3"]
+        C3 --> C4["Guarantee a slot for the message behind a due plan<br/>(the 'tired' message that led to the plan)"]
+        C4 --> C5{"Time range set<br/>and no hits?"}
+        C5 -- "yes" --> C6["Retry once without the time filter"]
+        C5 -- "no" --> C7["Hits: text, date"]
+        C6 --> C7
+    end
+
+    QB --> A1
+    QB --> B1
+    QB --> C0
+
+    A7 --> PK
+    A6 --> PK
+    B3 --> PK
+    C7 --> PK
+    PK["Package as DATA with per-request ids<br/>S1..S4 BA, R1..Rn record, C1..C3 chat<br/>injection-sanitised, wrapped in data tags<br/>+ rolling summary + last 6 messages"] --> COMP["Composer: JSON segments may cite only these ids"]
+    COMP --> RND["Code renders labels from the ids<br/>[BA guide: doc, p.N]  [User record]  [Chat, 10 Dec]"]
+```
+
+**Reading the diagram**
+- The three memories are searched independently and in different stores: BA vectors and chat vectors in Chroma, BA text and facts in SQLite (§1.9). Facts need no vectors: they are exact rows.
+- Every chat query is filtered by `user_id` in the vector store and again in SQL, so one user's messages can never be returned to another.
+- What the model sees is a short list of ids. It can only cite those ids; code turns them into the labels the user sees, so page numbers, document names and dates are never model-written.
+- Thresholds (`BA_MIN_SCORE`, keep 4, max 2 per document, 0.8/0.2 weights) come from experiments E4/E7 in `docs/EXPERIMENTS_RETRIEVAL.md`.
+
 ---
 
 ## 2. Data and pre-processing
