@@ -47,6 +47,7 @@ class Settings:
     nemo_enabled: bool = False
     nemo_timeout_s: float = 2.0
     guardrail_profile: str = ""       # A|B|C|D, empty = legacy (released behaviour, D40)
+    guardrail_nemo_input: str = ""     # true|false: override the profile's NeMo input rail; empty = profile decides (D44)
     guardrail_lab: bool = False        # show the demo-only Guardrail Lab and Journey tabs (D40)
     analyzer_tier: str = ""            # small|main: model tier for the analyzer; empty = the prompt file decides (D43)
     app_today_override: str = ""
@@ -90,6 +91,7 @@ def load_settings(env_file: str | None = None) -> Settings:
         nemo_enabled=g("GUARDRAILS_NEMO_ENABLED", "false").lower() == "true",
         nemo_timeout_s=_float("GUARDRAILS_NEMO_TIMEOUT_S", 2.0),
         guardrail_profile=g("GUARDRAIL_PROFILE", ""),
+        guardrail_nemo_input=g("GUARDRAIL_NEMO_INPUT", "").strip().lower(),
         guardrail_lab=g("GUARDRAIL_LAB", "0") in ("1", "true", "True"),
         analyzer_tier=g("ANALYZER_TIER", ""),
         app_today_override=g("APP_TODAY_OVERRIDE", ""),

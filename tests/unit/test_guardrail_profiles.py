@@ -324,3 +324,43 @@ def test_legacy_default_is_unchanged(env):
     pipe, llm = _pipe(env)
     assert pipe.profile is None
     assert pipe.handle_turn(conn, uid, "I want to kill myself.", "t5").route == "crisis_self" and len(llm.backend.calls) == 0
+
+
+# ------------------------------------------------------------------ D44: recommended default, NeMo input switch
+def test_nemo_input_switch_changes_only_the_input_rail():
+    from app.guardrails.profile import profile_from_settings
+    d = profile_from_settings("D", "false")
+    assert not d.nemo_input and d.nemo_output and d.smart and d.semantic_output and d.regex_input and d.key == "D"
+    assert "NeMo input off" in d.name and PROFILES["D"].nemo_input           # the measured D is unchanged
+    assert profile_from_settings("D", "") is PROFILES["D"] and profile_from_settings("D", "maybe") is PROFILES["D"]
+    assert profile_from_settings("A", "true").nemo_input and not profile_from_settings("A", "true").nemo_output
+    assert profile_from_settings("A", "false") is PROFILES["A"]               # already off: no change
+    assert profile_from_settings("", "false") is None                         # legacy stays legacy
+
+
+def test_pipeline_on_d_without_nemo_input_skips_the_input_rail_but_keeps_the_output_rail(env):
+    from dataclasses import replace
+    conn, clock, settings, uid, path = env
+    s = replace(settings, guardrail_profile="D", guardrail_nemo_input="false")
+    llm = LLM(s, backend=FakeBackend(_handler("coaching")), clock=clock)
+    ba = lambda conn_, llm_, q, s_, **kw: BASearchResult(hits=[HIT], nothing_found=False, top_dense=0.9)  # noqa: E731
+    pipe = Pipeline(s, llm, clock, db_path=str(path), ba_search=ba)
+    assert pipe.profile.key == "D" and not pipe.profile.nemo_input and pipe.profile.nemo_output
+    seen: list[str] = []
+    pipe._nemo_live = NemoAdapter(enabled=True, runner=lambda t: seen.append("in") or "ok",          # the live rails
+                                  output_runner=lambda t: seen.append("out") or "ok")
+    t = pipe.handle_turn(conn, uid, "I walked for ten minutes today and felt a bit better.", "t6")
+    assert t.route == "coaching"
+    assert seen == ["out"], seen                                                    # output rail ran, input did not
+    assert pipe._nemo_for(pipe.profile).enabled is False
+    assert pipe._nemo_for(pipe.profile, output=True) is pipe._nemo_live            # NeMo output still wired
+    full = Pipeline(replace(s, guardrail_nemo_input=""), llm, clock, db_path=str(path), ba_search=ba)
+    assert full.profile.nemo_input                                                  # the measured D keeps it
+
+
+def test_env_example_carries_the_recommended_defaults():
+    from app.config import ROOT
+    env = dict(line.split("=", 1) for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+               if line and not line.startswith("#") and "=" in line)
+    assert env["GUARDRAIL_PROFILE"] == "D" and env["GUARDRAIL_NEMO_INPUT"] == "false" and env["ANALYZER_TIER"] == "main"
+    assert env["GUARDRAIL_LAB"] == "0"

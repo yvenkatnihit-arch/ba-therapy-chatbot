@@ -36,8 +36,9 @@ from .guardrails import (
     normalise,
     render_route,
 )
+from .guardrails.nemo_adapter import nemo_installed
 from .guardrails.output_semantic import SemanticOutputCheck
-from .guardrails.profile import GuardrailProfile, get_profile
+from .guardrails.profile import GuardrailProfile, profile_from_settings
 from .llm import LLM, LLMError, new_run_id
 from .memory import facts as facts_mod
 from .memory import sessions as sess
@@ -76,7 +77,11 @@ class Pipeline:
         self._index = exemplar_index
         self._nemo = nemo or NemoAdapter.from_settings(settings)     # off unless GUARDRAILS_NEMO_ENABLED=true
         self._nemo.warm()
-        self.profile = get_profile(settings.guardrail_profile)       # None = legacy (released behaviour)
+        # None = legacy (released behaviour); GUARDRAIL_NEMO_INPUT can switch only the NeMo input rail (D44)
+        self.profile = profile_from_settings(settings.guardrail_profile, settings.guardrail_nemo_input)
+        if self.profile and (self.profile.nemo_input or self.profile.nemo_output) and not nemo_installed():
+            logs.event("nemo_not_installed", level="WARNING", profile=self.profile.key,
+                       hint="uv sync --extra nemo; without it the NeMo rails give no opinion")
         self._nemo_live: NemoAdapter | None = None
         self._jb_index: ExemplarIndex | None = None
         self._out_semantic: SemanticOutputCheck | None = None

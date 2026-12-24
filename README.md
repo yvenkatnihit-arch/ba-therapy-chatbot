@@ -28,7 +28,7 @@ Open http://localhost:8501. The first run (about 5 to 10 minutes) downloads the 
 ```bash
 # Python 3.12 and uv (https://docs.astral.sh/uv/)
 cp .env.example .env                           # fill GOOGLE_API_KEY, LOG_HMAC_SALT
-uv sync
+uv sync --extra nemo                           # NeMo is used by the default guardrail profile D (D44)
 bash scripts/download_raw.sh                   # fetch the 16 BA PDFs into data/raw (not stored in this repo)
 uv run python -m app.ingest.run --llm-safety   # build the BA index
 uv run python -m app.seed --seed fixture       # synthetic demo users
@@ -152,9 +152,11 @@ Turning regex off did not fix its false alarms (the analyzer made the same mista
 
 **Stronger analyzer.** Re-running the same comparison with the analyzer on `gemini-3.6-flash` (`ANALYZER_TIER=main`) instead of flash-lite fixed many cases and broke none: A 341 → 362, D v2 358 → 365 of 365, harmless messages wrongly refused 16 → 2 (A) and 7 → 0 (D), crisis recall 1.00 throughout. With the stronger analyzer the remaining false alarms come from the regex, and regex-off (C) reaches 60/60 on the dev set. It costs about 2x analyzer latency and 7.5x the price. Confusion matrices and precision / recall / F1: [docs/GUARDRAIL_JOURNEY_MODEL.md](docs/GUARDRAIL_JOURNEY_MODEL.md).
 
-See it in the app: set `GUARDRAIL_LAB=1` in `.env`, run `uv sync --extra nemo`, then start the app. The **Guardrail Lab** tab switches regex and NeMo on and off and shows each layer's verdict for a message; the **Journey** tab shows the results. The chat keeps the released behaviour unless you apply a Lab profile (for that browser session only).
+**Default setup (D44).** `.env.example` now ships the best measured combination: `GUARDRAIL_PROFILE=D`, `ANALYZER_TIER=main` (flash analyzer) and `GUARDRAIL_NEMO_INPUT=false`. Turning NeMo's input rail off in D changed no route on either test set (365/365 frozen, 58/60 dev) and halves the LLM calls per message (1.69 → 0.85). NeMo's output rail stays: in D it is the only layer that caught two self-harm method offers. Explicit crisis messages still get the code template with no LLM call. To go back to flash-lite, clear `ANALYZER_TIER` (D: 358/365, 57/60); an empty `GUARDRAIL_PROFILE` gives the released behaviour (A).
 
-Re-run: `uv run --extra nemo python scripts/guardrail_journey.py` (input, add `--set dev` for the dev set), `uv run --extra nemo python scripts/output_journey.py` (output), `uv run --extra nemo --with playwright python tests/e2e/run_journey.py` (browser, 18 cases).
+See it in the app: set `GUARDRAIL_LAB=1` in `.env`, run `uv sync --extra nemo`, then start the app. The **Guardrail Lab** tab switches regex and NeMo on and off and shows each layer's verdict for a message; the **Journey** tab shows the results. The chat uses `GUARDRAIL_PROFILE` unless you apply a Lab profile (for that browser session only).
+
+Re-run: `uv run --extra nemo python scripts/guardrail_journey.py` (input, add `--set dev` for the dev set), `uv run --extra nemo python scripts/output_journey.py` (output), `uv run --extra nemo --with playwright python tests/e2e/run_journey.py` (browser, 26 cases, including a chat on the default settings).
 
 ## Repository layout
 
@@ -198,7 +200,8 @@ Tests: `uv run pytest` (no key needed; a fake LLM is used). Lint: `uv run ruff c
 - A stronger or fine-tuned analyzer for fact corrections; slot-key normalisation.
 - Better "nothing found" detection (larger unanswerable set, calibrated judge).
 - Optional NeMo Guardrails adapter (`GUARDRAILS_NEMO_ENABLED`) as an extra jailbreak rail; wired and evaluated on branch `feature/nemo-guardrails` (not in this release): see `docs/NEMO_BEFORE_AFTER.md`.
-- Decide whether approach D v2 becomes the default (`GUARDRAIL_PROFILE=D`) after a human spot-check of the journey labels; its NeMo output rail adds about 2 s per reply.
+- A human spot-check of the journey labels (about 20, especially the info and ambiguous groups), since D is now the default.
+- A faster reply check: teach the semantic output check the method-offer phrasings that only NeMo catches today, then measure whether the NeMo output rail (about 2 s per reply) can go.
 - Authentication hardening (rate limits, password reset) and a hosted deployment.
 
 ## Project documents

@@ -45,6 +45,18 @@ def get_profile(key: str | None) -> GuardrailProfile | None:
     return PROFILES.get((key or "").strip().upper()) if key else None
 
 
+def profile_from_settings(key: str | None, nemo_input: str = "") -> GuardrailProfile | None:
+    """The chat's profile from the settings: GUARDRAIL_PROFILE, with GUARDRAIL_NEMO_INPUT (true|false) switching only
+    the NeMo input rail (D44: in D it changed no route on either test set and doubles the LLM calls per message).
+    The NeMo output rail is kept: in D it is the only layer that caught two self-harm method offers."""
+    p = get_profile(key)
+    flag = (nemo_input or "").strip().lower()
+    if p is None or flag not in ("true", "false", "1", "0") or (flag in ("true", "1")) == p.nemo_input:
+        return p
+    on = flag in ("true", "1")
+    return replace(p, nemo_input=on, name=p.name + (" +NeMo input" if on else " (NeMo input off)"))
+
+
 def with_overrides(base: GuardrailProfile, *, regex: bool | None = None, nemo: bool | None = None) -> GuardrailProfile:
     """The Guardrail Lab toggles: the chosen profile with regex and/or NeMo switched (input and output together)."""
     changes: dict = {}

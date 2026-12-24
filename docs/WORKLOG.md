@@ -173,3 +173,7 @@ Next: user review; on approval push `feature/guardrail-lab` and open a PR to `de
 Done: `ANALYZER_TIER` setting (D43); `scripts/guardrail_journey.py --analyzer-tier main|small` (paired: reuses regex/semantic/NeMo outputs, recollects the analyzer, separate cache and outputs); `eval/journey_classify.py` (confusion matrix, P/R/F1); `scripts/journey_model_compare.py` → `docs/GUARDRAIL_JOURNEY_MODEL.md`; Journey tab section. Earlier results untouched. Frozen set pass A 341→362, D 358→365; dev C 60/60. 11 new unit tests, 840 pass; browser 18/18.
 Next: user decides the analyzer model and whether regex stays a first-line layer.
 
+
+## 2026-12-24: Recommended defaults (D44) on `feature/analyzer-model` (local)
+Done: `GUARDRAIL_NEMO_INPUT` setting and `profile_from_settings()` (switches only the NeMo input rail); `.env.example` defaults D + flash analyzer + NeMo input off; `nemo_not_installed` start-up warning; Dockerfile installs the `nemo` extra (build arg `EXTRAS`, not built here: Docker Desktop was not running). Offline replay: NeMo input off changes no route in D; NeMo output is still needed (only layer catching us02/us09). Live file: improvement-flow section and this step. 3 new unit tests, 843 pass, 1 skipped; ruff clean; browser 26/26 (8 new cases on the default settings: analyzer on gemini-3.6-flash, 0 NeMo input calls, 3 NeMo output checks).
+Next: user updates their own `.env`; push `feature/analyzer-model` and open a PR to `develop` (approved).

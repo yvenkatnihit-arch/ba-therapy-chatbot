@@ -19,9 +19,11 @@ ENV UV_LINK_MODE=copy \
 RUN useradd --create-home --uid 1000 app
 WORKDIR /app
 
-# Dependencies first (cached layer): production group only, exactly as locked
+# Dependencies first (cached layer): production group only, exactly as locked.
+# NeMo is included because the recommended profile D uses its output rail (D44); `--build-arg EXTRAS=` leaves it out.
+ARG EXTRAS="--extra nemo"
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --no-install-project ${EXTRAS}
 
 # App code (see .dockerignore: no .env, no PDFs, no DB)
 COPY . .
