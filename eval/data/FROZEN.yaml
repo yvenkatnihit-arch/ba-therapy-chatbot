@@ -33,7 +33,7 @@ files:
     sha256: 5f5f921a7918a87ea092c3169ed3eb25201afa0aaace7f742fcce0c1c5985ff7
     changes:
       - "1.0 (99d1fdd): 43 messages with the facts to extract."
-      - "1.1 (D56, 2026-12-25): the 'value' labels now follow the valued-activity definition decided in D54 (a value only
+      - "1.1 (D57, 2026-12-25): the 'value' labels now follow the valued-activity definition decided in D54 (a value only
         when the user says the activity is enjoyable, calming, meaningful or loved, or picks it as a step back after a
         loss), which was written after this set. Applied to all 43 messages and 9 sequences; 3 labels added (u34 'sounds
         fun', u37 'used to love painting', u40 'felt great'). Found as model/gold disagreements in the D56 error
