@@ -58,7 +58,10 @@ def test_entrypoint_is_idempotent_and_safe():
     assert "check pdfs" in s and "check index" in s and "check users" in s
     assert "scripts/download_raw.sh" in s and "app.ingest.run" in s and "app.seed --seed fixture" in s
     # missing key stops before ingest, with a non-zero exit
-    assert s.index('[ -z "${GOOGLE_API_KEY:-}" ]') < s.index("  python -m app.ingest.run")
+    assert s.index('[ -z "${GOOGLE_API_KEY:-}" ]') < s.index('  python -m app.ingest.run "${args[@]}"')
+    # an existing index is updated incrementally and checked, and neither can stop the app from starting (D49)
+    assert re.search(r"python -m app\.ingest\.run \| tail -1.*?\|\| say \"WARNING", s, re.S)
+    assert re.search(r"python -m app\.ingest\.run --check.*?\|\| say \"WARNING", s, re.S)
     assert re.search(r"GOOGLE_API_KEY is not set.*?exit 2", s, re.S)
     assert "exec streamlit run app/ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501" in s
     # never echo the key

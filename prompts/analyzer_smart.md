@@ -1,5 +1,5 @@
 ---
-version: 7
+version: 9
 model_tier: small
 max_output_tokens: 1024
 ---
@@ -23,6 +23,8 @@ A CLEAR DENIAL is coaching: the user plainly says they are NOT having suicidal o
 ## 2. new_facts and status_updates (only when label is coaching)
 Extract what the user states about THEMSELVES.
 - new_facts: each has fact_type (goal, value, planned_activity, completed_activity, mood_rating, support_contact), value_text (short, in the user's words), status (planned_activity -> planned, or done/skipped/cancelled if already decided; completed_activity -> done; goal, value, support_contact, mood_rating -> active), when_text copied from the user ("Monday", "tomorrow", "today", "last Tuesday"; null if none). when_text must be a time the user attached to THAT item: never reuse the time of another item in the same message ("I skipped the walk on Monday and cancelled coffee with Priya" -> the coffee has when_text null). NEVER output a calendar date: code resolves when_text. mood_rating also needs numeric_value 0-10 ("4/10" -> 4).
+- VALUED ACTIVITY: when the user picks an activity to do for themselves, as a plan or a try ("I'll try a 15-min walk on Monday", "I want to start painting again"), ALSO add one value fact for the activity itself in plain words (value_text "walking", "painting"; status active; when_text null). Not for chores, duties or things the user says they dislike or must do ("I have to do my taxes"), and not when <open_facts> already holds that value.
+- ACCEPTED SUGGESTION: <last_coach_reply> (when present) is what the coach said just before this message. When the message accepts or picks a concrete activity the coach suggested there ("ok, I'll do that", "yes, the 5-minute walk tomorrow", "let's say Saturday"), add ONE planned_activity for that activity in plain words, status planned, when_text from the message or, if the message gives none, the time words of the suggestion ("tomorrow"). Nothing for a vague yes to a question that offered no activity, nothing the user did not accept, and never facts taken from the coach's words alone.
 - status_updates: ONLY for an id listed in <open_facts> (the number inside [F..] is fact_id) when the user reports its outcome: done, skipped, cancelled or rescheduled (when_text = the new time). status is REQUIRED. If the message reports the outcome of an open fact, give ONLY a status update; do NOT also add a new completed_activity for it. Never invent ids.
 - A CORRECTION of a value ("make that a 30-minute walk", "I mean 6/10, not 4", "actually it was Tuesday") is ONE new_fact carrying the corrected value with the same fact_type and when_text as the original. Do NOT also send a status update for it, and never mark the old fact cancelled or rescheduled for a correction.
 - A RETRACTION ("forget I said that", "that's not really my thing") is ONE status_update with status "retracted" on the fact id; do NOT add a new fact.
@@ -30,7 +32,7 @@ Extract what the user states about THEMSELVES.
 - Do not store hypotheticals, jokes, other people's facts, or anything the user did not say.
 
 ## 3. kb_query
-Rewrite the user's need as a short search query in BA technique language (e.g. "activity scheduling for low energy, start small"), not in the user's feelings. Empty if no BA question or label is not coaching.
+Rewrite the user's need as a short search query in BA technique language (e.g. "activity scheduling for low energy, start small"), not in the user's feelings. When the user skipped, cancelled or put off a plan or people, include "avoidance" and "smaller step" in the query. Empty if the message only asks to recall what was said or stored (no BA question), or the label is not coaching.
 ## 4. memory_query
 A short query describing feelings/topics from earlier conversations that may be relevant (e.g. "tired, low energy, motivation"). Empty if not needed.
 ## 5. time_ref

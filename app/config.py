@@ -37,7 +37,7 @@ class Settings:
     ba_top_k: int = 8
     ba_keep: int = 4
     ba_max_per_doc: int = 2
-    ba_min_score: float = 0.718        # E7 (live query form: message + analyzer kb_query)
+    ba_min_score: float = 0.688        # E7 re-run on the D query form (message + analyzer_smart kb_query, flash), D46
     ba_variant: str = "dense"          # E4: dense on message + kb_query
     chat_keep: int = 3
     history_messages: int = 6
@@ -81,7 +81,7 @@ def load_settings(env_file: str | None = None) -> Settings:
         ba_top_k=_int("BA_TOP_K", 8),
         ba_keep=_int("BA_KEEP", 4),
         ba_max_per_doc=_int("BA_MAX_PER_DOC", 2),
-        ba_min_score=_float("BA_MIN_SCORE", 0.718),
+        ba_min_score=_float("BA_MIN_SCORE", 0.688),
         ba_variant=g("BA_VARIANT", "dense"),
         chat_keep=_int("CHAT_KEEP", 3),
         history_messages=_int("HISTORY_MESSAGES", 6),

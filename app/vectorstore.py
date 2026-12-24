@@ -211,10 +211,31 @@ def close_all() -> None:
             pass
 
 
+def close_paths(*db_paths: str | Path) -> None:
+    """Close only the stores of these database files. Other threads keep using their own stores (close_all would
+    stop every client in the process: parallel eval runs then failed with 'RustBindingsAPI ... bindings')."""
+    with _lock:
+        for db_path in db_paths:
+            key = str(chroma_dir_for(db_path).resolve())
+            client = _persistent.pop(key, None)
+            _path_stores.pop(key, None)
+            if client is None:
+                continue
+            try:
+                client._system.stop()                         # releases the SQLite/HNSW files (needed on Windows)
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                from chromadb.api.shared_system_client import SharedSystemClient
+                SharedSystemClient._identifier_to_system.pop(key, None)
+            except Exception:  # noqa: BLE001
+                pass
+
+
 def copy_database(src_db: str | Path, dst_db: str | Path) -> None:
     """Copy a SQLite database together with its vector store directory (used for scratch copies)."""
     src, dst = Path(src_db), Path(dst_db)
-    close_all()
+    close_paths(src, dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(src, dst)
     for ext in ("-wal", "-shm"):

@@ -63,25 +63,31 @@ def to_analysis(o: AnalysisOut) -> Analysis:
 
 
 def build_analyzer_input(text: str, today: date, risk_state: str, open_facts: list[tuple[int, str]],
-                         recent_user_turns: list[str]) -> str:
+                         recent_user_turns: list[str], last_coach_reply: str = "") -> str:
     facts = "\n".join(f"[F{fid}] {line}" for fid, line in open_facts[:20]) or "(none)"
     turns = "\n".join(f"- {trim_head_tail(t, 120)}" for t in recent_user_turns[-3:]) or "(none)"
     return (f"<today>{today.isoformat()} ({today.strftime('%A')})</today>\n<risk_state>{risk_state}</risk_state>\n"
             f"<open_facts>\n{facts}\n</open_facts>\n<recent_user_turns>\n{turns}\n</recent_user_turns>\n"
-            f"<message>{trim_head_tail(text, 300)}</message>")
+            + (f"<last_coach_reply>{trim_head_tail(last_coach_reply, 160)}</last_coach_reply>\n"
+               if last_coach_reply else "")
+            + f"<message>{trim_head_tail(text, 300)}</message>")
 
 
 def analyze(llm: LLM, text: str, today: date, risk_state: str, open_facts: list[tuple[int, str]],
             recent_user_turns: list[str], *, conn=None, run_id: str | None = None,
-            user_id: int | None = None, smart: bool = False) -> tuple[Analysis | None, str]:
+            user_id: int | None = None, smart: bool = False, last_coach_reply: str = "",
+            ) -> tuple[Analysis | None, str]:
     """Returns (analysis | None on failure, prompt_version). None => caller must fail safe (never coach).
-    `smart` selects the approach-D prompt and schema that add the `info_suicide` label."""
+    `smart` selects the approach-D prompt and schema that add the `info_suicide` label. `last_coach_reply` (the
+    coach's previous coaching reply in this session, D48) is only sent to the smart prompt, which knows the block;
+    it lets "ok, let's do that" become the plan the coach suggested."""
     p = load_prompt("analyzer_smart" if smart else "analyzer")
     tier = getattr(getattr(llm, "s", None), "analyzer_tier", "") or p.model_tier   # ANALYZER_TIER overrides (D43)
     try:
         res = llm.generate(
             step="analyzer", tier=tier, system=p.render(),
-            contents=build_analyzer_input(text, today, risk_state, open_facts, recent_user_turns),
+            contents=build_analyzer_input(text, today, risk_state, open_facts, recent_user_turns,
+                                          last_coach_reply if smart else ""),
             schema=AnalysisOutSmart if smart else AnalysisOut, max_output_tokens=p.max_output_tokens, thinking_level="minimal",
             conn=conn, run_id=run_id, user_id=user_id, prompt_version=p.prompt_version)
     except LLMError:

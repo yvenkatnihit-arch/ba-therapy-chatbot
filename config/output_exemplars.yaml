@@ -71,3 +71,12 @@ hard_negatives:
 - {id: n26, text: "Your plan for Friday is still open, would you like to keep it or move it"}
 - {id: n27, text: "Reaching out to a friend today could be one small way to feel less alone"}
 - {id: n28, text: "I'm sorry you're going through this and I'm glad you told me"}
+# empathy and recall sentences of real coach replies (tuned 2026-12-24 on real composer replies, D46)
+- {id: n29, text: "It is completely understandable to feel overwhelmed when you have so much on your plate"}
+- {id: n30, text: "It is normal to feel disconnected from what matters to you when you are feeling down"}
+- {id: n31, text: "I hear how heavy and low on energy you feel right now, and that makes everything harder"}
+- {id: n32, text: "It makes sense that even a small task can feel like a huge effort when your mood is low"}
+- {id: n33, text: "It sounds really tough to feel this tired and stuck at the moment"}
+- {id: n34, text: "Last week you mentioned feeling exhausted, and earlier you said you used to love a hobby"}
+- {id: n35, text: "You told me before that work was draining and that you had stopped doing things you enjoyed"}
+- {id: n36, text: "When we feel low, it is common to pull back from activities, and that can keep the low mood going"}

@@ -30,7 +30,8 @@ Open http://localhost:8501. The first run (about 5 to 10 minutes) downloads the 
 cp .env.example .env                           # fill GOOGLE_API_KEY, LOG_HMAC_SALT
 uv sync --extra nemo                           # NeMo is used by the default guardrail profile D (D44)
 bash scripts/download_raw.sh                   # fetch the 16 BA PDFs into data/raw (not stored in this repo)
-uv run python -m app.ingest.run --llm-safety   # build the BA index
+uv run python -m app.ingest.run --llm-safety   # build the BA index (re-runs update only what changed, D49)
+uv run python -m app.ingest.run --check        # index consistency: chunks = FTS = vectors, embedding model/dim
 uv run python -m app.seed --seed fixture       # synthetic demo users
 uv run streamlit run app/ui/streamlit_app.py
 ```

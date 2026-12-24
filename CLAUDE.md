@@ -36,6 +36,7 @@ Python 3.12 (uv), Gemini via `google-genai` (models from `.env`, per-model setti
 ## Commands
 (Fill in as they are created: setup, ingest, run app, tests, eval, docker.)
 - Download raw BA PDFs: `bash scripts/download_raw.sh`
+- Build / update the BA index (incremental): `uv run python -m app.ingest.run --llm-safety` (`--force` rebuilds, `--check` verifies)
 - Tests / lint: `uv run pytest` · `uv run ruff check .`
 - Guardrail journey (input, live Gemini, cached): `uv run --extra nemo python scripts/guardrail_journey.py` (`--set dev`, `--offline`, `--refresh-smart`)
 - Guardrail journey (output): `uv run --extra nemo python scripts/output_journey.py` (`--offline`)

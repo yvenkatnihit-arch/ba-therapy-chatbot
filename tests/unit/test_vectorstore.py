@@ -94,6 +94,19 @@ def test_copy_database_copies_the_vectors_too(dbpath, tmp_path):
     assert vectorstore.store_for(db.connect(dbpath)).chat_ids(5) == {1}
 
 
+def test_copy_database_leaves_other_open_stores_working(dbpath, tmp_path):
+    """Parallel eval runs copy databases while other threads query their own store: a copy must not stop them."""
+    busy = db.connect(tmp_path / "busy.db")
+    st = vectorstore.store_for(busy)
+    st.chat_upsert(1, 5, _v(1, 0, 0, 0), "d", "user")
+    src = db.connect(dbpath)
+    vectorstore.store_for(src).chat_upsert(2, 6, _v(0, 1, 0, 0), "d", "user")
+    src.close()
+    vectorstore.copy_database(dbpath, tmp_path / "copy.db")
+    assert st.chat_query(5, _v(1, 0, 0, 0), 3) == [(1, pytest.approx(1.0, abs=1e-4))]   # still usable
+    assert vectorstore.store_for(db.connect(tmp_path / "copy.db")).chat_ids(6) == {2}
+
+
 def test_old_blob_schema_is_migrated_into_chroma(dbpath):
     conn = db.connect(dbpath)
     db.init_schema(conn)

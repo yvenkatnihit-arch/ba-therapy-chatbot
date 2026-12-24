@@ -3,6 +3,7 @@
 # so a restart with data in the volumes skips straight to the app.
 #   1. PDFs missing in data/raw  -> scripts/download_raw.sh (public PDFs, not committed)
 #   2. BA index empty            -> python -m app.ingest.run (Gemini embeddings; needs GOOGLE_API_KEY)
+#      BA index present          -> incremental update (unchanged PDFs are skipped) + consistency check (D49)
 #   3. users table empty         -> python -m app.seed --seed fixture (synthetic demo users, no API key needed)
 #   4. exec streamlit
 # Never prints the API key. Optional: INGEST_CACHE_FROM=/path/to/other/app.db reuses that DB's embedding cache.
@@ -30,7 +31,11 @@ fi
 
 # --- 2. BA index -------------------------------------------------------------------------------------------
 if check index >/dev/null 2>&1; then
-  say "step 2/3 index: BA index already built, skipping ingest"
+  say "step 2/3 index: BA index present, updating only what changed (incremental, D49)"
+  python -m app.ingest.run | tail -1 | sed 's/^/[entrypoint]   /' \
+    || say "WARNING: the incremental update failed; serving the existing index"
+  python -m app.ingest.run --check | sed 's/^/[entrypoint]   /' \
+    || say "WARNING: the BA index is inconsistent (see above); answers may miss sources until it is rebuilt"
 else
   if [ -z "${GOOGLE_API_KEY:-}" ]; then
     say "ERROR: GOOGLE_API_KEY is not set, and the BA index must be built on first run (it embeds ~400 chunks)."

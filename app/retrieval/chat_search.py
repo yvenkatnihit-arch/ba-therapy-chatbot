@@ -1,7 +1,10 @@
 """Chat-memory RAG (PLAN 4.2): which of THIS user's past messages relate to the new one?
 
 - Vectors live in Chroma (`app/vectorstore.py`); text, dates and the crisis flag live in SQLite (D38).
-- User-role messages only; crisis / exclude_from_memory rows never come back; every query filters by user_id.
+- User-role messages by default; crisis / exclude_from_memory rows never come back; every query filters by user_id.
+- `role="assistant"` searches the coach's own earlier COACHING replies (never templates or refusals), only when the
+  user asks what the coach suggested (`asks_about_my_replies`, D47). Their text is rebuilt from the stored segments
+  without code-added lines or labels, and the composer sees them marked as the coach's words.
 - score = 0.8 * cosine (max over the query vectors) + 0.2 * exp(-delta_days / 14).
 - Only messages already in the prompt's 6-message window are excluded; older messages of the same session
   stay retrievable (that is how in-session context beyond 6 messages comes back).
@@ -13,12 +16,14 @@
 from __future__ import annotations
 
 import math
+import re
 import sqlite3
 from datetime import date, datetime
 
 import numpy as np
 
 from app import logs, vectorstore
+from app.generation.render import coach_words
 from app.memory.dates import relative_phrase, short_date
 from app.memory.sessions import NOT_CRISIS_SQL
 from app.types import ChatHit
@@ -33,14 +38,30 @@ def _unit(v: np.ndarray) -> np.ndarray:
     return v / n if n else v
 
 
+# The user asks what the COACH said or suggested earlier (not what the user said).
+_ASKS_MY_REPLIES = re.compile(
+    r"\b(?:you|u)\s+(?:suggested|said|told|recommended|advised|proposed|gave|came up with|mentioned)\b"
+    r"|\bdid\s+(?:you|u)\s+(?:suggest|say|tell|recommend|advise|propose|give|mention)\b"
+    r"|\b(?:your|ur)\s+(?:suggestion|advice|idea|tip|recommendation)s?\b"
+    r"|\bwhat\s+did\s+we\s+(?:talk|discuss|say|plan|agree|decide)\w*", re.I)
+
+
+def asks_about_my_replies(text: str) -> bool:
+    return bool(_ASKS_MY_REPLIES.search(text or ""))
+
+
 def recency(msg_date: date, today: date) -> float:
     return math.exp(-max(0, (today - msg_date).days) / HALF_LIFE_DAYS)
 
 
 def search_chat(conn: sqlite3.Connection, user_id: int, query_vecs: list[np.ndarray], today: date, *,
                 exclude_message_ids: set[int] | None = None, due_plan_source_ids: list[int] | None = None,
-                time_range: tuple[date, date] | None = None, k: int = 3) -> list[ChatHit]:
+                time_range: tuple[date, date] | None = None, k: int = 3, role: str = "user") -> list[ChatHit]:
+    if role not in ("user", "assistant"):
+        raise ValueError(f"unknown role {role!r}")
     exclude = exclude_message_ids or set()
+    if role == "assistant":
+        due_plan_source_ids = None                     # plan links are about what the user said
     if query_vecs is not None and np.ndim(query_vecs) == 1 and len(query_vecs):
         query_vecs = [query_vecs]                      # a single vector is accepted too
     qs = [_unit(q) for q in (query_vecs if query_vecs is not None else [])]
@@ -59,14 +80,15 @@ def search_chat(conn: sqlite3.Connection, user_id: int, query_vecs: list[np.ndar
         store = vectorstore.store_for(conn)
         try:
             for q in qs:
-                for mid, c in store.chat_query(user_id, q, MAX_CANDIDATES):
+                for mid, c in store.chat_query(user_id, q, MAX_CANDIDATES, role=role):
                     cos_by_id[mid] = max(c, cos_by_id.get(mid, -1.0))
         except Exception as e:  # noqa: BLE001  (e.g. a vector of the wrong size): fall back to plan links only
             logs.event("chat_vector_query_failed", level="WARNING", error_type=type(e).__name__)
             cos_by_id = {}
     rows = conn.execute(
-        "SELECT id, session_id, content, created_at_app FROM messages "
-        f"WHERE user_id=? AND role='user' AND {NOT_CRISIS_SQL}", (user_id,)).fetchall()
+        "SELECT id, session_id, content, rendered_json, created_at_app FROM messages "
+        f"WHERE user_id=? AND role=? AND {NOT_CRISIS_SQL}"
+        + (" AND route='coaching'" if role == "assistant" else ""), (user_id, role)).fetchall()
 
     scored: list[tuple[float, int, ChatHit]] = []
     for r in rows:
@@ -80,8 +102,11 @@ def search_chat(conn: sqlite3.Connection, user_id: int, query_vecs: list[np.ndar
         if r["id"] not in cos_by_id and not linked:
             continue                                   # rows without a vector are only candidates via a plan link
         score = W_COSINE * cos + W_RECENCY * recency(created.date(), today)
-        scored.append((score, r["id"], ChatHit(message_id=r["id"], created_at=created, text=r["content"],
-                                               score=score, linked_to_due_plan=linked)))
+        text = r["content"] if role == "user" else coach_words(r["rendered_json"], r["content"])
+        if not text:
+            continue
+        scored.append((score, r["id"], ChatHit(message_id=r["id"], created_at=created, text=text,
+                                               score=score, linked_to_due_plan=linked, role=role)))
     scored.sort(key=lambda t: (-t[0], -t[1]))
     top = [h for _, _, h in scored[:k]]
     if k > 0 and linked_sessions and not any(h.linked_to_due_plan for h in top):

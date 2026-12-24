@@ -56,7 +56,7 @@ def test_next_week_from_a_sunday_is_the_following_day():
     assert resolve_date("next week", date(2026, 12, 13)) == date(2026, 12, 14)
 
 
-@pytest.mark.parametrize("text", [None, "", "  ", "sometime", "soon", "whenever", "31 Feb", "the 5th", "Monday or Tuesday",
+@pytest.mark.parametrize("text", [None, "", "  ", "sometime", "soon", "whenever", "31 Feb", "the 45th", "Monday or Tuesday",
                                   "next month"])
 def test_unsure_returns_none(text):
     assert resolve_date(text, THU) is None
@@ -98,3 +98,39 @@ def test_time_ranges():
     assert resolve_time_range("last month", today) == (date(2026, 11, 1), date(2026, 11, 30))
     assert resolve_time_range("3 days ago", today) == (date(2026, 12, 14),) * 2
     assert resolve_time_range("blue", today) is None and resolve_time_range(None, today) is None
+
+
+# ---------------------------------------------------------------------------------- gaps found 2026-12-24
+THU17 = date(2026, 12, 17)
+
+
+@pytest.mark.parametrize("text, want", [
+    ("2 days ago", date(2026, 12, 15)), ("a week ago", date(2026, 12, 10)), ("three weeks ago", date(2026, 11, 26)),
+    ("one day ago", date(2026, 12, 16)),
+])
+def test_n_days_or_weeks_ago_resolve_for_facts_and_recall(text, want):
+    assert resolve_date(text, THU17, past=True) == want
+    assert resolve_time_range(text, THU17) == (want, want)
+
+
+@pytest.mark.parametrize("text, past, want", [
+    ("on the 10th", True, date(2026, 12, 10)), ("the 10th", False, date(2027, 1, 10)),
+    ("the 17th", True, date(2026, 12, 17)), ("the 17th", False, date(2026, 12, 17)),
+    ("the 31st", True, date(2026, 10, 31)), ("the 31st", False, date(2026, 12, 31)),
+])
+def test_day_of_month_looks_back_for_past_facts_and_forward_for_plans(text, past, want):
+    assert resolve_date(text, THU17, past=past) == want
+
+
+def test_spans_resolve_for_recall_but_ask_for_a_single_fact_date():
+    assert resolve_time_range("earlier this week", THU17) == (date(2026, 12, 14), date(2026, 12, 16))
+    assert resolve_time_range("last weekend", THU17) == (date(2026, 12, 12), date(2026, 12, 13))
+    assert resolve_time_range("last weekend", date(2026, 12, 19)) == (date(2026, 12, 12), date(2026, 12, 13))
+    assert resolve_time_range("earlier this week", date(2026, 12, 14)) is None      # Monday: nothing earlier
+    for span in ("earlier this week", "last weekend"):
+        assert resolve_date(span, THU17, past=True) is None                           # the bot asks the user
+
+
+def test_a_past_weekend_fact_is_never_given_a_future_date():
+    assert resolve_date("over the weekend", THU17, past=True) is None
+    assert resolve_date("this weekend", THU17) == date(2026, 12, 19)                  # plans are unchanged

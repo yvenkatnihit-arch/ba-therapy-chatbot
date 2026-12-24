@@ -65,6 +65,7 @@ def eval_reply(case: dict, *, ba_search=None, base_db: Path | None = None) -> di
         if v["kind"] == "chat":
             v["ref"] = _stable_chat_ref(conn, int(v["ref"]), v["ref"])
     conn.close()
+    vectorstore.close_paths(dbp)                    # release this case's Chroma files (open handles pile up otherwise)
     shutil.rmtree(tmp, ignore_errors=True)
     usage = {k: run[k] for k in run.keys()} if run else {"llm_calls": 0}
     return {"route": turn.route, "segments": turn.segments, "reply_text": turn.reply_text,

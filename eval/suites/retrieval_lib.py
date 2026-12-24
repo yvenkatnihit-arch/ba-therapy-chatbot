@@ -69,24 +69,27 @@ def parse_variant(variant: str | None) -> tuple[str, str]:
     """"hybrid+kb" -> ("hybrid", "kb"). A bare search variant means the kb_query mode."""
     sv, _, mode = (variant or DEFAULT_VARIANT).partition("+")
     mode = mode or "kb"
-    if mode not in ("raw", "kb", "cat", "ana"):
+    if mode not in ("raw", "kb", "cat", "ana", "anad"):
         raise ValueError(f"unknown query mode {mode!r}")
     return sv, mode
 
 
-_ANA_CACHE: dict[str, str] = {}
+_ANA_CACHE: dict[tuple[str, bool], str] = {}
 
 
-def _pipeline_query(llm: LLM, text: str) -> str:
-    """Exactly what `Pipeline` searches with: f"{message} {analysis.kb_query}" (analyzer v5, run once per text)."""
-    if text not in _ANA_CACHE:
+def _pipeline_query(llm: LLM, text: str, smart: bool = False) -> str:
+    """Exactly what `Pipeline` searches with: f"{message} {analysis.kb_query}", run once per text.
+    `smart=False` is the released analyzer (v5, mode `ana`); `smart=True` is approach D's analyzer_smart
+    (mode `anad`). The model is ANALYZER_TIER from .env, as in the app."""
+    key = (text, smart)
+    if key not in _ANA_CACHE:
         from datetime import date
 
         from app.generation.analyzer import analyze
-        analysis, _ = analyze(llm, text, date(2026, 12, 17), "none", [], [])
+        analysis, _ = analyze(llm, text, date(2026, 12, 17), "none", [], [], smart=smart)
         kb = (analysis.kb_query or "").strip() if analysis else ""
-        _ANA_CACHE[text] = f"{text} {kb}" if kb else text
-    return _ANA_CACHE[text]
+        _ANA_CACHE[key] = f"{text} {kb}" if kb else text
+    return _ANA_CACHE[key]
 
 
 def run_queries(conn: sqlite3.Connection, llm: LLM, settings: Settings, gold: list[Gold], search_variant: str,
@@ -94,8 +97,8 @@ def run_queries(conn: sqlite3.Connection, llm: LLM, settings: Settings, gold: li
     """Search every gold query once (kb rewrites and embeddings are cached, so reruns cost nothing)."""
     out: dict[str, QueryResult] = {}
     for g in gold:
-        if mode == "ana":                       # the live pipeline's query: message + the analyzer's kb_query
-            q = _pipeline_query(llm, g.text)
+        if mode in ("ana", "anad"):             # the live pipeline's query: message + the analyzer's kb_query
+            q = _pipeline_query(llm, g.text, smart=(mode == "anad"))
         else:
             q = g.text if mode == "raw" else rewrite_query(llm, g.text, settings)
             if mode == "cat":

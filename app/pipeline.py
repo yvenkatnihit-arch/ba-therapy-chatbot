@@ -19,7 +19,7 @@ from .config import Settings
 from .db import connect
 from .generation.analyzer import analyze
 from .generation.composer import ComposerInput, compose
-from .generation.render import ba_label, render
+from .generation.render import CLARIFY_LINE, NOT_FOUND_LINE, ba_label, coach_words, render, strip_source_ids
 from .guardrails import (
     CRISIS_ROUTES,
     ExemplarIndex,
@@ -43,12 +43,11 @@ from .llm import LLM, LLMError, new_run_id
 from .memory import facts as facts_mod
 from .memory import sessions as sess
 from .memory.dates import resolve_time_range
-from .retrieval.chat_search import chat_label, chat_when, search_chat
+from .retrieval.chat_search import asks_about_my_replies, chat_label, chat_when, search_chat
 from .types import Analysis, BASearchResult, Turn
 
 GUARDRAIL_LABEL = "[Guardrail]"
-NOT_FOUND_LINE = "I couldn't find this in the BA materials I have."
-CLARIFY_LINE = "I wasn't sure when that was, could you tell me the date?"
+
 EMBED_TASK = "SEMANTIC_SIMILARITY"   # same task as the seed vectors and the L1 exemplars
 
 
@@ -161,14 +160,15 @@ class Pipeline:
             conn.commit()
             logs.event("risk_change", user=logs.hash_id(user_id), state_from=old, state_to=risk)
 
-    def _analyze_and_embed(self, c: _Ctx, open_lines, recent_user):
+    def _analyze_and_embed(self, c: _Ctx, open_lines, recent_user, last_coach: str = ""):
         """Analyzer, message embedding and (if enabled) the NeMo input rail in parallel (analyzer gets its own
         connection for telemetry). Returns (analysis, prompt_version, vector, nemo_opinion)."""
         def run_an():
             conn2 = connect(self.db_path) if self.db_path else None
             try:
                 return analyze(self.llm, c.text, c.today, c.risk, open_lines, recent_user, conn=conn2,
-                               run_id=c.run_id, user_id=c.user_id, smart=bool(c.profile and c.profile.smart))
+                               run_id=c.run_id, user_id=c.user_id, smart=bool(c.profile and c.profile.smart),
+                               last_coach_reply=last_coach)
             finally:
                 if conn2:
                     conn2.close()
@@ -251,7 +251,11 @@ class Pipeline:
             open_lines = [(f.id, facts_mod.fact_label_line(f, c.today)) for f in facts_mod.open_facts(conn, c.user_id)]
             recent_user = [m["content"] for m in sess.recent_messages(conn, c.session.id, 6, 900, user_id=c.user_id,
                                                                       exclude_ids={c.msg_id}) if m["role"] == "user"]
-            analysis, pv, vec, nemo = self._analyze_and_embed(c, open_lines, recent_user)
+            last = conn.execute("SELECT content, rendered_json, route FROM messages WHERE session_id=? AND user_id=? "
+                                "AND role='assistant' ORDER BY seq DESC LIMIT 1", (c.session.id, c.user_id)).fetchone()
+            last_coach = (coach_words(last["rendered_json"], last["content"])     # templates and refusals: never
+                          if last and last["route"] == "coaching" else "")
+            analysis, pv, vec, nemo = self._analyze_and_embed(c, open_lines, recent_user, last_coach)
             failed = analysis is None
             l1 = self._l1(conn, vec)
             smart = bool(c.profile and c.profile.smart)
@@ -332,10 +336,18 @@ class Pipeline:
         hits = search_chat(conn, c.user_id, qvecs, today, time_range=trange, **chat_kw) if qvecs else []
         if trange and not hits and qvecs:   # a wrong or too-narrow time filter must never hide the memory
             hits = search_chat(conn, c.user_id, qvecs, today, time_range=None, **chat_kw)
+        if qvecs and asks_about_my_replies(c.text):  # "what did you suggest last time?": the coach's own replies (D47)
+            own_kw = dict(exclude_message_ids=chat_kw["exclude_message_ids"], role="assistant", k=2)
+            own = search_chat(conn, c.user_id, qvecs, today, time_range=trange, **own_kw)
+            if trange and not own:
+                own = search_chat(conn, c.user_id, qvecs, today, time_range=None, **own_kw)
+            hits = hits + own
         pc = sess.previous_context(conn, c.user_id, c.session.id, today)
         summary = pc.summary or (" / ".join(m["content"][:160] for m in pc.fallback_messages) or None)
 
-        chat_lines = [(f"C{i}", f"{chat_when(h, today)}: {h.text}") for i, h in enumerate(hits, 1)]
+        chat_lines = [(f"C{i}", f"{chat_when(h, today)}: {h.text}" if h.role == "user"
+                       else f"{chat_when(h, today)}, YOU (the coach) replied: {h.text}")
+                      for i, h in enumerate(hits, 1)]
         inp = ComposerInput(today=today, user_message=c.text, risk_state=c.risk, summary=summary,
                             history=[(m["role"], m["content"]) for m in history], ba_hits=ba.hits,
                             record_lines=[(i.ref, i.line) for i in rec.items], chat_lines=chat_lines,
@@ -352,7 +364,7 @@ class Pipeline:
             sources[i.ref] = {"kind": "fact", "ref": f.slot_key if f else str(i.fact_id), "text": i.line}
         for n, h in enumerate(hits, 1):
             sources[f"C{n}"] = {"kind": "chat", "ref": str(h.message_id), "date": h.created_at.date().isoformat(),
-                                "text": h.text}
+                                "text": h.text, "role": h.role}
         debug = {"embed_calls": n_emb, "sources": sources, "nothing_found": ba.nothing_found}
         try:
             reply, allowed, cpv, _ = compose(self.llm, inp, conn=conn, run_id=c.run_id, user_id=c.user_id,
@@ -365,6 +377,8 @@ class Pipeline:
                                 f"{text} {GUARDRAIL_LABEL}", c.risk if route == "fail_safe" else decision.risk,
                                 vec=vec, label="coaching", prompt_version=pv, degraded=True, debug=debug)
 
+        for s in reply.segments:                          # raw ids in the text are never shown (labels are code's)
+            s.text = strip_source_ids(s.text)
         cited = [str(getattr(i, "value", i)) for s in reply.segments for i in s.source_ids if str(getattr(i, "value", i)) != "NONE"]
         plain = " ".join(s.text for s in reply.segments)
         chk = self._check_reply(c, plain, cited, set(allowed))
@@ -380,11 +394,14 @@ class Pipeline:
                                        (c.session.id,)).fetchone()
         footer = contacts_footer(c.country) if (decision.risk == "elevated" or needs_footer(decision)) else ""
         segs, text = render(reply, label_map, disclaimer=first_reply, footer=footer)
-        if ba.nothing_found:
-            segs.insert(0, {"text": NOT_FOUND_LINE, "labels": [], "source_ids": []})
+        cites_ba = any(i.startswith("S") for i in cited)
+        asked_ba = bool(analysis.kb_query.strip())         # a pure recall question ("what did I say?") needs no BA
+        debug["not_found_line"] = ba.nothing_found and asked_ba and not cites_ba
+        if debug["not_found_line"]:                       # never contradict a [BA guide] citation in the same reply
+            segs.insert(0, {"text": NOT_FOUND_LINE, "labels": [], "source_ids": [], "code": True})
             text = f"{NOT_FOUND_LINE} {text}"
         if clarify:
-            segs.append({"text": CLARIFY_LINE, "labels": [], "source_ids": []})
+            segs.append({"text": CLARIFY_LINE, "labels": [], "source_ids": [], "code": True})
             text = f"{text}\n{CLARIFY_LINE}"
         return self._finish(c, "coaching", segs, text, decision.risk, vec=vec,
                             label=analysis.safety.label, prompt_version=cpv, debug=debug)

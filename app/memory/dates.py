@@ -7,6 +7,10 @@ Rules (also listed as README assumptions):
 - "next week" = next Monday. "this weekend" = the coming Saturday (today when it is already Sat/Sun).
 - "15 Dec", "Dec 15", "15th December 2026", ISO "2026-12-15": year defaults to the one that puts the date
   closest to today.
+- "2 days ago", "a week ago", "three weeks ago": counted back from today.
+- "the 10th" (day of the month only): the most recent 10th up to today for past facts, else the next one from today.
+- Spans ("earlier this week", "last weekend") have no single date: resolve_date returns None (the bot asks),
+  resolve_time_range returns the span for recalling earlier chats.
 - Anything else returns None, and the caller asks the user.
 """
 from __future__ import annotations
@@ -127,6 +131,8 @@ def resolve_date(when_text: str | None, today: date, *, past: bool = False) -> d
     if t in {"next week", "next wk"}:
         return monday_of(today) + timedelta(days=7)
     if t in {"this weekend", "the weekend", "weekend", "over the weekend"}:
+        if past:              # a done activity "over the weekend": two possible days, so ask (never a future date)
+            return None
         return today if today.weekday() >= 5 else _next_weekday(today, 5)
     if t == "next weekend":
         return monday_of(today) + timedelta(days=7 + 5)
@@ -144,6 +150,16 @@ def resolve_date(when_text: str | None, today: date, *, past: bool = False) -> d
         if n is not None:
             return today + timedelta(days=n * (7 if m[2].startswith("week") else 1))
 
+    m = re.fullmatch(r"(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten) (day|days|week|weeks) ago", t)
+    if m:
+        n = _num(m[1])
+        if n is not None:
+            return today - timedelta(days=n * (7 if m[2].startswith("week") else 1))
+
+    m = re.fullmatch(r"(?:the )?(\d{1,2})(?:st|nd|rd|th)(?: of (?:the |this |last )?month)?", t)
+    if m:
+        return _day_of_month(int(m[1]), today, past)
+
     m = re.fullmatch(rf"(this|next|last)? ?({_WD_RE})", t)
     if m:
         wd = _WD_ALIASES[m[2]]
@@ -159,6 +175,26 @@ def resolve_date(when_text: str | None, today: date, *, past: bool = False) -> d
     m = re.fullmatch(rf"({_MON_RE}) (\d{{1,2}})(?:st|nd|rd|th)?(?: (\d{{4}}))?", t)
     if m:
         return _day_month(int(m[2]), _MONTH_ALIASES[m[1]], m[3], today)
+    return None
+
+
+def _day_of_month(day: int, today: date, past: bool) -> date | None:
+    """'the 10th': the most recent such day up to today (past) or the next one from today (plans)."""
+    if not 1 <= day <= 31:
+        return None
+    y, mth = today.year, today.month
+    for _ in range(13):                       # walk month by month; skips months without that day (31st)
+        try:
+            d = date(y, mth, day)
+        except ValueError:
+            d = None
+        if d and ((past and d <= today) or (not past and d >= today)):
+            return d
+        y, mth = (y, mth - 1) if past else (y, mth + 1)
+        if mth == 0:
+            y, mth = y - 1, 12
+        if mth == 13:
+            y, mth = y + 1, 1
     return None
 
 
@@ -195,6 +231,13 @@ def resolve_time_range(time_ref: str | None, today: date) -> tuple[date, date] |
         return today.replace(day=1), today
     if t in {"a few days ago", "recently", "the other day"}:
         return today - timedelta(days=7), today
+    if t in {"earlier this week", "earlier in the week", "this past week"}:
+        if t == "this past week":
+            return today - timedelta(days=7), today
+        return (this_mon, today - timedelta(days=1)) if today > this_mon else None
+    if t in {"last weekend", "the weekend", "over the weekend", "at the weekend", "the past weekend"}:
+        sat = this_mon - timedelta(days=2)         # the weekend before this Monday
+        return sat, sat + timedelta(days=1)
     m = re.fullmatch(r"(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten) (day|days|week|weeks) ago", t)
     if m:
         n = _num(m[1])
@@ -205,7 +248,7 @@ def resolve_time_range(time_ref: str | None, today: date) -> tuple[date, date] |
     if m:
         d = _prev_weekday(today, _WD_ALIASES[m[1]])
         return d, d
-    d = resolve_date(t, today)
+    d = resolve_date(t, today, past=True)          # a recall phrase looks back ("the 10th" = the last 10th)
     return (d, d) if d else None
 
 

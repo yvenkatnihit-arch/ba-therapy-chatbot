@@ -50,6 +50,10 @@ class DocReport:
     flagged: int = 0
     case_chunks: int = 0
     rules: dict[str, int] = field(default_factory=dict)
+    skipped: bool = False          # fingerprint unchanged: not re-read (D49)
+    written: int = 0               # chunks written (new or changed)
+    removed: int = 0               # chunks deleted
+    unchanged: int = 0             # chunks left as they were
 
 
 def load_clean_pages(spec: DocSpec, raw_dir: str | Path) -> list[CleanPage]:
@@ -102,16 +106,15 @@ def embed_records(records: list[ChunkRecord], llm: LLM, conn: sqlite3.Connection
 
 
 def write_records(conn: sqlite3.Connection, records: list[ChunkRecord], vectors: dict[str, np.ndarray],
-                  doc_ids: list[str], embedding_model: str) -> None:
-    """Replace every stored chunk of `doc_ids` with `records`: chunk and FTS rows in one SQLite transaction, then the
-    vectors in the Chroma store (D38). Safety-flagged chunks never get a vector."""
-    old_ids: list[str] = []
+                  embedding_model: str, *, gone: list[str] | tuple = ()) -> None:
+    """Write `records` (new or changed chunks) and delete the `gone` chunk ids: chunk and FTS rows in one SQLite
+    transaction, then the vectors in the Chroma store (D38). Chunks not named are left untouched (incremental
+    indexing, D49). Safety-flagged chunks never get a vector."""
+    touched = [r.chunk_id for r in records] + list(gone)
     with conn:
-        for doc_id in doc_ids:
-            old_ids += [r[0] for r in conn.execute("SELECT chunk_id FROM ba_chunks WHERE doc_id=?", (doc_id,))]
-            conn.execute("DELETE FROM ba_chunks_fts WHERE chunk_id IN (SELECT chunk_id FROM ba_chunks WHERE doc_id=?)",
-                         (doc_id,))
-            conn.execute("DELETE FROM ba_chunks WHERE doc_id=?", (doc_id,))
+        for cid in touched:
+            conn.execute("DELETE FROM ba_chunks_fts WHERE chunk_id=?", (cid,))
+            conn.execute("DELETE FROM ba_chunks WHERE chunk_id=?", (cid,))
         for r in records:
             ch, sp = r.chunk, r.spec
             vec = vectors.get(r.chunk_id)
@@ -128,4 +131,4 @@ def write_records(conn: sqlite3.Connection, records: list[ChunkRecord], vectors:
     kept = [r for r in records if not r.safety_flag and vectors.get(r.chunk_id) is not None]
     vectorstore.store_for(conn).ba_replace(
         [r.chunk_id for r in kept], [vectors[r.chunk_id] for r in kept],
-        [{"doc_id": r.chunk.doc_id, "page": int(r.chunk.page)} for r in kept], drop_ids=old_ids)
+        [{"doc_id": r.chunk.doc_id, "page": int(r.chunk.page)} for r in kept], drop_ids=touched)

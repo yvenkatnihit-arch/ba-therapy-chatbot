@@ -124,6 +124,16 @@ def test_nothing_found_is_stated_by_code(env):
     assert t.reply_text.startswith("I couldn't find this in the BA materials")
 
 
+def test_not_found_line_never_contradicts_a_ba_citation(env):
+    """Weak retrieval (nothing_found) but the composer still grounded a sentence on S1: the reply carries the
+    [BA guide] label, so code must not also say the materials had nothing (D46)."""
+    conn, clock, settings, uid, _ = env
+    pipe, _ = _pipe(env, ba=lambda *a, **kw: BASearchResult(hits=[HIT], nothing_found=True, top_dense=0.70))
+    t = pipe.handle_turn(conn, uid, "I keep avoiding things", "n2")
+    assert "[BA guide: Leeds BA-M manual, p.12]" in t.reply_text
+    assert "couldn't find" not in t.reply_text and t.debug["not_found_line"] is False
+
+
 def test_medication_request_gets_refusal_template(env):
     conn, clock, settings, uid, _ = env
 

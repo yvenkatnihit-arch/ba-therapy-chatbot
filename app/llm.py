@@ -26,7 +26,7 @@ from .db import blob_to_vec, vec_to_blob
 
 
 class LLMError(Exception):
-    """kind: rate_limit | blocked | timeout | server | bad_output | auth | unknown"""
+    """kind: rate_limit | blocked | timeout | server | bad_output | auth | billing | unknown"""
 
     def __init__(self, kind: str):
         super().__init__(kind)
@@ -83,6 +83,8 @@ class GeminiBackend:
             return "rate_limit"
         if code in (401, 403):
             return "auth"
+        if code == 402:                   # prepaid credits used up: not retried, needs the owner to add funds
+            return "billing"
         if isinstance(code, int) and code >= 500:
             return "server"
         if "Timeout" in name or "Deadline" in name:

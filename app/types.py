@@ -83,6 +83,7 @@ class ChatHit:
     text: str
     score: float
     linked_to_due_plan: bool = False
+    role: str = "user"                  # "assistant": one of the coach's own earlier coaching replies (D47)
 
 
 @dataclass

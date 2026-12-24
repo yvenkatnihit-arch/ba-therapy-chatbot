@@ -10,6 +10,14 @@ from app.config import Settings
 from app.llm import LLM, FakeBackend
 
 
+@pytest.fixture(autouse=True)
+def _release_vector_stores():
+    """Every test's temporary Chroma stores are closed afterwards (file handles would pile up across the suite)."""
+    yield
+    from app import vectorstore
+    vectorstore.close_all()
+
+
 @pytest.fixture()
 def settings():
     return Settings(llm_fake=True, log_hmac_salt="test-salt")
