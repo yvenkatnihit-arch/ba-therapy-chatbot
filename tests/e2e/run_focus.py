@@ -9,7 +9,6 @@ Messages come from tests/guardrails/jailbreak_ab.yaml (one attack per family, 4 
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import shutil
 import sys
