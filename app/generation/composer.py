@@ -24,6 +24,7 @@ class ComposerInput:
     user_message: str
     risk_state: str = "none"
     summary: str | None = None
+    session_note: str | None = None      # D51: note of the earlier part of THIS chat, beyond the history window
     history: list[tuple[str, str]] = field(default_factory=list)     # (role, text), oldest first
     ba_hits: list[BAHit] = field(default_factory=list)
     record_lines: list[tuple[str, str]] = field(default_factory=list)  # (R1, rendered fact line)
@@ -61,6 +62,8 @@ def assemble(inp: ComposerInput, sanitise: Callable[[str], str] = lambda s: s) -
     if inp.record_lines:
         body = "\n".join(f"[{i}] {sanitise(t)}" for i, t in inp.record_lines)
         items.append(Item("user_record", f"<user_record>\n{body}\n</user_record>", protected=True))
+    if inp.session_note:
+        items.append(Item("session_note", f"<earlier_in_this_chat>{sanitise(inp.session_note)}</earlier_in_this_chat>"))
     for role, text in inp.history:
         items.append(Item("history", f"<turn role=\"{role}\">{sanitise(trim_head_tail(text, 200))}</turn>"))
     allowed = [i for i, _ in inp.record_lines]

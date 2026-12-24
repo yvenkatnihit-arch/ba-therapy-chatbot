@@ -28,7 +28,9 @@ CREATE TABLE IF NOT EXISTS sessions(
   summary_status TEXT NOT NULL DEFAULT 'open',       -- open | pending | done | failed | skipped_crisis
   summary_model TEXT,
   summary_prompt_version TEXT,
-  summary_upto_message_id INTEGER
+  summary_upto_message_id INTEGER,
+  rolling_summary TEXT,                              -- D51: note of the part of an OPEN chat beyond the window
+  rolling_upto_seq INTEGER NOT NULL DEFAULT 0        -- last message seq folded into rolling_summary
 );
 CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id, started_at);
 CREATE TABLE IF NOT EXISTS messages(
@@ -165,9 +167,24 @@ def connect(path: str | Path) -> sqlite3.Connection:
     return conn
 
 
+_ADDED_COLUMNS = {   # columns added after a table first shipped: (table, column) -> definition (D51)
+    ("sessions", "rolling_summary"): "TEXT",
+    ("sessions", "rolling_upto_seq"): "INTEGER NOT NULL DEFAULT 0",
+}
+
+
+def _add_missing_columns(conn: sqlite3.Connection) -> None:
+    """Existing databases get new columns in place (CREATE TABLE IF NOT EXISTS never changes a table)."""
+    for (table, col), ddl in _ADDED_COLUMNS.items():
+        if col not in {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+    conn.commit()
+
+
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     conn.commit()
+    _add_missing_columns(conn)
     # Databases created before D38 stored vectors as BLOB columns: move them into the Chroma store and drop the columns.
     if any(r[1] == "embedding" for t in ("ba_chunks", "messages") for r in conn.execute(f"PRAGMA table_info({t})")):
         from app.vectorstore import migrate_blobs

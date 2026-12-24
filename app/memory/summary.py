@@ -116,11 +116,16 @@ def summarise_session(conn: sqlite3.Connection, llm: LLM, session_id: int, *, mo
     if mode == "extractive":
         return _store(conn, uid, session_id, extractive_summary(conn, session_id), "done", "extractive", "extractive@1", upto)
     prompt = load_summary_prompt()
+    note = s["rolling_summary"] if "rolling_summary" in s.keys() else None
+    folded = s["rolling_upto_seq"] if note and "rolling_upto_seq" in s.keys() else 0
+    if note:            # a long chat: the note already covers the start, the transcript covers the rest (D51)
+        seqs = {r["id"]: r["seq"] for r in conn.execute("SELECT id, seq FROM messages WHERE session_id=?",
+                                                         (session_id,))}
+        msgs = [m for m in msgs if seqs.get(m["id"], 0) > folded] or msgs[-1:]
     try:
         res = llm.generate(
             step="summary", tier=prompt["meta"].get("model_tier", "small"), system=prompt["system"],
-            contents="<transcript>\n" + _transcript(msgs, prompt["meta"]["budgets"]["transcript_chars"])
-                     + "\n</transcript>",
+            contents=_summary_input(note, msgs, prompt["meta"]["budgets"]["transcript_chars"]),
             max_output_tokens=prompt["meta"].get("max_output_tokens", 400), conn=conn, run_id=run_id,
             user_id=uid, prompt_version=prompt["version"])
         text = _cap(res.text)
@@ -130,6 +135,48 @@ def summarise_session(conn: sqlite3.Connection, llm: LLM, session_id: int, *, mo
     except Exception as e:  # noqa: BLE001 - summaries are best effort; log the class only
         logs.event("summary_failed", level="WARNING", session=logs.hash_id(session_id), error_type=logs.redact_exc(e))
         return _store(conn, uid, session_id, None, "failed", None, prompt["version"], upto)
+
+
+def _summary_input(note: str | None, msgs, max_chars: int) -> str:
+    head = f"<earlier_note>{note}</earlier_note>\n" if note else ""
+    return head + "<transcript>\n" + _transcript(msgs, max_chars) + "\n</transcript>"
+
+
+# ---------------------------------------------------------------------------------- rolling note of an open chat
+def update_rolling_summary(conn: sqlite3.Connection, llm: LLM, session_id: int, *, edge_seq: int, every: int,
+                           run_id: str | None = None) -> str | None:
+    """A long OPEN chat (D51). `edge_seq` is the seq of the oldest message the prompt window still holds: every
+    message before it is outside the window. Once `every` clean messages before the edge are not yet in the note,
+    merge them into it with ONE small-model call. Returns the current note (None while the chat is short).
+    Crisis turns are never folded in. Allowed to fail: the old note stays and the fold is retried next turn."""
+    s = _session(conn, session_id)
+    if s is None or every <= 0:
+        return None
+    uid, note, folded = s["user_id"], s["rolling_summary"], s["rolling_upto_seq"] or 0
+    rows = conn.execute(f"SELECT id, role, content, created_at_app, seq FROM messages WHERE session_id=? AND "
+                        f"user_id=? AND seq>? AND seq<? AND {NOT_CRISIS_SQL} ORDER BY seq",
+                        (session_id, uid, folded, edge_seq)).fetchall()
+    if len(rows) < every:
+        return note
+    prompt = load_summary_prompt()
+    try:
+        res = llm.generate(
+            step="summary_rolling", tier=prompt["meta"].get("model_tier", "small"), system=prompt["system"],
+            contents=_summary_input(note, rows, prompt["meta"]["budgets"]["transcript_chars"]),
+            max_output_tokens=prompt["meta"].get("max_output_tokens", 400), conn=conn, run_id=run_id,
+            user_id=uid, prompt_version=prompt["version"])
+        text = _cap(res.text)
+        if not text:
+            raise ValueError("empty summary")
+    except Exception as e:  # noqa: BLE001 - best effort; log the class only
+        logs.event("rolling_summary_failed", level="WARNING", session=logs.hash_id(session_id),
+                   error_type=logs.redact_exc(e))
+        return note
+    with atomic(conn):
+        conn.execute("UPDATE sessions SET rolling_summary=?, rolling_upto_seq=? WHERE id=? AND user_id=?",
+                     (text, rows[-1]["seq"], session_id, uid))
+    logs.event("rolling_summary", session=logs.hash_id(session_id), folded=len(rows))
+    return text
 
 
 def _store(conn, user_id, session_id, summary, status, model, prompt_version, upto) -> str:

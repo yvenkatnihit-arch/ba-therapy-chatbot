@@ -41,6 +41,7 @@ class Settings:
     ba_variant: str = "dense"          # E4: dense on message + kb_query
     chat_keep: int = 3
     history_messages: int = 6
+    rolling_summary_every: int = 10    # D51: fold this many out-of-window messages into the chat's note (0 = off)
     history_max_tokens: int = 900
     session_gap_minutes: int = 30
     default_country: str = "IN"
@@ -85,6 +86,7 @@ def load_settings(env_file: str | None = None) -> Settings:
         ba_variant=g("BA_VARIANT", "dense"),
         chat_keep=_int("CHAT_KEEP", 3),
         history_messages=_int("HISTORY_MESSAGES", 6),
+        rolling_summary_every=_int("ROLLING_SUMMARY_EVERY", 10),
         history_max_tokens=_int("HISTORY_MAX_TOKENS", 900),
         session_gap_minutes=_int("SESSION_GAP_MINUTES", 30),
         default_country=g("DEFAULT_COUNTRY", "IN"),

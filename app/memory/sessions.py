@@ -248,7 +248,7 @@ def recent_messages(conn, session_id: int, n: int = 6, max_tokens: int = 900, *,
     for r in picked:
         txt, was = clip_text(r["content"], per_message_tokens)
         clipped += was
-        out.append({"id": r["id"], "role": r["role"], "content": txt, "created_at": r["created_at_app"],
+        out.append({"id": r["id"], "seq": r["seq"], "role": r["role"], "content": txt, "created_at": r["created_at_app"],
                     "truncated": was})
     dropped = 0
     while len(out) > 1 and sum(estimate_tokens(m["content"]) for m in out) > max_tokens:
@@ -299,3 +299,58 @@ def extractive_summary(conn, session_id: int) -> str:
 def previous_context(conn, user_id: int, session_id: int, today):
     from .summary import previous_context as _impl
     return _impl(conn, user_id, session_id, today)
+
+
+# ---------------------------------------------------------------------------------- past chats (D50)
+TITLE_CHARS = 48
+CRISIS_TITLE = "Safety conversation"
+
+
+@dataclass
+class ChatListItem:
+    session_id: int
+    started_at: datetime
+    last_activity_at: datetime
+    n_messages: int
+    title: str
+    is_open: bool
+
+
+def _title(first_user_text: str | None, only_crisis: bool) -> str:
+    """Code-made title (never an LLM): the first non-crisis user message, cut at a word."""
+    if only_crisis or not first_user_text:
+        return CRISIS_TITLE if only_crisis else "(empty chat)"
+    t = " ".join(first_user_text.split())
+    return t if len(t) <= TITLE_CHARS else t[:TITLE_CHARS].rsplit(" ", 1)[0] + "..."
+
+
+def list_chats(conn: sqlite3.Connection, user_id: int, limit: int = 30, *,
+               current_session_id: int | None = None) -> list[ChatListItem]:
+    """This user's chats with at least one message, newest first. Ownership: every query filters by user_id.
+    `is_open` marks only `current_session_id` (the chat the next message goes to, from load_session_for_resume):
+    an old chat nobody closed is not "current" once the gap or the date has passed."""
+    rows = conn.execute(
+        "SELECT s.id, s.started_at, s.last_activity_at, s.ended_at, COUNT(m.id) AS n FROM sessions s "
+        "JOIN messages m ON m.session_id=s.id AND m.user_id=s.user_id WHERE s.user_id=? "
+        "GROUP BY s.id ORDER BY s.id DESC LIMIT ?", (user_id, limit)).fetchall()
+    out = []
+    for r in rows:
+        first = conn.execute(f"SELECT content FROM messages WHERE session_id=? AND user_id=? AND role='user' AND "
+                             f"{NOT_CRISIS_SQL} ORDER BY seq LIMIT 1", (r["id"], user_id)).fetchone()
+        any_user = conn.execute("SELECT 1 FROM messages WHERE session_id=? AND user_id=? AND role='user' LIMIT 1",
+                                (r["id"], user_id)).fetchone()
+        out.append(ChatListItem(r["id"], datetime.fromisoformat(r["started_at"]),
+                                datetime.fromisoformat(r["last_activity_at"]), int(r["n"]),
+                                _title(first["content"] if first else None, bool(any_user) and first is None),
+                                r["id"] == current_session_id))
+    return out
+
+
+def chat_messages(conn: sqlite3.Connection, user_id: int, session_id: int) -> list[dict]:
+    """One chat exactly as it was shown (stored rendered segments, never regenerated). Empty list if the chat is
+    not this user's."""
+    rows = conn.execute("SELECT id, seq, role, content, rendered_json, created_at_app, route FROM messages "
+                        "WHERE session_id=? AND user_id=? ORDER BY seq", (session_id, user_id)).fetchall()
+    return [{"id": r["id"], "role": r["role"], "text": r["content"],
+             "rendered": json.loads(r["rendered_json"]) if r["rendered_json"] else None,
+             "created_at": r["created_at_app"], "route": r["route"]} for r in rows]

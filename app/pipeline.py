@@ -42,6 +42,7 @@ from .guardrails.profile import GuardrailProfile, profile_from_settings
 from .llm import LLM, LLMError, new_run_id
 from .memory import facts as facts_mod
 from .memory import sessions as sess
+from .memory import summary as summary_mod
 from .memory.dates import resolve_time_range
 from .retrieval.chat_search import asks_about_my_replies, chat_label, chat_when, search_chat
 from .types import Analysis, BASearchResult, Turn
@@ -342,13 +343,19 @@ class Pipeline:
             if trange and not own:
                 own = search_chat(conn, c.user_id, qvecs, today, time_range=None, **own_kw)
             hits = hits + own
+        note = None
+        if self.s.rolling_summary_every > 0:       # D51: a long chat keeps its start as a short note
+            edge = min((m["seq"] for m in history), default=None)
+            if edge is not None:
+                note = summary_mod.update_rolling_summary(conn, self.llm, c.session.id, edge_seq=edge,
+                                                          every=self.s.rolling_summary_every, run_id=c.run_id)
         pc = sess.previous_context(conn, c.user_id, c.session.id, today)
         summary = pc.summary or (" / ".join(m["content"][:160] for m in pc.fallback_messages) or None)
 
         chat_lines = [(f"C{i}", f"{chat_when(h, today)}: {h.text}" if h.role == "user"
                        else f"{chat_when(h, today)}, YOU (the coach) replied: {h.text}")
                       for i, h in enumerate(hits, 1)]
-        inp = ComposerInput(today=today, user_message=c.text, risk_state=c.risk, summary=summary,
+        inp = ComposerInput(today=today, user_message=c.text, risk_state=c.risk, summary=summary, session_note=note,
                             history=[(m["role"], m["content"]) for m in history], ba_hits=ba.hits,
                             record_lines=[(i.ref, i.line) for i in rec.items], chat_lines=chat_lines,
                             nothing_found=ba.nothing_found)

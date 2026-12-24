@@ -17,7 +17,7 @@ def _hit(n, text="Schedule small activities."):
 
 def test_prompt_version_changes_with_text_and_is_user_data_free():
     p = load_prompt("composer")
-    assert p.prompt_version.startswith("composer@3+") and len(p.prompt_version.split("+")[1]) == 8
+    assert p.prompt_version.startswith("composer@4+") and len(p.prompt_version.split("+")[1]) == 8
     assert "2026" not in p.text and "user_id" not in p.text
 
 

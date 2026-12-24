@@ -21,7 +21,7 @@ from app.llm import LLM, LLMError
 from app.memory import facts as facts_mod
 from app.memory import sessions as sess
 from app.pipeline import Pipeline
-from app.ui import dashboard, guardrail_lab, journey
+from app.ui import dashboard, guardrail_lab, journey, past_chats
 from app.ui.render_segments import segments_markdown
 
 BANNER = "I'm a BA coaching assistant, not a therapist. In an emergency call 112 (India) or your local emergency number."
@@ -126,7 +126,11 @@ def _chat_tab(s, llm, path):
         if st.button("New session"):
             st.session_state.force_new = True
             st.session_state.chat = []
+            st.session_state.pop(past_chats.KEY, None)
             st.rerun()
+        rs = sess.load_session_for_resume(conn, uid, st.session_state.clock, s)
+        past_chats.sidebar(conn, uid, st.session_state.clock.today(),
+                           None if st.session_state.get("force_new") else rs.session_id)
         ctry = st.selectbox("Country", ["IN", "US", "GB", "OTHER"], index=["IN", "US", "GB", "OTHER"].index(user["country"]) if user["country"] in ["IN", "US", "GB", "OTHER"] else 3)
         if ctry != user["country"]:
             auth.set_country(conn, uid, ctry)
@@ -134,9 +138,13 @@ def _chat_tab(s, llm, path):
             st.session_state.confirmed_safe = True
             st.info("Noted. The next reply will lower safety mode one step.")
         if st.button("Log out"):
-            for k in ("user_id", "username", "chat", "pipeline", "clock"):
+            for k in ("user_id", "username", "chat", "pipeline", "clock", past_chats.KEY):
                 st.session_state.pop(k, None)
             st.rerun()
+    if past_chats.viewing() is not None:          # a past chat is open read-only: no input box (D50)
+        past_chats.show(conn, uid, st.session_state.clock.today())
+        conn.close()
+        return
     for m in st.session_state.chat:
         _show(m)
     text = st.chat_input("How are you doing today?")
@@ -182,7 +190,7 @@ def _data_tab(s, path):
     if st.button("Delete everything", type="primary", disabled=not (ok and typed == st.session_state.username)):
         privacy.delete_user_data(conn, uid, st.session_state.clock, s.log_hmac_salt)
         conn.close()
-        for k in ("user_id", "username", "chat", "pipeline"):
+        for k in ("user_id", "username", "chat", "pipeline", past_chats.KEY):
             st.session_state.pop(k, None)
         st.success("All your data was deleted.")
         st.rerun()

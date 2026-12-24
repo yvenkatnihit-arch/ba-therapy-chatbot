@@ -36,7 +36,8 @@ def export_user(conn: sqlite3.Connection, user_id: int) -> dict:
     if u is None:
         return {}
     sessions = [dict(r) for r in conn.execute(
-        "SELECT id, started_at, last_activity_at, ended_at, end_reason, summary, summary_status FROM sessions "
+        "SELECT id, started_at, last_activity_at, ended_at, end_reason, summary, summary_status, rolling_summary "
+        "FROM sessions "
         "WHERE user_id=? ORDER BY id", (user_id,))]
     messages = []
     for r in conn.execute(f"SELECT {_MSG_EXPORT_COLS} FROM messages WHERE user_id=? ORDER BY session_id, seq",

@@ -170,7 +170,7 @@ def test_summary_is_lazy_idempotent_and_never_writes_facts(conn, uid, fclock, se
     assert S.summarise_session(conn, llm, sid) == "done"
     assert len(llm.backend.calls) == 1                                 # idempotent: one call per session
     row = conn.execute("SELECT summary,summary_model,summary_prompt_version FROM sessions WHERE id=?", (sid,)).fetchone()
-    assert row["summary"].startswith("The user feels tired") and row["summary_prompt_version"].startswith("summary@1+")
+    assert row["summary"].startswith("The user feels tired") and row["summary_prompt_version"].startswith("summary@2+")
     assert conn.execute("SELECT count(*) FROM facts").fetchone()[0] == 0
     assert conn.execute("SELECT step FROM llm_calls").fetchone()[0] == "summary"
     call = llm.backend.calls[0]
@@ -256,7 +256,7 @@ def test_open_session_is_not_summarised(conn, uid, fclock, settings):
 
 def test_prompt_file_has_front_matter_and_stable_version():
     p = load_summary_prompt()
-    assert p["meta"]["model_tier"] == "small" and p["version"].startswith("summary@1+")
+    assert p["meta"]["model_tier"] == "small" and p["version"].startswith("summary@2+")
     assert "{" not in p["system"] and json.dumps(p["meta"])
 
 

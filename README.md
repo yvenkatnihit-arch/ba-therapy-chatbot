@@ -74,6 +74,7 @@ Full architecture note with diagrams: [docs/architecture.md](docs/architecture.m
 3. **Three memories are retrieved:** BA chunks (dense search, page-bounded chunks, nothing-found threshold), the user's current facts and due plans (SQL), and past messages (0.8 cosine + 0.2 recency).
 4. **Composer (main model, one call):** writes segments that cite source ids from a per-request list. Code validates the ids, checks the text (no medication, diagnosis, method or crisis phrases) and renders every label and date. The model never writes a page number and never computes a date.
 5. **Storage, two stores:** **Chroma** holds the vectors (BA chunks and every chat message, each with its timestamp and user id); **SQLite** holds the text and structure: users, chat history, the append-only facts (a correction keeps the old row), BA chunk text with BM25 search, and telemetry. Short-term memory is the last 6 messages; long-term is the embedded history, a lazy per-session summary and the facts.
+6. **Chats:** a new chat starts with the "New session" button, after 30 minutes without messages, or on a new day. A long chat keeps its start as a short rolling note (one small call per 10 messages that leave the window, D51). "Past chats" in the sidebar lists earlier chats and opens them read-only, exactly as they were shown (D50). Asking "what did you suggest last time?" also searches the coach's own earlier replies (D47).
 
 **LLM calls per coaching turn:** 2 (analyzer, composer) and 4 embeddings. A crisis caught by the regex layer costs 0 calls.
 
