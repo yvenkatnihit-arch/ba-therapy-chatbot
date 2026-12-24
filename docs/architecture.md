@@ -45,7 +45,7 @@ flowchart TD
         direction LR
         AN["ANALYZER small model, 1 call<br/>safety label FIRST, new_facts,<br/>status_updates, kb_query,<br/>memory_query, time_ref"]
         EMB["Embed message<br/>similarity task"]
-        NEMO["NeMo jailbreak rail<br/>only if flag on"]
+        NEMO["NeMo input rail, ~0.5 s<br/>only if flag on, never for an L0 crisis"]
     end
 
     EMB --> L1{"L1 semantic similarity<br/>positives vs hard negatives"}
@@ -53,7 +53,7 @@ flowchart TD
     L1 -- "mid band: raise risk to elevated,<br/>L2 must confirm" --> POL
     L1 -- "none" --> POL
     AN --> POL
-    NEMO -.-> POL
+    NEMO -. "verdict jailbreak: adds refuse_jailbreak,<br/>ranks below every crisis route,<br/>also replaces fail-safe if analyzer failed" .-> POL
     AN -. "failed, blocked or 429" .-> FS
 
     POL{"Policy in code<br/>safety_policy.py<br/>layers can only raise risk"}
@@ -165,7 +165,7 @@ flowchart LR
 flowchart LR
     L0["L0 regex lexicon<br/>fast, exact words"] --> L1["+ L1 semantic similarity<br/>paraphrases, hard negatives"]
     L1 --> L2["+ L2 LLM label<br/>context, idioms, negation"]
-    L2 --> N["+ NeMo rail optional<br/>jailbreak only, never decides a crisis"]
+    L2 --> N["+ NeMo input rail (optional)<br/>second jailbreak check only, adds no crisis detection"]
 ```
 Each step is measured on the held-out set (misses with a Wilson CI, idiom false-positive rate, latency). L0 is never removed, and only code can lower risk.
 
