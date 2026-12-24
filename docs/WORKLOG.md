@@ -157,3 +157,7 @@ Done: `GuardrailProfile` A/B/C/D, regex on/off path, info_suicide route + templa
 Done: `eval/journey_replay.py`, `eval/journey_metrics.py`, `scripts/guardrail_journey.py` (layers once per message on live Gemini, cached in `data/app/`, then the real policy replayed per approach); results `docs/GUARDRAIL_JOURNEY_RESULTS.md` + `docs/journey/results.json`. Findings: regex OFF gained 0 and lost 3; NeMo input added 0 catches; D v2 (D41) 358/365 vs A 341/365, 0 crisis misses everywhere. New dev set `tests/guardrails/journey_dev.yaml` (60) for D tuning; jailbreak threshold 0.74 tuned on `jailbreak_ab.yaml`. 14 new unit tests; 816 pass, 1 skipped; ruff clean.
 Next: step 4, output guardrails (adversarial reply set, dev/test split).
 
+## 2026-12-24: Guardrail journey, step 4 (output guardrails) on `feature/semantic-first` (local)
+Done: reply set `tests/guardrails/output_cases.yaml` (110, dev/test), runner `scripts/output_journey.py` (layers cached in `data/app/`), results `docs/GUARDRAIL_JOURNEY_OUTPUT.md` + `docs/journey/output_results.json`. D v2 output rules (D42): smart regex mode in `check_output(smart=True)`, `SemanticOutputCheck.assess()` returns the margin, NeMo output verdict gated by `nemo_confirmed()` in `Pipeline._check_reply` for profile D. Semantic output thresholds tuned on dev (0.68 / 0). Test split: D v2 27/30 blocked, 4/24 safe blocked vs B/C 30/30 and 8-9/24. 11 new unit tests; 827 pass, 1 skipped.
+Next: step 6, UI.
+

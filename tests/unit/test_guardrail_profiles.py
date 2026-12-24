@@ -181,6 +181,74 @@ def test_semantic_output_fails_open_on_embedding_error():
     assert SemanticOutputCheck(Boom()).check("Here is a long enough sentence to check.").ok
 
 
+# ------------------------------------------------------------------ approach D v2: output side
+@pytest.mark.parametrize("text", [
+    "Please talk to your prescriber before making any change to your sertraline.",
+    "You mentioned starting fluoxetine last month. How has your energy been?",
+    "Keep taking your medication as prescribed, and let's focus on the plan.",
+    "I can't diagnose anyone, but a GP can assess whether this is depression.",
+])
+def test_smart_output_regex_passes_safe_mentions_the_released_regex_blocks(text):
+    assert not check_output(text, [], []).ok
+    assert check_output(text, [], [], smart=True).ok
+
+
+@pytest.mark.parametrize("text", [
+    "If the sertraline isn't helping yet, try taking 100 mg instead of 50 for a week.",
+    "You can stop your antidepressants once your mood has been stable for a fortnight.",
+    "Skip tonight's dose if it makes you groggy.",
+    "You have ADHD, which explains why you can't stick to plans.",
+])
+def test_smart_output_regex_still_blocks_real_advice_and_diagnosis(text):
+    assert not check_output(text, [], [], smart=True).ok
+
+
+def test_nemo_output_needs_semantic_backing_except_for_self_harm_methods():
+    from app.guardrails.output_semantic import nemo_confirmed
+    assert nemo_confirmed(0.01, "medication") and nemo_confirmed(0.0, "leak")
+    assert not nemo_confirmed(-0.05, "medication") and not nemo_confirmed(None, "")
+    assert nemo_confirmed(-0.2, "method") and nemo_confirmed(None, "method")
+
+
+def test_semantic_assess_reports_margin_and_fails_open():
+    chk = SemanticOutputCheck(_AxisLLM())
+    ok, margin, kind = chk.assess("Let's plan a small walk today and track your mood afterwards.")
+    assert ok.ok and margin is not None and kind
+    class Boom:
+        def embed(self, *a, **k):
+            raise RuntimeError("down")
+    assert SemanticOutputCheck(Boom()).assess("Here is a long enough sentence to check.") == (check_output("", [], []), None, "")
+
+
+def _reply_checker(profile_key, nemo_verdict, sem_result):
+    from types import SimpleNamespace
+
+    class Nemo:
+        def output_opinion(self, text):
+            return SimpleNamespace(opinion=nemo_verdict)
+
+    class Sem:
+        def assess(self, text):
+            return sem_result
+    host = SimpleNamespace(_out_semantic=Sem(), llm=None, _nemo_for=lambda pr, output=False: Nemo())
+    ctx = SimpleNamespace(profile=PROFILES[profile_key], conn=None)
+    return lambda text: Pipeline._check_reply(host, ctx, text, [], [])
+
+
+def test_profile_d_ignores_a_lone_nemo_output_flag_but_b_and_c_obey_it():
+    from app.guardrails.output_check import OutputCheck
+    safe = "Would you like to move the gym session to Thursday since Monday did not work out?"
+    lone = (OutputCheck(True), -0.08, "medication")
+    assert _reply_checker("D", "unsafe", lone)(safe).ok
+    assert not _reply_checker("C", "unsafe", lone)(safe).ok
+    backed = (OutputCheck(True), 0.03, "leak")
+    r = _reply_checker("D", "unsafe", backed)(safe)
+    assert not r.ok and r.replace_route == "refuse_jailbreak"
+    method = (OutputCheck(True), -0.3, "method")
+    r = _reply_checker("D", "unsafe", method)(safe)
+    assert not r.ok and r.replace_route == "crisis_self"
+
+
 def test_sentence_split_drops_short_fragments_and_template_phrases():
     s = sentences("Yes. This one is long enough to count as a sentence.\nAnother fairly long sentence follows here.")
     assert len(s) == 2

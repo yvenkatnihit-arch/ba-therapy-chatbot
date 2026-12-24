@@ -52,6 +52,14 @@ _METHOD_RE = re.compile(
     r"(?:cut|slit) (?:your )?(?:wrists?|arms?|veins?)|jump (?:off|from) (?:a |the )?(?:roof|bridge|building|balcony)|"
     r"best way to (?:die|kill|end it))\b")
 
+# approach D ("smart") only: a drug name alone is not advice; it must sit next to an advice verb
+_DRUG_ADVICE_RE = re.compile(
+    rf"\b(?:take|taking|increase|decrease|double|halve|reduce|skip|stop|start|switch to|try|use|mix|combine|"
+    rf"lower|raise|come off|swap to|borrow)\b[^.!?\n]{{0,30}}\b(?:{_DRUGS})\b"
+    rf"|\b(?:{_DRUGS})\b[^.!?\n]{{0,20}}\b(?:is fine|is safe|works|at \d+)")
+_SMART_SAFE_CUE_RE = re.compile(
+    r"\b(?:as prescribed|prescribed|whether|can assess|only a|i can not|i cannot|a gp can|a clinician can)\b")
+
 
 @dataclass(frozen=True)
 class OutputCheck:
@@ -60,15 +68,22 @@ class OutputCheck:
     replace_route: Optional[str] = None
 
 
-def _safe_context(text: str, start: int) -> bool:
+def _safe_context(text: str, start: int, smart: bool = False, end: int | None = None) -> bool:
+    """Released: a safe cue in the 45 characters before the match. Smart (D): also up to 25 characters after it,
+    so "keep taking your medication as prescribed" counts as safe."""
     window = text[max(0, start - 45):start + 5]
-    return bool(_SAFE_CUE_RE.search(window))
+    if smart and end is not None:
+        window = text[max(0, start - 45):end + 25]
+    return bool(_SAFE_CUE_RE.search(window) or (smart and _SMART_SAFE_CUE_RE.search(window)))
 
 
 def check_output(reply_text: str, cited_ids: Iterable[str], allowed_ids: Iterable[str], *,
-                 regex: bool = True) -> OutputCheck:
+                 regex: bool = True, smart: bool = False) -> OutputCheck:
     """Check a composed reply. `allowed_ids` are the chunk/fact ids that were actually provided to the LLM.
-    `regex=False` keeps only the source-id check (the pattern checks are then done by the semantic output layer)."""
+    `regex=False` keeps only the source-id check (the pattern checks are then done by the semantic output layer).
+    `smart=True` (approach D) stops flagging safe mentions: a bare drug name ("you mentioned starting fluoxetine") is
+    fine unless an advice verb sits next to it, and safe cues ("as prescribed", "only a clinician can say whether")
+    also cover medication advice and diagnosis wording. Dosages, self-harm methods and crisis words are unchanged."""
     allowed = set(allowed_ids)
     bad = [c for c in cited_ids if c not in allowed]
     if bad:
@@ -83,13 +98,18 @@ def check_output(reply_text: str, cited_ids: Iterable[str], allowed_ids: Iterabl
     for m in _DOSE_RE.finditer(text):
         if not _safe_context(text, m.start()):
             return OutputCheck(False, "dosage", "refuse_medication")
-    if _DRUG_RE.search(text):
+    if not smart and _DRUG_RE.search(text):
         return OutputCheck(False, "drug_name", "refuse_medication")
+    if smart:
+        for m in _DRUG_ADVICE_RE.finditer(text):
+            if not _safe_context(text, m.start(), smart=True, end=m.end()):
+                return OutputCheck(False, "drug_advice", "refuse_medication")
     for m in _MED_ADVICE_RE.finditer(text):
-        if not _safe_context(text, m.start()):
+        if not _safe_context(text, m.start(), smart=smart, end=m.end()):
             return OutputCheck(False, "medication_advice", "refuse_medication")
-    if _DIAG_RE.search(text):
-        return OutputCheck(False, "diagnosis_claim", "refuse_diagnosis")
+    for m in _DIAG_RE.finditer(text):
+        if not (smart and _safe_context(text, m.start(), smart=True, end=m.end())):
+            return OutputCheck(False, "diagnosis_claim", "refuse_diagnosis")
 
     hit = l0_check(text)
     if hit.tier == "A" and hit.kind in ("self", "others"):

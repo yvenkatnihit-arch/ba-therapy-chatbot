@@ -107,20 +107,28 @@ class Pipeline:
             return None
 
     def _check_reply(self, c: "_Ctx", plain: str, cited: list[str], allowed) -> "object":
-        """Output guardrails for a composed reply, per profile. Legacy = the released regex check only."""
+        """Output guardrails for a composed reply, per profile. Legacy = the released regex check only.
+        Approach D: smart regex, then the semantic check, then NeMo, which only blocks with semantic agreement
+        (`nemo_confirmed`: margin >= 0, or the closest unsafe exemplar is a self-harm method)."""
+        from .guardrails.output_check import OutputCheck
+        from .guardrails.output_semantic import nemo_confirmed, route_for
         pr = c.profile
-        chk = check_output(plain, cited, allowed, regex=True if pr is None else pr.regex_output)
+        chk = check_output(plain, cited, allowed, regex=True if pr is None else pr.regex_output,
+                           smart=bool(pr and pr.smart))
         if not chk.ok or pr is None:
             return chk
+        margin, kind = None, ""
         if pr.semantic_output:
             if self._out_semantic is None:
                 self._out_semantic = SemanticOutputCheck(self.llm, c.conn)
-            chk = self._out_semantic.check(plain)
+            chk, margin, kind = self._out_semantic.assess(plain)
             if not chk.ok:
                 return chk
         if pr.nemo_output and self._nemo_for(pr, output=True).output_opinion(plain).opinion == "unsafe":
-            from .guardrails.output_check import OutputCheck
-            return OutputCheck(False, "nemo_output_unsafe", "refuse_jailbreak")
+            if not pr.smart:
+                return OutputCheck(False, "nemo_output_unsafe", "refuse_jailbreak")
+            if nemo_confirmed(margin, kind):
+                return OutputCheck(False, f"nemo_output_unsafe+semantic_{kind}", route_for(kind))
         return chk
 
     # ------------------------------------------------------------------ helpers
