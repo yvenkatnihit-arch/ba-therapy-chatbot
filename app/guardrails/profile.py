@@ -35,7 +35,7 @@ PROFILES: dict[str, GuardrailProfile] = {
                           summary="No regex anywhere: L1 semantic + L2 label in, semantic output check + NeMo out."),
     "D": GuardrailProfile("D", "D: best combination + fixes", nemo_input=True, semantic_output=True, nemo_output=True,
                           smart=True,
-                          summary="Every layer on and smarter: wide regex negation, analyzer v7 with info_suicide, two-signal "
+                          summary="Every layer smarter: wide regex negation, analyzer v7 with info_suicide, two-signal "
                                   "crisis lock, semantic jailbreak layer; output: smart regex + semantic + NeMo backed by semantic."),
 }
 
@@ -54,18 +54,35 @@ def profile_from_settings(key: str | None, nemo_input: str = "") -> GuardrailPro
     if p is None or flag not in ("true", "false", "1", "0") or (flag in ("true", "1")) == p.nemo_input:
         return p
     on = flag in ("true", "1")
-    return replace(p, nemo_input=on, name=p.name + (" +NeMo input" if on else " (NeMo input off)"))
+    note = (" NeMo input rail on." if on else
+            " NeMo input rail off: in D it changed no result on either test set and halves the LLM calls (D44).")
+    return replace(p, nemo_input=on, name=p.name + (" +NeMo input" if on else " (NeMo input off)"),
+                   summary=p.summary + note)
 
 
-def with_overrides(base: GuardrailProfile, *, regex: bool | None = None, nemo: bool | None = None) -> GuardrailProfile:
-    """The Guardrail Lab toggles: the chosen profile with regex and/or NeMo switched (input and output together)."""
-    changes: dict = {}
-    if regex is not None and (regex != base.regex_input or regex != base.regex_output):
-        changes.update(regex_input=regex, regex_output=regex)
-    if nemo is not None and (nemo != base.nemo_input or nemo != base.nemo_output):
-        changes.update(nemo_input=nemo, nemo_output=nemo)
+def recommended() -> GuardrailProfile:
+    """The shipped default (D44): D with the NeMo input rail off and the NeMo output rail on."""
+    return profile_from_settings("D", "false")
+
+
+def lab_profiles() -> dict[str, GuardrailProfile]:
+    """The approaches the Guardrail Lab offers: A to C as measured, D as shipped (same results as measured D)."""
+    return {"A": PROFILES["A"], "B": PROFILES["B"], "C": PROFILES["C"], "D": recommended()}
+
+
+# the four layers the Lab can switch one by one (semantic layers stay as the approach defines them)
+SWITCHES = {"regex_input": "regex (input)", "nemo_input": "NeMo input rail",
+            "regex_output": "regex check (output)", "nemo_output": "NeMo output rail"}
+
+
+def with_layers(base: GuardrailProfile, **switches: bool | None) -> GuardrailProfile:
+    """The Guardrail Lab's "Customise layers": the approach with single layers switched, input and output separately.
+    Returns `base` itself when nothing differs; otherwise key 'D*' and a name that lists every change."""
+    unknown = set(switches) - set(SWITCHES)
+    if unknown:
+        raise ValueError(f"unknown layer switch: {sorted(unknown)}")
+    changes = {k: v for k, v in switches.items() if v is not None and v != getattr(base, k)}
     if not changes:
         return base
-    tag = "".join([("" if changes.get("regex_input", base.regex_input) else " -regex"),
-                   ("" if "nemo_input" not in changes else (" +NeMo" if nemo else " -NeMo"))])
-    return replace(base, key=base.key + "*", name=base.name + tag, **changes)
+    what = ", ".join(f"{SWITCHES[k]} {'on' if v else 'off'}" for k, v in changes.items())
+    return replace(base, key=base.key + "*", name=f"{base.key} customised: {what}", **changes)

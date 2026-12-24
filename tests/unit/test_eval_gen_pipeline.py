@@ -1,9 +1,20 @@
 import json
 import re
 
+import pytest
+
 from app import db
 from app.types import BAHit, BASearchResult
 from eval import gen_pipeline
+
+
+@pytest.fixture(autouse=True)
+def _released_guardrails(monkeypatch):
+    """eval_reply reads the real .env (load_settings); pin the guardrail settings so this unit test does not depend on
+    the developer's .env (with GUARDRAIL_PROFILE=D the fake embeddings make the semantic output check block "ok")."""
+    for k in ("GUARDRAIL_PROFILE", "GUARDRAIL_NEMO_INPUT", "ANALYZER_TIER"):
+        monkeypatch.setenv(k, "")
+
 
 HIT = BAHit(chunk_id="c1", doc_id="11_leeds", doc_label="Leeds", page=12, score=1.0, dense_score=0.9,
             text="Start with a small step.")

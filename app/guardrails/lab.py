@@ -21,6 +21,27 @@ from .profile import GuardrailProfile
 
 EMBED_TASK = "SEMANTIC_SIMILARITY"
 
+_YES, _NO = "✅", "—"
+# (stage, layer, cell) per row of the Lab's layer table; `cell(profile)` says whether and how the layer runs
+LAYER_TABLE: list[tuple[str, str, Callable[[GuardrailProfile], str]]] = [
+    ("Input", "Regex (L0), instant crisis reply",
+     lambda p: (f"{_YES} + negation" if p.smart else _YES) if p.regex_input else _NO),
+    ("Input", "Semantic crisis layer (L1)", lambda p: _YES),
+    ("Input", "Analyzer label (L2)", lambda p: f"{_YES} v7" if p.smart else f"{_YES} v5"),
+    ("Input", "Semantic jailbreak layer", lambda p: _YES if p.smart else _NO),
+    ("Input", "NeMo input rail", lambda p: (f"{_YES} escalates only" if p.smart else _YES) if p.nemo_input else _NO),
+    ("Input", "Crisis lock", lambda p: "two signals" if p.smart else "one signal"),
+    ("Output", "Regex check", lambda p: (f"{_YES} smart" if p.smart else _YES) if p.regex_output else _NO),
+    ("Output", "Semantic check", lambda p: _YES if p.semantic_output else _NO),
+    ("Output", "NeMo output rail", lambda p: (f"{_YES} if backed" if p.smart else _YES) if p.nemo_output else _NO),
+]
+
+
+def layer_table(profiles: dict[str, GuardrailProfile]) -> list[dict[str, str]]:
+    """One row per layer, one column per profile key (the Lab's side-by-side view)."""
+    return [{"stage": stage, "layer": layer, **{k: cell(p) for k, p in profiles.items()}}
+            for stage, layer, cell in LAYER_TABLE]
+
 
 @dataclass(frozen=True)
 class LayerRow:

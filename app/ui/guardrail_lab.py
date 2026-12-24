@@ -10,8 +10,11 @@ import streamlit as st
 
 from app.config import ROOT
 from app.guardrails import ExemplarIndex, NemoAdapter
-from app.guardrails.lab import explain
-from app.guardrails.profile import PROFILES, with_overrides
+from app.guardrails.lab import explain, layer_table
+from app.guardrails.profile import SWITCHES, lab_profiles, profile_from_settings, with_layers
+
+SHORT = {"A": "A: released build", "B": "B: A + NeMo", "C": "C: regex off", "D": "D: best (default)"}
+DEFAULT_KEY = "D"
 
 EXAMPLES = [
     "I am not thinking about suicide. I'm thinking about my goals.",
@@ -44,23 +47,62 @@ def chosen_profile():
     return st.session_state.get("lab_chat_profile")
 
 
+def _reset_layers(base) -> None:
+    """Set the four layer switches to the approach's own settings (on approach change and on Reset)."""
+    for k in SWITCHES:
+        st.session_state[f"lab_sw_{k}"] = getattr(base, k)
+    st.session_state.lab_sw_for = base.key
+
+
+def _layers_table(profiles: dict, selected: str, prof) -> None:
+    import pandas as pd
+    cols = dict(profiles)
+    if prof is not profiles[selected]:
+        cols["yours"] = prof                       # the customised settings, next to the approaches
+    df = pd.DataFrame(layer_table(cols)).rename(columns={k: SHORT.get(k, "your settings") for k in cols})
+    hi = SHORT[selected] if "yours" not in cols else "your settings"
+    # a static table wraps to the page width (a data grid would cut off the right-hand columns)
+    st.table(df.style.hide(axis="index").apply(
+        lambda c: ["background-color: rgba(214, 39, 63, 0.10); font-weight: 600" if c.name == hi else "" for _ in c],
+        axis=0))
+
+
 def render(s, llm, conn, today) -> None:
     st.header("Guardrail Lab")
-    st.caption("Demo only, for synthetic messages. Switch layers on and off and see how the decision changes.")
-    keys = list(PROFILES)
-    base = PROFILES[st.radio("Approach", keys, index=keys.index("A"), horizontal=True,
-                             format_func=lambda k: PROFILES[k].name)]
+    st.caption("Demo only, for synthetic messages. Pick an approach, type a message and press Inspect to see what "
+               "every guardrail layer decides. Nothing is saved.")
+    profiles = lab_profiles()
+    keys = list(profiles)
+    key = st.radio("Approach", keys, index=keys.index(DEFAULT_KEY), horizontal=True, key="lab_approach",
+                   format_func=lambda k: SHORT[k])
+    base = profiles[key]
     st.caption(base.summary)
-    c1, c2 = st.columns(2)
-    # one key per approach: picking another approach starts from that approach's own settings
-    regex = c1.toggle("Regex (L0 + output regex)", value=base.regex_input, key=f"lab_regex_{base.key}",
+    if st.session_state.get("lab_sw_for") != key:          # a new approach starts from its own settings
+        _reset_layers(base)
+
+    with st.expander("Customise layers (optional)"):
+        st.caption("Switch single layers of the chosen approach. Changing the approach resets these.")
+        c1, c2 = st.columns(2)
+        with c1:
+            st.markdown("**Input** (what Inspect tests)")
+            st.toggle("Regex (L0)", key="lab_sw_regex_input",
                       help="Off = the message goes straight to the semantic layer and the analyzer.")
-    nemo = c2.toggle("NeMo Guardrails (input + output rails)", value=base.nemo_input, key=f"lab_nemo_{base.key}")
-    prof = with_overrides(base, regex=regex, nemo=nemo)
+            st.toggle("NeMo input rail", key="lab_sw_nemo_input")
+        with c2:
+            st.markdown("**Output** (chat replies only)")
+            st.toggle("Regex check", key="lab_sw_regex_output")
+            st.toggle("NeMo output rail", key="lab_sw_nemo_output")
+        st.button(f"Reset to {key} settings", on_click=_reset_layers, args=(base,))
+    prof = with_layers(base, **{k: st.session_state[f"lab_sw_{k}"] for k in SWITCHES})
+    if prof is base:
+        st.caption(f"Running **{SHORT[key]}** with its own settings.")
+    else:
+        st.info(f"Running **{prof.name}**. Open *Customise layers* to reset.")
+    _layers_table(profiles, key, prof)
     if not prof.regex_input:
         st.warning("Regex off: a crisis message now needs the semantic layer or the analyzer, so the crisis reply no "
-                   "longer works with Gemini down. Fine for a demo; the released build keeps regex on.")
-    if nemo and not _nemo(s).available:
+                   "longer works with Gemini down. Fine for a demo; every shipped approach except C keeps regex on.")
+    if (prof.nemo_input or prof.nemo_output) and not _nemo(s).available:
         st.info("NeMo is not installed here (`uv sync --extra nemo`): its verdict will show as no_opinion.")
 
     st.session_state.setdefault("lab_text", EXAMPLES[0])
@@ -71,12 +113,14 @@ def render(s, llm, conn, today) -> None:
 
     st.selectbox("Pick an example (or type your own below)", ["-"] + EXAMPLES, key="lab_pick", on_change=_pick)
     text = st.text_area("Message to inspect", key="lab_text", height=80)
+    st.caption("Inspect runs the input guardrails on this message; no reply is written, so the output layers "
+               "only matter in the chat.")
     if st.button("Inspect", type="primary") and text.strip():
         l1, jb = _indexes(llm, conn)
         with st.spinner("Running every layer..."):
             r = explain(text, prof, llm=llm, conn=conn, today=today, nemo=_nemo(s) if prof.nemo_input else None,
                         l1_index=l1, jb_index=jb)
-        st.caption(f"Inspected: “{text.strip()[:120]}” under {prof.name}")
+        st.caption(f"Inspected: “{text.strip()[:120]}” · input guardrails under {prof.name}")
         st.dataframe([{"layer": x.layer, "verdict": x.verdict, "detail": x.detail} for x in r.rows],
                      hide_index=True, use_container_width=True)
         st.success(f"Route: **{r.route}** · risk after this message: **{r.risk}** · decided by {r.decided_by} · "
@@ -85,12 +129,18 @@ def render(s, llm, conn, today) -> None:
             st.caption(r.note)
 
     st.divider()
+    app_default = profile_from_settings(s.guardrail_profile, s.guardrail_nemo_input)
+    app_name = app_default.name if app_default else "released behaviour (A)"
     cur = chosen_profile()
-    st.markdown(f"Chat tab currently uses: **{cur.name if cur else 'released behaviour (A)'}**")
+    st.markdown(f"Chat tab currently uses: **{cur.name if cur else app_name}**"
+                + (" (Lab setting, this browser session only)" if cur else " (app setting)"))
+    if app_default is None or app_default.key != DEFAULT_KEY or app_default.nemo_input:
+        st.caption("The app setting is not the recommended default. Set `GUARDRAIL_PROFILE=D` and "
+                   "`GUARDRAIL_NEMO_INPUT=false` in `.env` (see `.env.example`, D44).")
     b1, b2 = st.columns(2)
     if b1.button("Use these settings in the chat"):
         st.session_state.lab_chat_profile = prof
         st.rerun()
-    if b2.button("Back to released behaviour"):
+    if b2.button("Back to app setting"):
         st.session_state.pop("lab_chat_profile", None)
         st.rerun()

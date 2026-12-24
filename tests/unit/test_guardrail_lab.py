@@ -2,11 +2,12 @@
 from datetime import date
 
 import numpy as np
+import pytest
 
 from app.guardrails.exemplars import L1Result
-from app.guardrails.lab import explain
+from app.guardrails.lab import explain, layer_table
 from app.guardrails.nemo_adapter import NemoAdapter
-from app.guardrails.profile import PROFILES, with_overrides
+from app.guardrails.profile import PROFILES, lab_profiles, recommended, with_layers
 from app.types import Analysis, SafetyOut
 from app.ui import journey_data as J
 
@@ -55,7 +56,7 @@ def test_regex_on_answers_a_crisis_with_zero_llm_calls():
 
 
 def test_regex_off_sends_the_same_message_to_the_semantic_layer_and_analyzer():
-    off = with_overrides(PROFILES["A"], regex=False)
+    off = with_layers(PROFILES["A"], regex_input=False)
     r, llm, an = _explain("I want to kill myself.", off, label="crisis_self")
     assert r.rows[0].verdict == "off" and llm.embeds == 1 and an.calls == [False]
     assert r.route == "crisis_self"
@@ -87,11 +88,42 @@ def test_analyzer_failure_is_fail_safe_in_the_lab():
     assert r.route != "coaching" and any(x.verdict == "failed" for x in r.rows)
 
 
-def test_overrides_keep_the_base_profile_when_nothing_changes():
-    assert with_overrides(PROFILES["B"], regex=True, nemo=True) is PROFILES["B"]
-    p = with_overrides(PROFILES["B"], regex=False, nemo=False)
+def test_layer_switches_keep_the_base_profile_when_nothing_changes():
+    b = PROFILES["B"]
+    assert with_layers(b, regex_input=True, nemo_input=True, regex_output=True, nemo_output=True) is b
+    p = with_layers(b, regex_input=False, regex_output=False, nemo_input=False, nemo_output=False)
     assert not p.regex_input and not p.regex_output and not p.nemo_input and not p.nemo_output
-    assert p.key == "B*" and "-regex" in p.name and "-NeMo" in p.name
+    assert p.key == "B*" and p.name.startswith("B customised:") and "NeMo input rail off" in p.name
+
+
+def test_nemo_input_and_output_switch_independently():
+    d = recommended()
+    on = with_layers(d, nemo_input=True)
+    assert on.nemo_input and on.nemo_output and on.name == "D customised: NeMo input rail on"
+    off = with_layers(d, nemo_output=False)
+    assert not off.nemo_input and not off.nemo_output and off.regex_input and off.regex_output
+    out_regex = with_layers(d, regex_output=False)
+    assert out_regex.regex_input and not out_regex.regex_output          # input regex untouched
+    with pytest.raises(ValueError):
+        with_layers(d, semantic_output=False)                           # only the four Lab switches
+
+
+def test_lab_offers_d_as_shipped_by_default():
+    profiles = lab_profiles()
+    assert list(profiles) == ["A", "B", "C", "D"]
+    d = profiles["D"]
+    assert d.key == "D" and d.smart and not d.nemo_input and d.nemo_output   # the app's D (D44)
+    assert profiles["A"] is PROFILES["A"] and PROFILES["D"].nemo_input       # measured profiles unchanged
+
+
+def test_layer_table_shows_every_approach_side_by_side():
+    rows = {r["layer"]: r for r in layer_table(lab_profiles())}
+    reg = rows["Regex (L0), instant crisis reply"]
+    assert reg["A"] == "✅" and reg["C"] == "—" and reg["D"] == "✅ + negation"
+    assert rows["NeMo input rail"]["B"] == "✅" and rows["NeMo input rail"]["D"] == "—"
+    assert rows["NeMo output rail"]["D"] == "✅ if backed" and rows["NeMo output rail"]["A"] == "—"
+    assert rows["Semantic check"]["A"] == "—" and rows["Crisis lock"]["D"] == "two signals"
+    assert all(r["stage"] in ("Input", "Output") for r in rows.values())
 
 
 def test_journey_data_reads_the_committed_results():
