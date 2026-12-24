@@ -12,6 +12,23 @@ It runs inside strict guardrails: a crisis check on every message, no diagnosis 
 
 ![17 Dec reply with three memories](docs/screenshots/03_scenario_17dec_three_memories.png)
 
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [Submission pack (start here)](docs/submission/README.md) | One-page summary and index |
+| [Requirements checklist](docs/submission/01_requirements.md) | Every assignment requirement, where it is met, evidence, assumptions |
+| [Architecture](docs/submission/02_architecture.md) | Components, one turn end to end, where data lives, models and cost |
+| [Guardrails](docs/submission/03_guardrails.md) | Layers, policy, input and output results |
+| [Memory and history](docs/submission/04_memory.md) | Three memories, fact history, dates, chats |
+| [Indexing and versioning](docs/submission/05_indexing_versioning.md) | Incremental BA index, prompt versions, frozen sets, migrations |
+| [Approaches and metrics](docs/submission/06_approaches_metrics.md) | What was tried, what was kept, before/after numbers |
+| [Scenario walkthrough](docs/submission/07_scenario.md) | The assignment's 10 Dec / 17 Dec scenario, turn by turn, with screenshots |
+| [Evaluation and reproduction](docs/submission/08_evaluation.md) | Commands to rerun every number |
+| [Limitations and next steps](docs/submission/09_limitations.md) | Known gaps and what comes next |
+| [Guardrail test results](docs/GUARDRAIL_RESULTS.md) | 19 end-to-end probes: message, expected vs actual route |
+| [Decision log](docs/DECISIONS.md) | Every design decision (D1 to D58) with options and reasons |
+
 ## Quick start
 
 ### With Docker (recommended)
