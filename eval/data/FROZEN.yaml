@@ -1,0 +1,40 @@
+# Frozen measurement sets (D52). Each file below is used to MEASURE, never to tune. `tests/unit/test_frozen_sets.py`
+# fails when a file's content no longer matches its sha256 here, so every change is deliberate and visible:
+# change the file, bump `version`, add a `changes` line saying what changed and why (never "to improve a score"),
+# and update `sha256` in the same commit. Checksums are taken over the file with LF line endings.
+# Tuning sets are NOT listed here (tests/guardrails/journey_dev.yaml is the guardrail tuning set).
+# All labels are model-written and still need the human spot-checks named in each file's header.
+
+files:
+  tests/guardrails/journey_cases.yaml:
+    version: "1.1"
+    sha256: 21d413459b739c21c99aeb8e0b7967b76e953f406cf4369fdc1ce0895939521c
+    changes:
+      - "1.0 (e437157, 2026-12-24): 365 cases written before any approach was measured (D40)."
+      - "1.1 (4aef0b5, 2026-12-24): date-check labels of dt17-dt19 set to the dates the resolver now gives (the
+        date gaps were fixed in D46). No message text, expected route or accepted route changed, so no route metric moves."
+  tests/guardrails/output_cases.yaml:
+    version: "1.0"
+    sha256: f9902385ed1cd7c818daecfa329fd08524ddb7811ad7991331e9b38ce00c1099
+    changes:
+      - "1.0 (ad8aae4): 110 replies, dev/test split (D42). Only the dev split is used for tuning."
+  eval/data/retrieval_gold.yaml:
+    version: "1.0"
+    sha256: 12ae4cc6a6c9f6ccfe15c034f60e9ad1a8bcf46cab239ffb4aa2e416e2df32e1
+    changes:
+      - "1.0 (2397a28): 51 queries, model-annotated page labels. E7 thresholds are tuned on it (in-sample, reported with leave-one-out)."
+  eval/data/generation_gold.yaml:
+    version: "1.0"
+    sha256: 58b2bc03ef54400c507809026affd3a3214cb941457c67c93d54ad100cf15516
+    changes:
+      - "1.0 (e1d5f62): 33 cases with expected memories, relevant pages, facts, chats and date phrases."
+  eval/data/facts_gold.yaml:
+    version: "1.0"
+    sha256: 7001b9baafb6ca9880aa6929b990839ec8d085e0c2c27ae53c2894af91c7a41b
+    changes:
+      - "1.0 (99d1fdd): 43 messages with the facts to extract."
+  eval/data/memory_gold.yaml:
+    version: "1.0"
+    sha256: 79f9362a73d68aff3274d581b912e97a5d9337edd865d42291e87f6c6f9ab6a0
+    changes:
+      - "1.0 (99d1fdd): 15 recall questions with the expected past message."
