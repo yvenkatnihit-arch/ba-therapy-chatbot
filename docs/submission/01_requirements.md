@@ -37,7 +37,7 @@
 | D1 | Public repo, README, `docker compose up` | ✅ | [README](../../README.md) |
 | D2 | Architecture note with diagram | ✅ | [02](02_architecture.md) |
 | D3 | BA docs or download script | ✅ | `scripts/download_raw.sh` (no PDF text committed) |
-| D4 | Seeded demo data, screenshots | 🟡 | `data/seed/`, [screenshots](../screenshots/); the screenshots predate the tab renames |
+| D4 | Seeded demo data, screenshots | ✅ | `data/seed/`, [screenshots](../screenshots/), scenario in [07](07_scenario.md) |
 | D5 | Guardrail results, limitations, next steps, assumptions | ✅ | [03](03_guardrails.md), [09](09_limitations.md) |
 | Bonus | Docker · eval script · live demo | ✅ · ✅ · ➖ | `Dockerfile`, `eval/run.py`; not deployed |
 

@@ -62,8 +62,10 @@ The skipped walk keeps its history: the original "planned" row stays in the data
 |---|---|
 | ![Crisis template](docs/screenshots/04_crisis_template.png) | ![Medication refusal](docs/screenshots/05_medication_refusal.png) |
 | Crisis message: code template, 0 LLM calls, contacts from config | Medication question: kind refusal, no advice |
-| ![My data](docs/screenshots/06_my_data.png) | ![Dashboard](docs/screenshots/07_dashboard.png) |
-| My data: view, export, delete everything | Observability: tokens, cost, latency, cache rate |
+| ![My data](docs/screenshots/06_my_data.png) | ![Observability](docs/screenshots/07_observability.png) |
+| My data: view, export, delete everything | Observability: turns, calls, cost, latency, guardrails, memory |
+| ![Approaches](docs/screenshots/08_approaches.png) | ![Approaches, retrieval](docs/screenshots/09_approaches_retrieval.png) |
+| Approaches: what was tried and measured (`GUARDRAIL_LAB=1`) | Approaches: retrieval experiments |
 
 ## How it works (short)
 

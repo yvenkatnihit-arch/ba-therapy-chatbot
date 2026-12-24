@@ -18,7 +18,6 @@
 | Privacy | Gemini free tier may use prompts | | Synthetic data only; use a paid key before real users |
 | Cost | No prompt cache | Prefix about 1.5k tokens, below the 4,096 minimum | Cached tokens are logged anyway |
 | Scope | India-first contacts, English, text only, not deployed | | Generic contact list for other countries |
-| Docs | Screenshots predate the Observability / Approaches tab names | | |
 
 ## 9.2 Next steps
 
