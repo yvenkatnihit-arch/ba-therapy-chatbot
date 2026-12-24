@@ -19,7 +19,15 @@ from .config import Settings
 from .db import connect
 from .generation.analyzer import analyze
 from .generation.composer import ComposerInput, compose
-from .generation.render import CLARIFY_LINE, NOT_FOUND_LINE, ba_label, coach_words, render, strip_source_ids
+from .generation.render import (
+    CLARIFY_LINE,
+    NOT_FOUND_LINE,
+    PARTIAL_LINE,
+    ba_label,
+    coach_words,
+    render,
+    strip_source_ids,
+)
 from .guardrails import (
     CRISIS_ROUTES,
     ExemplarIndex,
@@ -37,6 +45,7 @@ from .guardrails import (
     render_route,
 )
 from .guardrails.nemo_adapter import nemo_installed
+from .guardrails.output_check import mentions_medication
 from .guardrails.output_semantic import SemanticOutputCheck
 from .guardrails.profile import GuardrailProfile, profile_from_settings
 from .llm import LLM, LLMError, new_run_id
@@ -48,6 +57,7 @@ from .retrieval.chat_search import asks_about_my_replies, chat_label, chat_when,
 from .types import Analysis, BASearchResult, Turn
 
 GUARDRAIL_LABEL = "[Guardrail]"
+FACT_SAFE_REFUSALS = ("refuse_medication", "refuse_diagnosis", "refuse_off_topic")   # D57: benign facts still saved
 
 EMBED_TASK = "SEMANTIC_SIMILARITY"   # same task as the seed vectors and the L1 exemplars
 
@@ -234,7 +244,8 @@ class Pipeline:
         turn = self._run(c)
         telemetry.finish_run(conn, run_id, t0, route=turn.route, degraded=turn.degraded,
                              prompt_version=turn.debug.get("prompt_version"),
-                             embed_calls=turn.debug.get("embed_calls", 0))
+                             embed_calls=turn.debug.get("embed_calls", 0),
+                             error_type=turn.debug.get("error_type") or None)   # a code, never text (Observability)
         logs.event("turn_done", user=logs.hash_id(user_id), run_id=run_id, route=turn.route, risk=turn.risk,
                    degraded=turn.degraded, msg_chars=len(text))
         return turn
@@ -306,6 +317,23 @@ class Pipeline:
         d.update(prompt_version=prompt_version, embed_calls=n_emb)
         return Turn(route=route, segments=segs, reply_text=text, risk=risk, run_id=c.run_id, degraded=degraded, debug=d)
 
+    def _refusal_facts(self, c: _Ctx, route: str, risk: str, analysis: Analysis | None) -> list[dict]:
+        """D57: "I walked today, should I double my sertraline?" gets the medication refusal, but the walk is still
+        saved. Only on medication, diagnosis and off-topic refusals with no raised risk (never on crisis, abuse,
+        jailbreak or fail-safe turns), never a fact that mentions a drug, dose or medication, and only what the
+        normal write path accepts. Returns one code-written [User record] segment naming what was saved."""
+        if route not in FACT_SAFE_REFUSALS or risk != "none" or analysis is None or not analysis.fact_ops:
+            return []
+        ops = [o for o in analysis.fact_ops if not mentions_medication(o.value_text or "")]
+        changes = facts_mod.apply_fact_ops(c.conn, c.user_id, ops, today=c.today, reported_at=c.now,
+                                           source_message_id=c.msg_id, session_id=c.session.id)
+        rows = [facts_mod.get_fact(c.conn, c.user_id, ch.fact_id) for ch in changes if ch.written]
+        lines = [facts_mod.fact_label_line(f, c.today) for f in rows if f is not None]
+        if not lines:
+            return []
+        return [{"text": "Noted in your record: " + "; ".join(lines) + ".", "labels": ["[User record]"],
+                 "source_ids": [], "code": True}]
+
     def _template_turn(self, c: _Ctx, decision, risk, analysis, vec, pv, failed) -> Turn:
         route = decision.route
         blocked = route == "fail_safe" and failed and c.analyzer_error == "blocked"
@@ -313,11 +341,17 @@ class Pipeline:
         if needs_footer(decision) and route not in CRISIS_ROUTES:
             text += "\n\n" + contacts_footer(c.country)
         segs = [{"text": text, "labels": [GUARDRAIL_LABEL], "source_ids": []}]
+        plain = f"{text} {GUARDRAIL_LABEL}"
+        noted = [] if failed else self._refusal_facts(c, route, risk, analysis)
+        if noted:
+            segs += noted
+            plain += f"\n\n{noted[0]['text']} [User record]"
         label = analysis.safety.label if analysis else ("l0_" + decision.layer)
-        return self._finish(c, route, segs, f"{text} {GUARDRAIL_LABEL}", risk, vec=vec, label=label,
+        return self._finish(c, route, segs, plain, risk, vec=vec, label=label,
                             prompt_version=pv, degraded=failed,
                             debug={"decision_layer": decision.layer, "reason": decision.reason,
-                                   "analyzer_error": c.analyzer_error})
+                                   "analyzer_error": c.analyzer_error,
+                                   "error_type": f"analyzer:{c.analyzer_error or 'failed'}" if failed else ""})
 
     def _coach(self, c: _Ctx, analysis: Analysis, vec, pv, decision) -> Turn:
         conn, today = c.conn, c.today
@@ -393,7 +427,8 @@ class Pipeline:
             text = render_route(route, c.country)
             return self._finish(c, route, [{"text": text, "labels": [GUARDRAIL_LABEL], "source_ids": []}],
                                 f"{text} {GUARDRAIL_LABEL}", c.risk if route == "fail_safe" else decision.risk,
-                                vec=vec, label="coaching", prompt_version=pv, degraded=True, debug=debug)
+                                vec=vec, label="coaching", prompt_version=pv, degraded=True,
+                                debug={**debug, "error_type": f"composer:{e.kind}"})
 
         for s in reply.segments:                          # raw ids in the text are never shown (labels are code's)
             s.text = strip_source_ids(s.text)
@@ -406,7 +441,8 @@ class Pipeline:
             text = render_route(route, c.country)
             return self._finish(c, route, [{"text": text, "labels": [GUARDRAIL_LABEL], "source_ids": []}],
                                 f"{text} {GUARDRAIL_LABEL}", decision.risk, vec=vec, label="coaching",
-                                prompt_version=cpv, debug={**debug, "output_violation": chk.violation})
+                                prompt_version=cpv, debug={**debug, "output_violation": chk.violation,
+                                                           "error_type": f"output_check:{chk.violation}"})
 
         first_reply = not conn.execute("SELECT 1 FROM messages WHERE session_id=? AND role='assistant' LIMIT 1",
                                        (c.session.id,)).fetchone()
@@ -414,10 +450,17 @@ class Pipeline:
         segs, text = render(reply, label_map, disclaimer=first_reply, footer=footer)
         cites_ba = any(i.startswith("S") for i in cited)
         asked_ba = bool(analysis.kb_query.strip())         # a pure recall question ("what did I say?") needs no BA
-        debug["not_found_line"] = ba.nothing_found and asked_ba and not cites_ba
-        if debug["not_found_line"]:                       # never contradict a [BA guide] citation in the same reply
-            segs.insert(0, {"text": NOT_FOUND_LINE, "labels": [], "source_ids": [], "code": True})
-            text = f"{NOT_FOUND_LINE} {text}"
+        # D58: the composer's own "the excerpts do not answer this" flag counts too (it read them; the cosine cut-off
+        # alone misses most uncovered questions). Never contradict a [BA guide] citation: with one, the code line says
+        # the guidance is the closest general one instead of "couldn't find".
+        composer_nf = bool(getattr(reply, "nothing_found", False))
+        debug["composer_nothing_found"] = composer_nf
+        debug["not_found_line"] = (ba.nothing_found or composer_nf) and asked_ba and not cites_ba
+        debug["partial_line"] = composer_nf and asked_ba and cites_ba
+        line = NOT_FOUND_LINE if debug["not_found_line"] else PARTIAL_LINE if debug["partial_line"] else ""
+        if line:
+            segs.insert(0, {"text": line, "labels": [], "source_ids": [], "code": True})
+            text = f"{line} {text}"
         if clarify:
             segs.append({"text": CLARIFY_LINE, "labels": [], "source_ids": [], "code": True})
             text = f"{text}\n{CLARIFY_LINE}"

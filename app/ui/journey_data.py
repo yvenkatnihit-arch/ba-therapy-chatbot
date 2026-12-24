@@ -38,7 +38,11 @@ def load(path: Path) -> dict | None:
 
 def _frac(x: list[int] | dict) -> str:
     k, n = (x["k"], x["n"]) if isinstance(x, dict) else x
-    return f"{k}/{n} ({100 * k / n:.0f}%)" if n else "n/a"
+    if not n:
+        return "n/a"
+    pct = 100 * k / n
+    exact = k in (0, n) or round(pct) not in (0, 100)       # 364/365 is 99.7%, never "100%"
+    return f"{k}/{n} ({pct:.0f}%)" if exact else f"{k}/{n} ({pct:.1f}%)"
 
 
 def headline_rows(res: dict) -> list[dict]:

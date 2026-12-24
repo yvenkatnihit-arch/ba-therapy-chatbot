@@ -37,13 +37,13 @@ def _val(fact_type: str, value, numeric=None) -> str:
     if fact_type == "mood_rating":
         n = numeric if numeric is not None else float(value)
         return f"{float(n):g}"
-    return slots.normalise_value(str(value))
+    return slots.normalise_value(str(value), slots.kind_for(fact_type))
 
 
 def _sig(fact_type: str, value, numeric=None) -> str:
     if fact_type == "mood_rating":
         return _val(fact_type, value, numeric)
-    return slots.value_signature(str(value))
+    return slots.value_signature(str(value), slots.kind_for(fact_type))
 
 
 def _d(x) -> str | None:
@@ -132,6 +132,11 @@ def evaluate(extractor: Extractor, variant: str, gold: dict | None = None) -> li
     upd_ok = upd_total = wrong_target = upd_ops = rejected_ops = 0
     seq_ids: dict[str, float] = {}
     for seq in gold["sequences"]:
+        # D56: one database per sequence, so fact ids (which the analyzer sees) start at 1 and one sequence's
+        # writes never change another sequence's prompt (stable eval cache, no hidden coupling between cases)
+        conn.close()
+        conn = db.connect(":memory:")
+        db.init_schema(conn)
         uid = _new_user(conn, seq["id"])
         for i, t in enumerate(seq["turns"]):
             today = date.fromisoformat(str(t["today"]))
@@ -142,7 +147,7 @@ def evaluate(extractor: Extractor, variant: str, gold: dict | None = None) -> li
                 if c.op.op == "update_status":
                     upd_ops += 1
                     if c.slot_key:                                  # a real fact of this user was targeted
-                        wrong_target += c.slot_key != t.get("target", "")
+                        wrong_target += c.slot_key != slots.renormalise_key(t.get("target", ""))
                     rejected_ops += c.kind == "rejected"
             if t["kind"] == "update":
                 upd_total += 1

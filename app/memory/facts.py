@@ -187,7 +187,8 @@ def _apply_new(conn, user_id, op: FactOp, today: date, reported_at: datetime, so
     kind, prev_id = "new", None
     if cur is not None:
         old = _row_to_fact(cur)
-        same_value = slots.value_signature(old.value_text) == slots.value_signature(value)
+        k = slots.kind_for(ft)
+        same_value = slots.value_signature(old.value_text, k) == slots.value_signature(value, k)
         same_num = (old.numeric_value or 0) == (numeric or 0)
         if old.status == status and same_value and same_num:
             return FactChange("noop", op, fact_id=old.id, slot_key=slot, reason="duplicate")
@@ -206,40 +207,57 @@ def _apply_new(conn, user_id, op: FactOp, today: date, reported_at: datetime, so
     return FactChange(kind, op, fact_id=new_id, prev_id=prev_id, slot_key=slot)
 
 
-def _apply_update(conn, user_id, op: FactOp, reported_at: datetime, source_message_id, session_id):
+def _apply_update(conn, user_id, op: FactOp, today: date, reported_at: datetime, source_message_id, session_id
+                  ) -> list[FactChange]:
     if op.fact_id is None:
-        return FactChange("rejected", op, reason="missing_fact_id")
+        return [FactChange("rejected", op, reason="missing_fact_id")]
     old = get_fact(conn, user_id, op.fact_id)            # scoped to this user: foreign ids look unknown
     if old is None:
-        return FactChange("rejected", op, reason="unknown_fact_id")
+        return [FactChange("rejected", op, reason="unknown_fact_id")]
     if not old.is_current or old.status not in OPEN_STATUSES:
-        return FactChange("rejected", op, fact_id=old.id, slot_key=old.slot_key, reason="not_open")
+        return [FactChange("rejected", op, fact_id=old.id, slot_key=old.slot_key, reason="not_open")]
     if op.status not in _UPDATE_TARGETS:
-        return FactChange("rejected", op, fact_id=old.id, slot_key=old.slot_key, reason="invalid_status")
+        return [FactChange("rejected", op, fact_id=old.id, slot_key=old.slot_key, reason="invalid_status")]
     if op.confidence < MIN_CONFIDENCE:
-        return FactChange("needs_confirmation", op, fact_id=old.id, slot_key=old.slot_key,
-                          reason="low_confidence")
+        return [FactChange("needs_confirmation", op, fact_id=old.id, slot_key=old.slot_key,
+                           reason="low_confidence")]
     kind = "retraction" if op.status == "retracted" else "status_change"
     conn.execute("UPDATE facts SET is_current=0 WHERE id=? AND user_id=?", (old.id, user_id))
     new_id = _insert(conn, user_id, fact_type=old.fact_type, slot_key=old.slot_key, value_text=old.value_text,
                      status=op.status, event_date=old.event_date, numeric_value=old.numeric_value,
                      reported_at=reported_at, source_message_id=source_message_id, session_id=session_id,
                      supersedes_id=old.id, change_kind=kind, confidence=op.confidence)
-    return FactChange(kind, op, fact_id=new_id, prev_id=old.id, slot_key=old.slot_key)
+    out = [FactChange(kind, op, fact_id=new_id, prev_id=old.id, slot_key=old.slot_key)]
+    if op.status == "rescheduled" and old.fact_type == "planned_activity":
+        out.append(_rescheduled_to(conn, user_id, op, old, today, reported_at, source_message_id, session_id))
+    return out
+
+
+def _rescheduled_to(conn, user_id, op: FactOp, old: FactRow, today: date, reported_at: datetime,
+                    source_message_id, session_id) -> FactChange:
+    """D56: "move the run to Sunday" keeps the old plan as rescheduled AND writes the plan on its new date (code
+    resolves the date). No usable date: the bot asks (needs_confirmation); the old plan is still marked moved."""
+    new_date = resolve_date(op.when_text, today) if op.when_text else None
+    if new_date is None or new_date == old.event_date:
+        return FactChange("needs_confirmation", op, fact_id=old.id, slot_key=old.slot_key,
+                          reason="reschedule_date_unresolved")
+    follow = FactOp(op="new", fact_type="planned_activity", value_text=old.value_text, status="planned",
+                    when_text=new_date.isoformat(), numeric_value=old.numeric_value, confidence=op.confidence)
+    return _apply_new(conn, user_id, follow, today, reported_at, source_message_id, session_id)
 
 
 def apply_fact_ops(conn: sqlite3.Connection, user_id: int, ops: list[FactOp], *, today: date,
                    reported_at: datetime, source_message_id: int | None = None,
                    session_id: int | None = None) -> list[FactChange]:
-    """Validate and write ops in ONE transaction (or a savepoint inside the caller's). Returns one change/op."""
+    """Validate and write ops in ONE transaction (or a savepoint inside the caller's). Returns one change per op,
+    plus one for the new plan of a reschedule (D56)."""
     changes: list[FactChange] = []
     with atomic(conn):
         for op in ops:
             if op.op == "update_status":
-                ch = _apply_update(conn, user_id, op, reported_at, source_message_id, session_id)
+                changes += _apply_update(conn, user_id, op, today, reported_at, source_message_id, session_id)
             else:
-                ch = _apply_new(conn, user_id, op, today, reported_at, source_message_id, session_id)
-            changes.append(ch)
+                changes.append(_apply_new(conn, user_id, op, today, reported_at, source_message_id, session_id))
     counts: dict[str, int] = {}
     for c in changes:
         counts[c.kind] = counts.get(c.kind, 0) + 1

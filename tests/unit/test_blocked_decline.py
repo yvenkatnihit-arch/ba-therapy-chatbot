@@ -40,6 +40,8 @@ def test_provider_block_gets_a_kind_decline_with_contacts(tmp_path):
     assert "can't help with that" in t.reply_text and "try again" not in t.reply_text.lower()
     assert "14416" in t.reply_text                       # crisis contacts stay (no safety label is known)
     assert t.debug["analyzer_error"] == "blocked"
+    row = conn.execute("SELECT degraded, error_type FROM agent_runs WHERE run_id=?", (t.run_id,)).fetchone()
+    assert row["degraded"] == 1 and row["error_type"] == "analyzer:blocked"    # shown on the Observability tab
     conn.close()
     vectorstore.close_all()
 
@@ -48,5 +50,7 @@ def test_an_outage_still_says_trouble_responding(tmp_path):
     conn, uid, pipe = _pipe(tmp_path, "server")
     t = pipe.handle_turn(conn, uid, "I want to plan something for the weekend.", "t1")
     assert t.route == "fail_safe" and "trouble responding" in t.reply_text
+    err = conn.execute("SELECT error_type FROM agent_runs WHERE run_id=?", (t.run_id,)).fetchone()["error_type"]
+    assert err == "analyzer:server"
     conn.close()
     vectorstore.close_all()

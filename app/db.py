@@ -181,10 +181,32 @@ def _add_missing_columns(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _rekey_fact_slots(conn: sqlite3.Connection) -> None:
+    """D56, once per database: facts written before the new key normaliser get their text slot keys re-made, so a
+    reworded repeat of an old plan is still recognised. Every version of a slot shares one old key, so history
+    chains stay together. A key that would collide with another current fact is left as it was."""
+    conn.execute("CREATE TABLE IF NOT EXISTS migrations(name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
+    if conn.execute("SELECT 1 FROM migrations WHERE name='d56_rekey_slots'").fetchone():
+        return
+    from app.memory.slots import renormalise_key
+    with tx(conn):
+        pairs = conn.execute("SELECT DISTINCT user_id, slot_key FROM facts").fetchall()
+        for r in pairs:
+            new = renormalise_key(r["slot_key"])
+            if new == r["slot_key"]:
+                continue
+            taken = conn.execute("SELECT 1 FROM facts WHERE user_id=? AND slot_key=? LIMIT 1",
+                                 (r["user_id"], new)).fetchone()
+            if not taken:
+                conn.execute("UPDATE facts SET slot_key=? WHERE user_id=? AND slot_key=?", (new, r["user_id"], r["slot_key"]))
+        conn.execute("INSERT INTO migrations(name, applied_at) VALUES('d56_rekey_slots', datetime('now'))")
+
+
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     conn.commit()
     _add_missing_columns(conn)
+    _rekey_fact_slots(conn)
     # Databases created before D38 stored vectors as BLOB columns: move them into the Chroma store and drop the columns.
     if any(r[1] == "embedding" for t in ("ba_chunks", "messages") for r in conn.execute(f"PRAGMA table_info({t})")):
         from app.vectorstore import migrate_blobs

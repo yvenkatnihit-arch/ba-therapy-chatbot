@@ -252,3 +252,42 @@ Query form `ana` = message + the analyzer's `kb_query` (what `Pipeline` searches
 
 dense+ana vs dense+raw: 14 wins / 8 losses / 21 ties (+6 net); mean difference +0.015 [-0.033, +0.063]. By type: conversational +5 net,
 scenario +4 net, page-seeded -3 net. E7 on this query form: AUC 0.869, threshold 0.718, F1 0.57, false-abstain 4.7% (leave-one-out identical).
+
+## Third pass, live query form, offline (2026-12-25, D56 to D58)
+
+The live query (message + analyzer_smart v10 `kb_query`) was computed once for the 51 gold queries (51 analyzer + 43
+embedding calls, now in `eval/cache.sqlite`), and every experiment below reran offline with zero calls. First retrieval
+run in `eval/reports/history.csv`: `uv run python -m eval.run --suite retrieval --variant dense+anad --offline`.
+
+| Shipped search, step by step | recall@4 | hit@4 | MRR | note |
+|---|---|---|---|---|
+| dense, 2 per doc (before) | 0.342 | 0.953 | 0.798 | |
+| **+ one chunk per page (D56, shipped)** | **0.349** | **0.953** | **0.798** | +2 / -0 queries |
+
+"Nothing found" signals on the same 51 queries (8 uncovered): top cosine AUC 0.715, leave-one-out F1 0.33 (current);
+top1 - mean 0.828 / 0.00; z-score 0.730 / 0.20; top1 - top10 0.776 / 0.33; mean of top 4 0.689 / 0.00. A hubness
+correction (CSLS: subtract each chunk's mean cosine to its 10 or 50 nearest of 796 embedded messages) lowered recall
+(lambda 0.5: 0.311 to 0.359, net -9 to -1) and did not help abstention. The real composer on the same questions
+(51 flash calls) cites a BA page for 7 of 8 uncovered questions, but its own `nothing_found` flag fires on 3 of 8 and
+0 of 43 answerable ones, so D58 uses that flag (1/8 -> 3/8 uncovered questions get an honest code line).
+
+### Bake-off of other retrieval methods (D58)
+
+23 methods, offline, same 51 queries and final pick; decision rule as above (>= 6 net wins on recall@4, hit@4 not lower).
+
+| Method | recall@4 | hit@4 | MRR | net wins | 95% CI of the recall@4 gain | cost to adopt |
+|---|---|---|---|---|---|---|
+| shipped | 0.349 | 0.953 | 0.798 | | | |
+| + local MiniLM cross-encoder (blend) | 0.380 | 0.977 | 0.816 | +9 | -0.000 to +0.059 | torch (~1 GB image, estimate), +1.6 s per turn on CPU |
+| + local bge-reranker-base (blend) | 0.406 | 1.000 | 0.828 | +8 | +0.004 to +0.120 | +10.8 s per turn on CPU |
+| + local bge-small embeddings (blend) | 0.383 | 0.953 | 0.793 | +6 | -0.019 to +0.097 | second model, +12 ms |
+| Rocchio expansion from top 3 (b=0.6) | 0.367 | 0.953 | 0.833 | +6 | -0.009 to +0.042 | none; recall@20 0.767 -> 0.712 |
+| dense + BM25 weighted RRF (w=0.5) | 0.391 | 0.977 | 0.826 | +3 | | none |
+| MMR, page-level scoring, neighbour boost, reranker or BM25 alone | worse or equal | | | | | |
+
+**Verdict: keep the shipped search.** The only gain clearly above noise costs about 11 s per turn on a CPU; the
+practical MiniLM blend has an interval that touches zero, gains mostly on page-seeded queries (the least chat-like),
+and would add torch to the image. No method separates uncovered questions better (bge-reranker AUC 0.788, leave-one-out
+F1 0.00). Not run (need Gemini): HyDE (~51 flash-lite + 51 embedding calls), an LLM reranker of the top 20 (+1 call per
+turn). Next step: a hosted or GPU reranker.
+

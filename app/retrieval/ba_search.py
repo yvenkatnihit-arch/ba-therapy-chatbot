@@ -5,7 +5,8 @@
 * Only chunks with safety_flag=0 and a stored vector are ever returned (flagged chunks are not in FTS either).
 * The FTS5 MATCH string is built from tokenised terms, each double-quoted, joined with OR. Raw text never
   reaches MATCH, so quotes, OR, NEAR(, * and the like cannot change the query structure or raise.
-* Final list: top `ba_top_k` fused candidates, at most `ba_max_per_doc` per document, keep `ba_keep`.
+* Final list: top `ba_top_k` fused candidates, at most `ba_max_per_doc` per document and one chunk per page,
+  keep `ba_keep`.
   If the cap leaves fewer than `ba_keep`, the list is filled from the next candidates (still capped).
 * No-answer: `nothing_found` when the best dense cosine among the returned hits is below `ba_min_score`.
 * The dense matrix is cached in-process per database file (rebuilt when the chunk table changes).
@@ -147,16 +148,20 @@ def _hit(idx: _Index, pos: int, score: float, dense: float) -> BAHit:
 
 
 def diversify(ordered: list[int], idx: _Index, *, top_k: int, keep: int, max_per_doc: int) -> list[int]:
-    """Cap chunks per document over the first `top_k` candidates; backfill from later ones if short."""
+    """Cap chunks per document over the first `top_k` candidates; backfill from later ones if short.
+    One chunk per page (D56): a second chunk of an already chosen page would spend one of the `keep` slots on a
+    page that is already cited, so the next page is taken instead."""
     chosen: list[int] = []
     per_doc: dict[str, int] = {}
+    seen_pages: set[tuple[str, int]] = set()
 
     def take(positions: list[int]) -> None:
         for p in positions:
-            d = idx.meta[p]["doc_id"]
-            if len(chosen) < keep and p not in chosen and per_doc.get(d, 0) < max_per_doc:
+            d, pg = idx.meta[p]["doc_id"], (idx.meta[p]["doc_id"], idx.meta[p]["page"])
+            if len(chosen) < keep and p not in chosen and per_doc.get(d, 0) < max_per_doc and pg not in seen_pages:
                 chosen.append(p)
                 per_doc[d] = per_doc.get(d, 0) + 1
+                seen_pages.add(pg)
 
     take(ordered[:top_k])
     if len(chosen) < keep:

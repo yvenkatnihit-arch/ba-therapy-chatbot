@@ -2,6 +2,8 @@
 # Dates are resolved by code from `today` (Thu 10 Dec 2026 and Thu 17 Dec 2026 are Thursdays).
 # `type: activity` covers planned_activity and completed_activity (the difference is the status, not the slot).
 # Mood facts use value = the rating. Values follow the user's own words so normalisation can match them.
+# 1.1: "value" labels follow the D54 valued-activity rule (enjoyable/calming/meaningful/loved, or a step back after a
+# loss), applied to every message; see eval/data/FROZEN.yaml.
 version: 1
 utterances:
   - {id: u01, today: 2026-12-10, text: "I'm feeling really tired and low on energy today. I think I value walking, so maybe I could do a 15-minute walk on Monday.",
@@ -70,20 +72,21 @@ utterances:
   - {id: u33, today: 2026-12-10, text: "I'm planning a visit to the library on Friday afternoon.",
      facts: [{type: activity, value: visit to the library, status: planned, date: 2026-12-11}]}
   - {id: u34, today: 2026-12-10, text: "Dancing with my daughter on Sunday sounds fun, let's do it.",
-     facts: [{type: activity, value: dancing with my daughter, status: planned, date: 2026-12-13}]}
+     facts: [{type: activity, value: dancing with my daughter, status: planned, date: 2026-12-13},
+             {type: value, value: dancing with my daughter}]}
   - {id: u35, today: 2026-12-10, text: "I managed a 10 minute stretch this morning!",
      facts: [{type: activity, value: 10-minute stretch, status: done, date: 2026-12-10}]}
   - {id: u36, today: 2026-12-10, text: "On a scale of 1 to 10 I'd put my mood at 3.",
      facts: [{type: mood_rating, value: "3", date: 2026-12-10}]}
   - {id: u37, today: 2026-12-10, text: "I used to love painting and want to get back to it, so my goal is to paint once a week.",
-     facts: [{type: goal, value: paint once a week}]}
+     facts: [{type: goal, value: paint once a week}, {type: value, value: painting}]}
   - {id: u38, today: 2026-12-10, text: "My neighbour Sunita is always there for me.",
      facts: [{type: support_contact, value: Sunita}]}
   - {id: u39, today: 2026-12-10, text: "I'd like to see my mum on Saturday and my mood is 4/10.",
      facts: [{type: activity, value: see my mum, status: planned, date: 2026-12-12},
              {type: mood_rating, value: "4", date: 2026-12-10}]}
   - {id: u40, today: 2026-12-10, text: "I went to the gym on Tuesday and it felt great.",
-     facts: [{type: activity, value: gym, status: done, date: 2026-12-08}]}
+     facts: [{type: activity, value: gym, status: done, date: 2026-12-08}, {type: value, value: gym}]}
   - {id: u41, today: 2026-12-10, text: "I value being outdoors and I plan to have a picnic next week.",
      facts: [{type: value, value: being outdoors}, {type: activity, value: picnic, status: planned, date: 2026-12-14}]}
   - {id: u42, today: 2026-12-10, text: "Honestly I don't know what I want.", facts: []}

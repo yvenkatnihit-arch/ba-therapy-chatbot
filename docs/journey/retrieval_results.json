@@ -1,0 +1,194 @@
+{
+ "_about": "BA-document retrieval experiments, copied from the committed reports so the Approaches tab can show them. Re-run: uv run python -m eval.suites.retrieval_experiments e4 e7 e2 --config dense+anad. 51 gold queries (43 answerable, 8 unanswerable); small sets, read the intervals.",
+ "e4": {
+  "source": "docs/EXPERIMENTS_RETRIEVAL.md, sections E4 overall and E4 re-run with the real analyzer",
+  "question": "How should the search query be formed, and dense, keyword (BM25) or hybrid search?",
+  "rows": [
+   {
+    "config": "bm25 + raw message",
+    "recall@4": 0.207,
+    "hit@4": 0.651,
+    "MRR": 0.508,
+    "recall@20": 0.541
+   },
+   {
+    "config": "hybrid + raw message",
+    "recall@4": 0.387,
+    "hit@4": 0.884,
+    "MRR": 0.775,
+    "recall@20": 0.683
+   },
+   {
+    "config": "hybrid + kb_query only",
+    "recall@4": 0.264,
+    "hit@4": 0.814,
+    "MRR": 0.657,
+    "recall@20": 0.619
+   },
+   {
+    "config": "dense + raw message",
+    "recall@4": 0.347,
+    "hit@4": 0.907,
+    "MRR": 0.777,
+    "recall@20": 0.703
+   },
+   {
+    "config": "dense + kb_query only",
+    "recall@4": 0.319,
+    "hit@4": 0.884,
+    "MRR": 0.725,
+    "recall@20": 0.664
+   },
+   {
+    "config": "dense + message + analyzer kb_query (chosen)",
+    "recall@4": 0.362,
+    "hit@4": 0.953,
+    "MRR": 0.785,
+    "recall@20": 0.756
+   }
+  ],
+  "verdict": "Dense on the message joined with the analyzer's kb_query: +6 net wins over the raw message; kb_query alone loses; BM25 alone loses badly (-26 net)."
+ },
+ "e7": {
+  "source": "docs/EXPERIMENTS_RETRIEVAL.md (E7) and docs/SCENARIO_FIXES.md (D46b, third live run)",
+  "question": "Below which top cosine score should the app say the BA materials have nothing on this?",
+  "rows": [
+   {
+    "query form": "stand-alone rewrite (dense+cat)",
+    "AUC": 0.846,
+    "threshold": 0.723,
+    "false-abstain": 0.047,
+    "LOO F1": 0.43
+   },
+   {
+    "query form": "analyzer v5 (dense+ana)",
+    "AUC": 0.869,
+    "threshold": 0.718,
+    "false-abstain": 0.047,
+    "LOO F1": 0.57
+   },
+   {
+    "query form": "smart analyzer v8 (dense+anad)",
+    "AUC": 0.72,
+    "threshold": 0.688,
+    "false-abstain": 0.047,
+    "LOO F1": 0.31
+   },
+   {
+    "query form": "smart analyzer v9 (dense+anad), kept 0.688",
+    "AUC": 0.695,
+    "threshold": 0.688,
+    "false-abstain": 0.07,
+    "LOO F1": 0.0
+   }
+  ],
+  "verdict": "BA_MIN_SCORE = 0.688. The cosine alone separates answerable from unanswerable questions only weakly (8 unanswerable queries); the stronger fix is a relevance judge (U6)."
+ },
+ "u6": {
+  "source": "docs/EXPERIMENTS_RETRIEVAL.md, U6",
+  "question": "Does an LLM relevance judge abstain better than the threshold?",
+  "rows": [
+   {
+    "method": "dense threshold (leave-one-out)",
+    "abstain P": 0.5,
+    "abstain R": 0.38,
+    "F1": 0.43,
+    "false-abstain": 0.07
+   },
+   {
+    "method": "LLM relevance judge (small model)",
+    "abstain P": 0.67,
+    "abstain R": 1.0,
+    "F1": 0.8,
+    "false-abstain": 0.093
+   }
+  ],
+  "verdict": "Not adopted: refuses 4 of 43 answerable questions (above the 5% limit) and adds one LLM call per turn."
+ },
+ "e2": {
+  "source": "docs/EXPERIMENTS_RETRIEVAL.md, E2",
+  "question": "Index only the BA pages listed in the manifest, or every page?",
+  "rows": [
+   {
+    "index": "manifest pages (chosen)",
+    "pages": 281,
+    "chunks": 419,
+    "recall@4": 0.386,
+    "MRR": 0.812,
+    "safety-flagged chunks": "9 (2%)"
+   },
+   {
+    "index": "all pages",
+    "pages": 720,
+    "chunks": 1173,
+    "recall@4": 0.367,
+    "MRR": 0.783,
+    "safety-flagged chunks": "74 (6%)"
+   }
+  ],
+  "verdict": "Same retrieval quality; the manifest keeps non-BA CBT pages out of [BA guide] citations, has 3x fewer flagged chunks and 2.8x fewer chunks to embed."
+ },
+ "bakeoff": {
+  "source": "docs/EXPERIMENTS_RETRIEVAL.md, section 'Bake-off of other retrieval methods (D58)'",
+  "question": "Does any other retrieval method beat the shipped search (dense on message + analyzer_smart v10 kb_query, one chunk per page)?",
+  "rows": [
+   {
+    "method": "shipped: dense, 2 per doc, 1 chunk per page",
+    "recall@4": 0.349,
+    "hit@4": 0.953,
+    "MRR": 0.798,
+    "net wins": "-",
+    "cost": "-"
+   },
+   {
+    "method": "dense + local MiniLM cross-encoder (blend)",
+    "recall@4": 0.38,
+    "hit@4": 0.977,
+    "MRR": 0.816,
+    "net wins": "+9 (CI touches 0)",
+    "cost": "torch ~1 GB image, +1.6 s/turn CPU"
+   },
+   {
+    "method": "dense + local bge-reranker-base (blend)",
+    "recall@4": 0.406,
+    "hit@4": 1.0,
+    "MRR": 0.828,
+    "net wins": "+8 (CI > 0)",
+    "cost": "+10.8 s/turn CPU"
+   },
+   {
+    "method": "dense + local bge-small embeddings (blend)",
+    "recall@4": 0.383,
+    "hit@4": 0.953,
+    "MRR": 0.793,
+    "net wins": "+6 (CI incl. 0)",
+    "cost": "extra model, +12 ms"
+   },
+   {
+    "method": "Rocchio query expansion from top 3 (b=0.6)",
+    "recall@4": 0.367,
+    "hit@4": 0.953,
+    "MRR": 0.833,
+    "net wins": "+6 (CI incl. 0)",
+    "cost": "none; recall@20 0.767 -> 0.712"
+   },
+   {
+    "method": "dense + BM25 weighted RRF (w=0.5)",
+    "recall@4": 0.391,
+    "hit@4": 0.977,
+    "MRR": 0.826,
+    "net wins": "+3 (fails rule)",
+    "cost": "none"
+   },
+   {
+    "method": "MMR, page-level scoring, neighbour-page boost, reranker or BM25 alone",
+    "recall@4": null,
+    "hit@4": null,
+    "MRR": null,
+    "net wins": "worse or equal",
+    "cost": "-"
+   }
+  ],
+  "verdict": "Kept the shipped search. The only gain clearly above noise (bge-reranker) costs ~11 s per turn on CPU; the practical one (MiniLM, +1.6 s, torch) has a CI that touches zero and gains mostly on page-seeded questions, the least chat-like. No method improved 'nothing found' (best AUC 0.788, leave-one-out F1 0.00). Next step with a GPU or a hosted reranker."
+ }
+}

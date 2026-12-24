@@ -4,6 +4,7 @@ import pytest
 
 from app.config import Settings
 from app.llm import LLM, FakeBackend
+from app.memory import slots
 from app.memory.baseline_extract import extract
 from app.types import FactOp
 from eval.core import EvalContext
@@ -41,7 +42,7 @@ def oracle(text, today, open_facts):
                 for f in open_facts}
         return [_new_op(w) for w in want if suite._gold_state([w]).pop() not in have and w.get("status", "planned") != "skipped"
                 or (w.get("status") == "cancelled" and suite._gold_state([w]).pop() not in have)]
-    target = next((f for f in open_facts if f.slot_key == g["target"]), None)
+    target = next((f for f in open_facts if f.slot_key == slots.renormalise_key(g["target"])), None)
     for w in want:
         status = w.get("status", "active")
         if target is not None and w["type"] == "activity" and status in {"done", "skipped", "cancelled", "rescheduled"} \

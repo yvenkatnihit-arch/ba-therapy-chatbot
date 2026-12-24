@@ -1,4 +1,4 @@
-"""Browser E2E for the guardrail journey (D40 step 7): the Guardrail Lab and Journey tabs, a chat on approach D, and
+"""Browser E2E for the guardrail journey (D40 step 7): the Guardrail Lab and Approaches tabs, a chat on approach D, and
 date flows with the app clock set to Thu 17 Dec 2026. Scratch DB copies, synthetic test users. Reuses run_e2e.py.
 
     uv run --extra nemo --with playwright python tests/e2e/run_journey.py
@@ -85,10 +85,10 @@ def main() -> int:  # noqa: C901 - one linear script of cases reads best
                 p = E.open_app(ctx, srv_off)
                 E.signup(p, "e2e_nolab")
                 E.wait_in(p)
-                n = p.get_by_role("tab", name="Guardrail Lab").count() + p.get_by_role("tab", name="Journey").count()
+                n = p.get_by_role("tab", name="Guardrail Lab").count() + p.get_by_role("tab", name="Approaches").count()
                 p.close()
                 return n == 0, f"lab/journey tabs visible without the flag: {n}"
-            E.run_case("G01", "Lab flag", "Lab tabs hidden when GUARDRAIL_LAB is off", "no Lab / Journey tab", g01)
+            E.run_case("G01", "Lab flag", "Lab tabs hidden when GUARDRAIL_LAB is off", "no Lab / Approaches tab", g01)
 
             # ------------------------------------------------------------------ recommended defaults (D44), plain chat
             dpage = E.open_app(ctx, srv_off)
@@ -140,8 +140,8 @@ def main() -> int:  # noqa: C901 - one linear script of cases reads best
             E.wait_in(page)
 
             def g02():
-                ok = page.get_by_role("tab", name="Guardrail Lab").count() == 1 and page.get_by_role("tab", name="Journey").count() == 1
-                return ok, "Lab and Journey tabs shown with GUARDRAIL_LAB=1"
+                ok = page.get_by_role("tab", name="Guardrail Lab").count() == 1 and page.get_by_role("tab", name="Approaches").count() == 1
+                return ok, "Lab and Approaches tabs shown with GUARDRAIL_LAB=1"
             E.run_case("G02", "Lab flag", "Lab tabs shown when the flag is on", "both tabs present", g02)
 
             # ------------------------------------------------------------------ lab: default D, the regex story, toggles
@@ -234,14 +234,21 @@ def main() -> int:  # noqa: C901 - one linear script of cases reads best
 
             # ------------------------------------------------------------------ journey tab
             def j01():
-                _tab(page, "Journey")
+                _tab(page, "Approaches")
                 page.get_by_text("Messages the regex got wrong").wait_for(timeout=30000)
                 has = all(page.get_by_text(t).count() > 0 for t in
-                          ("Input guardrails:", "Output guardrails:", "Smarter, not stricter",
+                          ("Now: 365 frozen test messages", "Output guardrails:", "Smarter, not stricter",
                            "Analyzer model: flash-lite vs flash"))
-                s = E.shot(page, "j01_journey")
-                return has and not E.has_exception(page), "journey sections rendered", s
-            E.run_case("J01", "Journey", "Journey tab renders the story and the results", "all sections, no exception", j01)
+                seen = {}
+                for sub, marker in (("Facts", "Fact extraction: frozen gold set"),
+                                    ("Retrieval", "E7: the 'nothing found' cut-off"),
+                                    ("Replies", "Reply writer (composer) prompt versions")):
+                    _tab(page, sub)
+                    page.get_by_text(marker).first.wait_for(timeout=15000)
+                    seen[sub] = page.get_by_text(marker).first.is_visible()
+                s = E.shot(page, "j01_approaches")
+                return has and all(seen.values()) and not E.has_exception(page), f"guardrail sections={has}; sub-tabs {seen}", s
+            E.run_case("J01", "Approaches", "Approaches tab renders guardrails, facts, retrieval and replies", "all sections, no exception", j01)
 
             # ------------------------------------------------------------------ chat on approach D
             def c01():

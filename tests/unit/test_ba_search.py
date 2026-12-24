@@ -120,13 +120,21 @@ def test_per_doc_cap_and_keep(corpus, fake_llm):
 
 def test_diversify_unit():
     class Idx:
-        meta = [{"doc_id": d} for d in "AAAAABBC"]
+        meta = [{"doc_id": d, "page": i} for i, d in enumerate("AAAAABBC")]
 
     order = list(range(8))
     assert diversify(order, Idx, top_k=8, keep=4, max_per_doc=2) == [0, 1, 5, 6]
     # pool too narrow for the cap: backfill from later candidates
     assert diversify(order, Idx, top_k=3, keep=4, max_per_doc=2) == [0, 1, 5, 6]
     assert diversify(order, Idx, top_k=8, keep=2, max_per_doc=2) == [0, 1]
+
+
+def test_diversify_takes_one_chunk_per_page():
+    class Idx:                                    # chunks 0 and 1 are two pieces of page A:3 (D56)
+        meta = [{"doc_id": "A", "page": 3}, {"doc_id": "A", "page": 3}, {"doc_id": "A", "page": 4},
+                {"doc_id": "B", "page": 1}, {"doc_id": "C", "page": 9}]
+
+    assert diversify(list(range(5)), Idx, top_k=8, keep=4, max_per_doc=2) == [0, 2, 3, 4]
 
 
 def test_candidates_are_the_pre_diversity_top_list(corpus, fake_llm):

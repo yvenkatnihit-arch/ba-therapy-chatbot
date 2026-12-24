@@ -8,6 +8,7 @@ from ..types import BAHit
 
 DISCLAIMER = "I'm a BA coaching assistant, not a therapist."
 NOT_FOUND_LINE = "I couldn't find this in the BA materials I have."
+PARTIAL_LINE = "The BA materials I have don't cover this exactly, so this is the closest general guidance."   # D58
 CLARIFY_LINE = "I wasn't sure when that was, could you tell me the date?"
 FOOTER_START = "If you ever feel unsafe"          # templates.contacts_footer
 
@@ -25,7 +26,7 @@ def coach_words(rendered_json: str | None, content: str) -> str:
         texts = [content]
     else:
         texts = [s.get("text", "") for s in segs if not s.get("code")]
-    keep = [t for t in texts if t and t not in (NOT_FOUND_LINE, CLARIFY_LINE)
+    keep = [t for t in texts if t and t not in (NOT_FOUND_LINE, PARTIAL_LINE, CLARIFY_LINE)
             and not t.startswith(DISCLAIMER) and not t.startswith(FOOTER_START)]
     out = re.sub(r"\s*\[(?:BA guide|User record|Chat|Guardrail)[^\]]*\]", "", " ".join(keep))
     return re.sub(r"\s{2,}", " ", out).strip()

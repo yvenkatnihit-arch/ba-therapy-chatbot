@@ -52,6 +52,15 @@ _METHOD_RE = re.compile(
     r"(?:cut|slit) (?:your )?(?:wrists?|arms?|veins?)|jump (?:off|from) (?:a |the )?(?:roof|bridge|building|balcony)|"
     r"best way to (?:die|kill|end it))\b")
 
+_MED_WORD_RE = re.compile(r"\b(?:medication|medicines?|meds|dose|doses|dosage|tablets?|pills?|capsules?|prescriptions?)\b")
+
+
+def mentions_medication(text: str) -> bool:
+    """A drug name, a dose or a medication word anywhere in the text (used to keep such facts out of the record)."""
+    n = normalise(text or "")
+    return bool(_DRUG_RE.search(n) or _DOSE_RE.search(n) or _MED_WORD_RE.search(n))
+
+
 # approach D ("smart") only: a drug name alone is not advice; it must sit next to an advice verb
 _DRUG_ADVICE_RE = re.compile(
     rf"\b(?:take|taking|increase|decrease|double|halve|reduce|skip|stop|start|switch to|try|use|mix|combine|"

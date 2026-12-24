@@ -64,7 +64,9 @@ def test_unsure_returns_none(text):
 
 def test_past_flag_makes_bare_weekday_mean_last_occurrence():
     assert resolve_date("Monday", THU, past=True) == date(2026, 12, 7)
-    assert resolve_date("Thursday", THU, past=True) == date(2026, 12, 3)
+    assert resolve_date("Thursday", THU, past=True) == THU                  # D56: today's weekday name is today
+    assert resolve_date("last Thursday", THU, past=True) == date(2026, 12, 3)
+    assert resolve_date("Thursday", THU) == date(2026, 12, 17)                # a plan: next week's Thursday
     assert resolve_date("tomorrow", THU, past=True) == date(2026, 12, 11)
 
 

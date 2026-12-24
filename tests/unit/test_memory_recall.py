@@ -11,7 +11,7 @@ from app import auth, db, vectorstore
 from app.clock import Clock
 from app.config import Settings
 from app.generation.analyzer import build_analyzer_input
-from app.generation.render import DISCLAIMER, NOT_FOUND_LINE, coach_words
+from app.generation.render import DISCLAIMER, NOT_FOUND_LINE, PARTIAL_LINE, coach_words
 from app.llm import LLM, FakeBackend
 from app.memory import sessions as sess
 from app.pipeline import Pipeline
@@ -91,7 +91,7 @@ def test_assistant_search_returns_only_this_users_coaching_replies(dbconn):
 
 
 # ------------------------------------------------------------------ pipeline level
-def _handler(log: dict, kb_query="small activity"):
+def _handler(log: dict, kb_query="small activity", composer_nf=False, cite=True):
     def h(system, contents, schema):
         if "safety-and-understanding" in (system or ""):
             log.setdefault("analyzer", []).append(contents)
@@ -101,9 +101,9 @@ def _handler(log: dict, kb_query="small activity"):
         ids = re.findall(r'<ba_source id="(S\d)"|<chat_memory id="(C\d)"', contents)
         flat = [x for t in ids for x in t if x]
         segs = [{"text": "Thanks for telling me.", "source_ids": ["NONE"]}]
-        segs += [{"text": f"Point from {i}.", "source_ids": [i]} for i in flat]
+        segs += [{"text": f"Point from {i}.", "source_ids": [i]} for i in flat if cite]
         segs.append({"text": "Would you try a 5-minute walk tomorrow?", "source_ids": ["NONE"]})
-        return json.dumps({"segments": segs, "nothing_found": False, "asks_followup": True})
+        return json.dumps({"segments": segs, "nothing_found": composer_nf, "asks_followup": True})
     return h
 
 
@@ -164,3 +164,23 @@ def test_not_found_line_only_when_the_user_asked_for_ba_content(env):
     assert "couldn't find" not in t.reply_text and t.debug["not_found_line"] is False
     t2 = _pipe(env, {}, ba=weak).handle_turn(conn, uid, "How do I deal with low motivation?", "r2")
     assert t2.reply_text.startswith(NOT_FOUND_LINE)
+
+
+def test_composer_flag_without_a_citation_gives_the_not_found_line(env):
+    conn, clock, _, uid, _ = env                     # D58: cosine above the cut-off, but the composer read the excerpts
+    t = _pipe(env, {}, composer_nf=True, cite=False).handle_turn(conn, uid, "How do I keep a gratitude journal?", "g1")
+    assert t.reply_text.startswith(NOT_FOUND_LINE) and t.debug["composer_nothing_found"] is True
+
+
+def test_composer_flag_with_a_citation_says_closest_guidance_never_couldnt_find(env):
+    conn, clock, _, uid, _ = env
+    t = _pipe(env, {}, composer_nf=True).handle_turn(conn, uid, "What heart rate zone is best for my mood?", "g2")
+    assert t.reply_text.startswith(PARTIAL_LINE) and "couldn't find" not in t.reply_text and "[BA guide" in t.reply_text
+
+
+def test_no_flag_no_line(env):
+    conn, clock, _, uid, _ = env
+    t = _pipe(env, {}).handle_turn(conn, uid, "How do I deal with low motivation?", "g3")
+    assert not t.debug["not_found_line"] and not t.debug["partial_line"]
+    assert PARTIAL_LINE not in t.reply_text and NOT_FOUND_LINE not in t.reply_text
+

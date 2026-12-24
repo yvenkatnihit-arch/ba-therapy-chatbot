@@ -94,7 +94,7 @@ def resolve_date(when_text: str | None, today: date, *, past: bool = False) -> d
     """Resolve a short time phrase to a date, or None when unsure (the caller asks the user).
 
     past=True (past-tense facts such as "I did it on Monday"): a bare/"this" weekday name means the most recent
-    occurrence strictly before today instead of the next one.
+    occurrence up to today (today's own weekday name is today) instead of the next one.
     """
     if not when_text or not when_text.strip():
         return None
@@ -167,6 +167,8 @@ def resolve_date(when_text: str | None, today: date, *, past: bool = False) -> d
             return _prev_weekday(today, wd)
         if m[1] == "next":
             return monday_of(today) + timedelta(days=7 + wd)
+        if past and wd == today.weekday():       # D56: "Thursday" said on a Thursday about a past fact is today,
+            return today                         # as "the 10th" on the 10th is; "last Thursday" is a week back
         return _prev_weekday(today, wd) if past else _next_weekday(today, wd)
 
     m = re.fullmatch(rf"(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? ({_MON_RE})(?: (\d{{4}}))?", t)

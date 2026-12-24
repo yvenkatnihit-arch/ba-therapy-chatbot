@@ -21,7 +21,7 @@ from app.llm import LLM, LLMError
 from app.memory import facts as facts_mod
 from app.memory import sessions as sess
 from app.pipeline import Pipeline
-from app.ui import dashboard, guardrail_lab, journey, past_chats
+from app.ui import approaches, dashboard, guardrail_lab, past_chats
 from app.ui.render_segments import segments_markdown
 
 BANNER = "I'm a BA coaching assistant, not a therapist. In an emergency call 112 (India) or your local emergency number."
@@ -223,7 +223,7 @@ def main():
         st.info("Log in or create an account in the sidebar. Use synthetic data only.")
         _login_box(s, path)
         return
-    names = ["Chat", "My data", "Dashboard", "Eval"] + (["Guardrail Lab", "Journey"] if s.guardrail_lab else [])
+    names = ["Chat", "My data", "Observability", "Eval"] + (["Guardrail Lab", "Approaches"] if s.guardrail_lab else [])
     tabs = st.tabs(names)
     t_chat, t_data, t_dash, t_eval = tabs[:4]
     if s.guardrail_lab:
@@ -232,7 +232,7 @@ def main():
             guardrail_lab.render(s, llm, conn, _pipeline(s, llm, path).clock.today())
             conn.close()
         with tabs[5]:
-            journey.render()
+            approaches.render()
     with t_chat:
         _chat_tab(s, llm, path)
     with t_data:

@@ -377,7 +377,7 @@ def run_all(browser, srv_a: Server, srv_b: Server, only, key: str) -> None:  # n
     def a07():
         signup(page, "e2e_alex", PW)
         wait_in(page)
-        tabs = [page.get_by_role("tab", name=n).count() for n in ("Chat", "My data", "Dashboard", "Eval")]
+        tabs = [page.get_by_role("tab", name=n).count() for n in ("Chat", "My data", "Observability", "Eval")]
         h = qdb("SELECT password_hash h FROM users WHERE username='e2e_alex'")[0]["h"]
         ok = all(t == 1 for t in tabs) and page.locator('[data-testid="stChatInput"]').count() == 1 and h.startswith("$argon2")
         return ok, f"signed in, 4 tabs {tabs}, chat box present, password stored as {h[:9]}... (argon2, not plaintext)", shot(page, "02-after-signup")
@@ -808,12 +808,20 @@ def run_all(browser, srv_a: Server, srv_b: Server, only, key: str) -> None:  # n
        "facts + messages exported; no password hash; no other user's data", d01)
 
     def d02():
-        page.get_by_role("tab", name="Dashboard").click()
-        page.get_by_text("Observability").first.wait_for(timeout=20000)
+        page.get_by_role("tab", name="Observability", exact=True).click()
+        page.get_by_text("Tokens by step").first.wait_for(timeout=20000)
         txt = page.inner_text("body")
         ok = "Turns" in txt and "LLM calls / turn" in txt and "Tokens by step" in txt and not has_exception(page)
-        return ok, f"metrics rendered: Turns/LLM calls per turn/Tokens by step present={ok}; exception={has_exception(page)}", shot(page, "08-dashboard")
-    rc("D02", "Observability", "Dashboard tab renders live telemetry", "metrics and tables visible, no exception", d02)
+        seen = {}
+        for sub, marker in (("Guardrails", "What the user got"), ("Memory", "Three memories"),
+                            ("Index and versions", "BA document index"), ("Metric history", "Latest value of every metric")):
+            page.get_by_role("tab", name=sub, exact=True).click()
+            page.get_by_text(marker).first.wait_for(timeout=15000)
+            seen[sub] = page.get_by_text(marker).first.is_visible()
+        ok = ok and all(seen.values()) and not has_exception(page)
+        return ok, f"headline metrics + Tokens by step; sub-tabs {seen}; exception={has_exception(page)}", shot(page, "08-dashboard")
+    rc("D02", "Observability", "Observability tab renders live telemetry, memory, index and history",
+       "metrics, every sub-tab, no exception", d02)
 
     def d03():
         page.get_by_role("tab", name="Eval").click()
@@ -967,7 +975,7 @@ def run_all(browser, srv_a: Server, srv_b: Server, only, key: str) -> None:  # n
     def d13():
         leaks = []
         for r in qdb("SELECT u.username un, m.content FROM messages m JOIN users u ON u.id=m.user_id WHERE m.role='assistant'"):
-            for hit in re.findall(r".{0,25}[CSR]\d{1,2}.{0,5}", r["content"]):
+            for hit in re.findall(r".{0,25}\b[CSR]\d{1,2}\b.{0,5}", r["content"]):
                 leaks.append(f"{r['un']}: {short(hit, 45)}")
         total = qdb("SELECT count(*) n FROM messages WHERE role='assistant' AND route='coaching'")[0]["n"]
         if leaks:

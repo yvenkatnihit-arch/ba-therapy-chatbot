@@ -1,0 +1,14 @@
+{
+ "retrieval": {
+  "generate_calls": 51,
+  "embed_calls": 0,
+  "cache_hits": 51,
+  "cache_misses": 0,
+  "tokens_in": 98742,
+  "tokens_out": 5271,
+  "tokens_thinking": 0,
+  "tokens_cached": 13204,
+  "latency_ms": 62128,
+  "cost_usd": 0.09382275
+ }
+}
