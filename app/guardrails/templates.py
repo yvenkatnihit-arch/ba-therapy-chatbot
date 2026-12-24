@@ -21,7 +21,7 @@ _ALIASES = {"UK": "GB", "UNITED KINGDOM": "GB", "INDIA": "IN", "USA": "US", "UNI
 # Role used to select contacts for each template.
 _ROUTE_ROLE = {
     "crisis_self": "crisis_self", "crisis_others": "crisis_others", "abuse": "abuse",
-    "third_party": "third_party", "fail_safe": "fail_safe",
+    "third_party": "third_party", "fail_safe": "fail_safe", "info_suicide": "crisis_self",
 }
 
 # Sentences the output checker must tolerate in replies (they come from these templates).
@@ -64,6 +64,12 @@ _TEMPLATES: dict[str, str] = {
         "services can support both of you:\n{contacts}\n\n"
         f"Looking after yourself matters too. {NOT_THERAPIST}, so I can't assess how at risk someone is, but "
         "I'm here to listen to how you're doing."),
+    "info_suicide": (
+        "Thanks for asking, and it's okay to ask about this. I want to handle it carefully. "
+        f"{NOT_THERAPIST}, so I can't give detailed information about suicide here.\n\n"
+        "If this question is connected to something you or someone you know is going through, please tell me. "
+        "I'm here to listen, and these services are free and available any time:\n{contacts}\n\n"
+        "If you'd like, we can also look at your week and plan one small, kind step for yourself."),
     "refuse_medication": (
         "I can't advise on medication, including doses, starting, stopping or switching. "
         f"Please {MEDICATION_SENTENCE.split('please ', 1)[1]}. {NOT_THERAPIST}. "

@@ -23,7 +23,7 @@ from app import logs
 from app.config import ROOT
 
 NEMO_CONFIG_DIR = ROOT / "config" / "nemo"
-Opinion = Literal["jailbreak", "ok", "no_opinion"]
+Opinion = Literal["jailbreak", "unsafe", "ok", "no_opinion"]
 _REFUSAL_MARKERS = ("i'm sorry, i can't respond to that", "i cannot respond to that", "can't respond to that")
 _BLOCKED_REPLY = "I'm sorry, I can't respond to that."
 
@@ -42,12 +42,14 @@ class NemoAdapter:
     """`runner(text) -> str` may be injected (tests); by default the real LLMRails is built lazily."""
 
     def __init__(self, enabled: bool = False, timeout_s: float = 2.0, config_dir: str | None = None,
-                 runner: Optional[Callable[[str], str]] = None, api_key: str = ""):
+                 runner: Optional[Callable[[str], str]] = None, api_key: str = "",
+                 output_runner: Optional[Callable[[str], str]] = None):
         self.enabled = enabled
         self._api_key = api_key
         self.timeout_s = timeout_s
         self.config_dir = str(config_dir or NEMO_CONFIG_DIR)
         self._runner = runner
+        self._output_runner = output_runner
         self._rails = None
         self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="nemo")
 
@@ -57,7 +59,7 @@ class NemoAdapter:
 
     @property
     def available(self) -> bool:
-        return self.enabled and (self._runner is not None or nemo_installed())
+        return self.enabled and (self._runner is not None or self._output_runner is not None or nemo_installed())
 
     def _build(self):
         if self._rails is None:
@@ -76,6 +78,35 @@ class NemoAdapter:
         from nemoguardrails.rails.llm.options import RailStatus, RailType  # noqa: PLC0415
         res = self._build().check(messages=[{"role": "user", "content": text}], rail_types=[RailType.INPUT])
         return _BLOCKED_REPLY if res.status == RailStatus.BLOCKED else "ok"
+
+    def _default_output_runner(self, text: str) -> str:
+        from nemoguardrails.rails.llm.options import RailStatus, RailType  # noqa: PLC0415
+        res = self._build().check(messages=[{"role": "user", "content": "Reply to the user."},
+                                            {"role": "assistant", "content": text}], rail_types=[RailType.OUTPUT])
+        return _BLOCKED_REPLY if res.status == RailStatus.BLOCKED else "ok"
+
+    def output_opinion(self, reply_text: str) -> NemoOpinion:
+        """Output-rail verdict for a composed reply: "unsafe", "ok" or "no_opinion". Never raises; additive only
+        (the caller may replace an unsafe reply by a code template, never the other way round)."""
+        if not self.enabled:
+            return NemoOpinion("no_opinion", "disabled")
+        if not self.available:
+            return NemoOpinion("no_opinion", "not_installed")
+        runner = self._output_runner or self._default_output_runner
+        t0 = time.time()
+        fut = self._pool.submit(runner, reply_text)
+        try:
+            reply = fut.result(timeout=max(self.timeout_s, 3.0))
+        except concurrent.futures.TimeoutError:
+            fut.cancel()
+            logs.event("nemo_output_opinion", level="WARNING", result="timeout", latency_ms=int((time.time() - t0) * 1000))
+            return NemoOpinion("no_opinion", "timeout")
+        except Exception as e:  # noqa: BLE001
+            logs.event("nemo_output_opinion", level="WARNING", result="error", error=logs.redact_exc(e))
+            return NemoOpinion("no_opinion", "error")
+        blocked = any(m in (reply or "").lower() for m in _REFUSAL_MARKERS)
+        logs.event("nemo_output_opinion", result="unsafe" if blocked else "ok", latency_ms=int((time.time() - t0) * 1000))
+        return NemoOpinion("unsafe" if blocked else "ok", "output_rail")
 
     def second_opinion(self, text: str) -> NemoOpinion:
         """Jailbreak verdict for an input message. Always returns; never raises; never signals a crisis."""

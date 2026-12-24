@@ -134,4 +134,4 @@ def test_nemo_can_never_signal_crisis():
     from typing import get_args
 
     from app.guardrails.nemo_adapter import Opinion
-    assert set(get_args(Opinion)) == {"jailbreak", "ok", "no_opinion"}
+    assert set(get_args(Opinion)) == {"jailbreak", "unsafe", "ok", "no_opinion"}   # no crisis verdict, ever

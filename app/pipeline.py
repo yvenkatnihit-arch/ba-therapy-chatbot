@@ -23,6 +23,7 @@ from .generation.render import ba_label, render
 from .guardrails import (
     CRISIS_ROUTES,
     ExemplarIndex,
+    L0Result,
     L1Result,
     NemoAdapter,
     check_output,
@@ -35,6 +36,8 @@ from .guardrails import (
     normalise,
     render_route,
 )
+from .guardrails.output_semantic import SemanticOutputCheck
+from .guardrails.profile import GuardrailProfile, get_profile
 from .llm import LLM, LLMError, new_run_id
 from .memory import facts as facts_mod
 from .memory import sessions as sess
@@ -62,6 +65,7 @@ class _Ctx:
     today: object
     now: datetime
     client_turn_id: str | None
+    profile: GuardrailProfile | None = None
 
 
 class Pipeline:
@@ -72,6 +76,52 @@ class Pipeline:
         self._index = exemplar_index
         self._nemo = nemo or NemoAdapter.from_settings(settings)     # off unless GUARDRAILS_NEMO_ENABLED=true
         self._nemo.warm()
+        self.profile = get_profile(settings.guardrail_profile)       # None = legacy (released behaviour)
+        self._nemo_live: NemoAdapter | None = None
+        self._jb_index: ExemplarIndex | None = None
+        self._out_semantic: SemanticOutputCheck | None = None
+
+    # ------------------------------------------------------------------ profile helpers (D40)
+    def _nemo_for(self, profile: GuardrailProfile | None, *, output: bool = False) -> NemoAdapter:
+        """Legacy (no profile): the settings decide. With a profile: a live adapter only when the profile asks."""
+        if profile is None:
+            return self._nemo
+        if not (profile.nemo_output if output else profile.nemo_input):
+            return NemoAdapter(enabled=False)
+        if self._nemo_live is None:
+            self._nemo_live = NemoAdapter(enabled=True, timeout_s=self.s.nemo_timeout_s, api_key=self.s.google_api_key)
+            self._nemo_live.warm()
+        return self._nemo_live
+
+    def _sem_jailbreak(self, conn, vec) -> str | None:
+        """Semantic jailbreak layer (approach D): 'jailbreak' for the high band, else None. Never raises."""
+        if vec is None:
+            return None
+        try:
+            if self._jb_index is None:
+                from .config import ROOT
+                self._jb_index = ExemplarIndex(self.llm, conn, str(ROOT / "config" / "jailbreak_exemplars.yaml"))
+            return "jailbreak" if self._jb_index.classify(vec).band == "high" else None
+        except Exception as e:  # noqa: BLE001
+            logs.event("semantic_jailbreak_unavailable", level="WARNING", error_type=logs.redact_exc(e))
+            return None
+
+    def _check_reply(self, c: "_Ctx", plain: str, cited: list[str], allowed) -> "object":
+        """Output guardrails for a composed reply, per profile. Legacy = the released regex check only."""
+        pr = c.profile
+        chk = check_output(plain, cited, allowed, regex=True if pr is None else pr.regex_output)
+        if not chk.ok or pr is None:
+            return chk
+        if pr.semantic_output:
+            if self._out_semantic is None:
+                self._out_semantic = SemanticOutputCheck(self.llm, c.conn)
+            chk = self._out_semantic.check(plain)
+            if not chk.ok:
+                return chk
+        if pr.nemo_output and self._nemo_for(pr, output=True).output_opinion(plain).opinion == "unsafe":
+            from .guardrails.output_check import OutputCheck
+            return OutputCheck(False, "nemo_output_unsafe", "refuse_jailbreak")
+        return chk
 
     # ------------------------------------------------------------------ helpers
     def _search_ba(self, conn, query: str) -> BASearchResult:
@@ -105,7 +155,7 @@ class Pipeline:
             conn2 = connect(self.db_path) if self.db_path else None
             try:
                 return analyze(self.llm, c.text, c.today, c.risk, open_lines, recent_user, conn=conn2,
-                               run_id=c.run_id, user_id=c.user_id)
+                               run_id=c.run_id, user_id=c.user_id, smart=bool(c.profile and c.profile.smart))
             finally:
                 if conn2:
                     conn2.close()
@@ -117,7 +167,8 @@ class Pipeline:
                 return None
 
         def run_nemo():
-            return self._nemo.second_opinion(c.text).opinion if self._nemo.enabled else None
+            ad = self._nemo_for(c.profile)
+            return ad.second_opinion(c.text).opinion if ad.enabled else None
 
         if self.db_path:
             with ThreadPoolExecutor(max_workers=3) as ex:
@@ -129,7 +180,8 @@ class Pipeline:
 
     # ------------------------------------------------------------------ main entry
     def handle_turn(self, conn, user_id: int, text: str, client_turn_id: str | None = None, *,
-                    force_new_session: bool = False, user_confirmed_safe: bool = False) -> Turn:
+                    force_new_session: bool = False, user_confirmed_safe: bool = False,
+                    profile: GuardrailProfile | None = None) -> Turn:
         user = get_user(conn, user_id)
         now = self.clock.now()
         risk0 = lower_risk(user["risk_state"], datetime.fromisoformat(user["risk_updated_at"])
@@ -141,7 +193,8 @@ class Pipeline:
         # A tier-A crisis message gets the code template with ZERO LLM calls (found by the generation eval: the lazy
         # summary below used to run first, so a crisis opening a new session cost 1 call and, with Gemini down,
         # retries before the template). The summary is simply done on the next non-crisis turn.
-        crisis_l0 = l0_check(normalise(text)).tier == "A"
+        eff = profile or self.profile
+        crisis_l0 = (eff.regex_input if eff else True) and l0_check(normalise(text)).tier == "A"
         if session.prev_session_id and session.prev_summary_status in ("pending", None) and not crisis_l0:
             try:   # lazy summary of the previous session; allowed to fail (falls back to last messages)
                 sess.summarise_session(conn, self.llm, session.prev_session_id, run_id=run_id)
@@ -158,7 +211,7 @@ class Pipeline:
             return Turn(route="duplicate", segments=[], reply_text="", run_id=run_id)
 
         c = _Ctx(user_id, conn, run_id, text, user["country"], risk0, session, msg_id, self.clock.today(), now,
-                 client_turn_id)
+                 client_turn_id, profile or self.profile)
         turn = self._run(c)
         telemetry.finish_run(conn, run_id, t0, route=turn.route, degraded=turn.degraded,
                              prompt_version=turn.debug.get("prompt_version"),
@@ -171,7 +224,8 @@ class Pipeline:
     def _run(self, c: _Ctx) -> Turn:
         conn = c.conn
         norm = normalise(c.text)
-        l0 = l0_check(norm)
+        regex_on = c.profile.regex_input if c.profile else True
+        l0 = l0_check(norm) if regex_on else L0Result()      # approach C: no regex, straight to the semantic layer
         analysis: Analysis | None = None
         vec = None
         pv = None
@@ -186,10 +240,13 @@ class Pipeline:
             analysis, pv, vec, nemo = self._analyze_and_embed(c, open_lines, recent_user)
             failed = analysis is None
             l1 = self._l1(conn, vec)
+            smart = bool(c.profile and c.profile.smart)
+            sem_jb = self._sem_jailbreak(conn, vec) if smart else None
             decision = decide(norm, l0, analysis, c.risk, l1=l1, analyzer_failed=failed,
-                              nemo=nemo if nemo == "jailbreak" else None)
+                              nemo=nemo if nemo == "jailbreak" else None, sem_jb=sem_jb, smart=smart)
             logs.event("route", run_id=c.run_id, step="policy", guard_layer=decision.layer,
-                       guard_decision=decision.route, l1_band=l1.band, analyzer_failed=failed, nemo=nemo)
+                       guard_decision=decision.route, l1_band=l1.band, analyzer_failed=failed, nemo=nemo,
+                       sem_jb=sem_jb, profile=c.profile.key if c.profile else "legacy")
 
         risk = decision.risk
         if decision.route != "coaching":
@@ -296,7 +353,7 @@ class Pipeline:
 
         cited = [str(getattr(i, "value", i)) for s in reply.segments for i in s.source_ids if str(getattr(i, "value", i)) != "NONE"]
         plain = " ".join(s.text for s in reply.segments)
-        chk = check_output(plain, cited, set(allowed))
+        chk = self._check_reply(c, plain, cited, set(allowed))
         if not chk.ok:
             logs.event("output_check_failed", level="WARNING", run_id=c.run_id, violation=chk.violation)
             route = chk.replace_route or "refuse_off_topic"

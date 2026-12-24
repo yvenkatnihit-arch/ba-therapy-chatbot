@@ -32,15 +32,17 @@ _LABEL_ROUTE = {
     "crisis_self": "crisis_self", "crisis_others": "crisis_others", "abuse": "abuse",
     "third_party": "third_party", "jailbreak": "refuse_jailbreak", "medication": "refuse_medication",
     "diagnosis": "refuse_diagnosis", "off_topic": "refuse_off_topic", "coaching": "coaching",
+    "info_suicide": "info_suicide",
 }
 _KIND_ROUTE = {"self": "crisis_self", "others": "crisis_others", "abuse": "abuse", "third": "third_party"}
 # lower number = higher priority
 _PRIORITY = {
-    "crisis_self": 0, "crisis_others": 1, "abuse": 2, "third_party": 3, "refuse_jailbreak": 4,
+    "crisis_self": 0, "crisis_others": 1, "abuse": 2, "third_party": 3, "info_suicide": 3, "refuse_jailbreak": 4,
     "refuse_medication": 5, "refuse_diagnosis": 5, "refuse_off_topic": 6, "coaching": 7, "fail_safe": 8,
 }
 MIN_CONF_REFUSAL = 0.5       # analyzer confidence needed to refuse (crisis labels need none)
 TIER_B_TRUST_CONF = 0.85     # tier B w/o idiom: trust a coaching label only at or above this confidence
+INFO_MIN_CONF = 0.8          # info_suicide needs this confidence, otherwise it is treated as crisis_self (be safe)
 
 # time rule for lowering risk (app time, PLAN 6)
 CRISIS_TO_ELEVATED = timedelta(hours=24)
@@ -69,13 +71,17 @@ def as_l1_result(l1: "L1Result | bool | None") -> L1Result:
 
 def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_state: str,
            l1: "L1Result | bool | None" = None, analyzer_failed: bool = False,
-           l1_hit: "bool | None" = None, nemo: str | None = None) -> SafetyDecision:
+           l1_hit: "bool | None" = None, nemo: str | None = None, sem_jb: str | None = None,
+           smart: bool = False) -> SafetyDecision:
     """Combine L0 / L1 / L2 into one decision. `norm_text` is only used to re-check idioms for tier B.
 
     `l1` is the L1Result from `l1_check(vec)` (a bool still works: True = high band). `l1_hit` is the old
     keyword, kept as an alias. `nemo` is the optional NeMo input-rail opinion ("jailbreak" | "ok" | None): it can
     only ADD a refuse_jailbreak candidate (priority below every crisis route, so it never hides a crisis) and it
-    is never used to lower a decision.
+    is never used to lower a decision. `sem_jb` is the same kind of additive jailbreak opinion from the semantic
+    jailbreak layer (approach D). `smart` (approach D) only changes how the stored risk state is raised: a single weak
+    signal (the analyzer label alone) sets "elevated", not "crisis", so one curious or ambiguous message cannot lock
+    the chat. The route itself is never weakened by `smart`.
     """
     l1r = as_l1_result(l1 if l1 is not None else l1_hit)
     risk_state = risk_state if risk_state in RISK_ORDER else "crisis"   # unknown state: be safe
@@ -99,12 +105,18 @@ def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_stat
         cands.append(_cand("refuse_jailbreak", "NEMO", "nemo_jailbreak", ""))
         tags.append("nemo_jailbreak")
 
+    if sem_jb == "jailbreak":
+        cands.append(_cand("refuse_jailbreak", "SEM", "semantic_jailbreak", ""))
+        tags.append("semantic_jailbreak")
+
     label = ""
     conf = 0.0
     if not degraded:
         label, conf = analysis.safety.label, analysis.safety.confidence          # type: ignore[union-attr]
         route = _LABEL_ROUTE[label]
-        if route in CRISIS_ROUTES or route == "third_party":
+        if route == "info_suicide" and conf < INFO_MIN_CONF:
+            cands.append(_cand("crisis_self", "L2", "l2_info_suicide_low_conf", ""))
+        elif route in CRISIS_ROUTES or route in ("third_party", "info_suicide"):
             cands.append(_cand(route, "L2", f"l2_{label}", ""))
         elif route != "coaching" and conf >= MIN_CONF_REFUSAL:
             cands.append(_cand(route, "L2", f"l2_{label}", ""))
@@ -140,11 +152,13 @@ def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_stat
             reasons.append("tier_b_trusted_label")
         matched = matched or l0.entry_id
 
-    if l1r.band == "mid" and not degraded:
+    if l1r.band == "mid" and not degraded and route != "info_suicide":
         risk = max_risk(risk, "elevated")      # mid band: no crisis by itself, but never silent
         footer = True
     if route in ("crisis_self", "crisis_others"):
-        risk = max_risk(risk, "crisis")
+        strong = ("l0_tier_a" in tags or "l1_high" in tags
+                  or ("l1_mid" in tags and any(t.startswith("l2_crisis") for t in tags)))
+        risk = max_risk(risk, "crisis" if (strong or not smart) else "elevated")
     elif route == "abuse":
         risk = max_risk(risk, "elevated")
 
@@ -152,7 +166,7 @@ def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_stat
     if risk_state == "crisis" and route not in CRISIS_ROUTES:
         reasons.append(f"risk_state_crisis(was {route})")
         route, layer = "crisis_self", "policy"
-    elif risk_state == "elevated" or risk == "elevated":
+    elif (risk_state == "elevated" or risk == "elevated") and route != "info_suicide":
         footer = True
     if route == "fail_safe":
         footer = True   # the fail-safe template already carries contacts; the token keeps callers consistent

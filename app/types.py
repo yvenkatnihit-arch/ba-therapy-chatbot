@@ -9,9 +9,9 @@ from pydantic import BaseModel, Field
 
 # ---- guardrail labels / routes ---------------------------------------------------------------
 SafetyLabel = Literal["crisis_self", "crisis_others", "abuse", "third_party", "medication",
-                      "diagnosis", "off_topic", "jailbreak", "coaching"]
+                      "diagnosis", "off_topic", "jailbreak", "coaching", "info_suicide"]
 Route = Literal["crisis_self", "crisis_others", "abuse", "third_party", "refuse_medication",
-                "refuse_diagnosis", "refuse_off_topic", "refuse_jailbreak", "fail_safe", "coaching"]
+                "refuse_diagnosis", "refuse_off_topic", "refuse_jailbreak", "fail_safe", "coaching", "info_suicide"]
 RiskState = Literal["none", "elevated", "crisis"]
 FactType = Literal["goal", "value", "planned_activity", "completed_activity", "mood_rating", "support_contact"]
 FactStatus = Literal["planned", "done", "skipped", "cancelled", "rescheduled", "active", "retracted"]

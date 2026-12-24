@@ -7,7 +7,7 @@ from app.guardrails import check_contacts_config, contacts_footer, render_route
 from app.guardrails.templates import contact_entries, load_contacts, resolve_country, routes_with_templates
 
 ROUTES = ["crisis_self", "crisis_others", "abuse", "third_party", "refuse_medication", "refuse_diagnosis",
-          "refuse_off_topic", "refuse_jailbreak", "fail_safe"]
+          "refuse_off_topic", "refuse_jailbreak", "fail_safe", "info_suicide"]
 
 
 def test_all_routes_have_templates():

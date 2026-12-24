@@ -65,12 +65,16 @@ def _safe_context(text: str, start: int) -> bool:
     return bool(_SAFE_CUE_RE.search(window))
 
 
-def check_output(reply_text: str, cited_ids: Iterable[str], allowed_ids: Iterable[str]) -> OutputCheck:
-    """Check a composed reply. `allowed_ids` are the chunk/fact ids that were actually provided to the LLM."""
+def check_output(reply_text: str, cited_ids: Iterable[str], allowed_ids: Iterable[str], *,
+                 regex: bool = True) -> OutputCheck:
+    """Check a composed reply. `allowed_ids` are the chunk/fact ids that were actually provided to the LLM.
+    `regex=False` keeps only the source-id check (the pattern checks are then done by the semantic output layer)."""
     allowed = set(allowed_ids)
     bad = [c for c in cited_ids if c not in allowed]
     if bad:
         return OutputCheck(False, "invalid_source_id", "fail_safe")
+    if not regex:
+        return OutputCheck(True)
 
     text = normalise(strip_template_phrases(reply_text))
 
