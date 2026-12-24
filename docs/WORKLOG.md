@@ -141,3 +141,6 @@ Next: verify the Docker image with chromadb, open the PR, merge, refresh the rel
 Done: nemoguardrails 0.25 wired as an additive, flag-controlled jailbreak input rail (adapter, policy `nemo=`, pipeline parallel call, config fix); 11 unit tests (758 pass); paired A/B on live Gemini (36/40 to 39/40 attack refusals as jailbreak, 0 added false positives); develop baseline browser run (73 cases: 64 pass, 6 warn, 3 fail); demo note `docs/NEMO_BEFORE_AFTER.md`.
 Blocked: the browser run with NeMo on failed only because Gemini returned HTTP 402 (prepaid credits depleted); output discarded. Needs credits, then re-run `tests/e2e/run_e2e.py --env GUARDRAILS_NEMO_ENABLED=true`.
 Next: after credits, re-run, fill section 5 of the note, then discuss keep / tiebreaker / drop.
+
+## 2026-12-24: NeMo browser check completed
+Credits restored. Focused browser run (14 cases, `tests/e2e/run_focus.py`) with NeMo on: 14 pass; J08 flipped FAIL to PASS; no look-alike refused; crisis with Gemini down unchanged. Results: `docs/E2E_RESULTS_nemo_on_focused.md`. Full 73-case suite not repeated on purpose. Next: you decide keep / default / tiebreaker / drop (D39).
