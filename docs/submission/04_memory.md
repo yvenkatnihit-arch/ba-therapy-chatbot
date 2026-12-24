@@ -35,17 +35,23 @@ flowchart LR
 
 ```mermaid
 stateDiagram-v2
-    [*] --> planned: new (dated by code)
+    [*] --> planned: new plan (dated by code)
+    [*] --> active: new goal, value, mood or contact
+    [*] --> done: completed activity ("walked yesterday")
     planned --> done: "I did it"
     planned --> skipped: "I didn't go"
-    planned --> cancelled
-    planned --> rescheduled: new plan on the new date, or ask (D56)
+    planned --> cancelled: "I cancelled it"
+    planned --> rescheduled: "move it to Sunday"
     planned --> retracted: "I never said that"
+    active --> retracted: "that's not true"
+    rescheduled --> [*]: new planned row on the new date, or ask (D56)
     done --> [*]
     skipped --> [*]
+    cancelled --> [*]
+    retracted --> [*]
 ```
 
-Every change inserts a new row and demotes the old one (`is_current=0`, `supersedes_id`) in one transaction. History is never deleted until the user deletes their data.
+Only an open fact (`planned` or `active`) can change status. Every change inserts a new row and demotes the old one (`is_current=0`, `supersedes_id`) in one transaction. History is never deleted until the user deletes their data.
 
 | Guarantee | How |
 |---|---|

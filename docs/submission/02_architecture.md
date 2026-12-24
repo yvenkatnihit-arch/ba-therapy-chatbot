@@ -1,6 +1,6 @@
 # 2. Architecture
 
-A plain Python pipeline (no agent framework) around one function, `Pipeline.handle_turn()` in `app/pipeline.py`. Gemini is reached only through `app/llm.py`. Text and structure live in SQLite, vectors in Chroma. The UI is Streamlit.
+A plain Python pipeline (no agent framework) around one function, `Pipeline.handle_turn()` in `app/pipeline.py`. Gemini is reached only through `app/llm.py`. Text and structure live in SQLite, vectors in Chroma. Two UIs call the same pipeline: a **web UI** for users (FastAPI + static JS, port 8000, D59) and a **developer console** (Streamlit, port 8501).
 
 ## 2.1 Components
 
@@ -18,47 +18,70 @@ A plain Python pipeline (no agent framework) around one function, `Pipeline.hand
 | User facts | `app/memory/facts.py`, `app/memory/slots.py`, `app/memory/dates.py` | Append-only facts with history; slot keys that ignore wording (D56); dates resolved by code |
 | Chat memory | `app/retrieval/chat_search.py`, `app/memory/sessions.py`, `app/memory/summary.py` | Every message embedded with its timestamp; sessions, summaries, past chats, continue a chat |
 | Privacy | `app/privacy.py`, `app/logs.py` | Export and delete my data; logs carry HMAC ids only |
-| UI | `app/ui/` | Login, chat with labels, app-date picker, past chats; tabs Chat, My data, Observability, Eval, and (with `GUARDRAIL_LAB=1`) Guardrail Lab and Approaches |
+| Web UI (D59) | `app/web/` (`server.py`, `sessions.py`, `views.py`, `static/`) | FastAPI + static HTML/CSS/JS on port 8000, no build step: login, chat with coloured label badges, app-date chips (10 Dec / 17 Dec / real date), past chats + Continue, My data (facts, history, export, delete), safety banner with "I'm safe right now". HttpOnly SameSite=Strict session cookie; each login has its own app clock |
+| Developer console (Streamlit, port 8501) | `app/ui/` | Observability, Eval and (with `GUARDRAIL_LAB=1`) Guardrail Lab and Approaches tabs; also the older chat and My data tabs |
 | Evaluation | `eval/`, `tests/guardrails/`, `scripts/` | Suites, gold sets, frozen checksums, run history, journeys |
 
 ## 2.2 One turn
 
 ```mermaid
 flowchart TD
-    U["User message"] --> S["Session: open chat, or a new one after 30 min / new day / New session button,<br/>or an old chat the user chose to continue"]
-    S --> SAVE["Save the user message first (idempotent)"]
-    SAVE --> L0{"L0 regex lexicon<br/>tier A hit?"}
-    L0 -- "tier A (explicit ideation, harm, abuse)" --> CRISIS
-    L0 -- "no hit / tier B" --> PAR
+    U["User message"] --> SAVE["Save the message first<br/>(open chat, new chat, or a continued one)"]
+    SAVE --> L0{"L0 regex<br/>tier A?"}
+    L0 -- "tier A" --> CRISIS
+    L0 -- "no / tier B" --> PAR
     subgraph PAR["In parallel"]
-        AN["Analyzer (flash, 1 call)<br/>safety label FIRST, facts,<br/>status updates, kb_query, memory_query"]
-        EMB["Embed the message"]
+        AN["Analyzer (1 call)<br/>safety label first, facts, queries"]
+        EMB["Embed message<br/>L1 semantic + jailbreak check"]
     end
-    EMB --> L1{"L1 semantic similarity to crisis exemplars<br/>+ semantic jailbreak check"}
-    AN --> POL
-    L1 --> POL{"Policy in code (decide)<br/>layers can only raise risk"}
-    POL -- "crisis_self / crisis_others / abuse / third_party" --> CRISIS["Crisis template<br/>code only, 0 LLM calls, contacts from config"]
-    POL -- "medication / diagnosis / off_topic / jailbreak / info_suicide" --> REF["Kind refusal or info template<br/>(an input refusal still saves benign facts, D57)"]
-    POL -- "analyzer failed" --> FS["Fail-safe template (never coach without a label)<br/>provider-blocked: kind decline + contacts"]
-    POL -- "coaching" --> FACTS["Apply fact ops in code<br/>(dates resolved, history kept)"]
-    FACTS --> MEM["Retrieve the three memories<br/>A. BA documents  B. user record  C. past chats"]
-    MEM --> COMP["Composer (flash, 1 call)<br/>segments citing ids only"]
-    COMP --> OUT{"Output checks<br/>ids valid, regex + semantic + NeMo"}
+    AN --> POL{"decide() in code<br/>layers only raise risk"}
+    EMB --> POL
+    POL -- "crisis / abuse / others" --> CRISIS["Crisis template<br/>0 LLM calls"]
+    POL -- "medication / diagnosis / off-topic / jailbreak" --> REF["Kind refusal<br/>benign facts still saved (D57)"]
+    POL -- "no label" --> FS["Fail-safe template"]
+    POL -- "coaching" --> MEM["Apply fact ops in code<br/>retrieve memories A, B, C"]
+    MEM --> COMP["Composer (1 call)<br/>cites ids only"]
+    COMP --> OUT{"Output checks"}
     OUT -- "violation" --> REF
-    OUT -- "ok" --> RND["Render labels and dates in code<br/>disclaimer, contacts footer if risk elevated"]
-    CRISIS --> SAVE2
-    REF --> SAVE2
-    FS --> SAVE2
-    RND --> SAVE2["One transaction: reply + rendered segments,<br/>embeddings, facts, risk state, telemetry"]
+    OUT -- "ok" --> RND["Code renders labels,<br/>dates, footers"]
+    CRISIS & REF & FS & RND --> SAVE2["One transaction:<br/>reply, facts, vectors, telemetry"]
     SAVE2 --> R["Reply"]
 ```
+
+| Step | Detail |
+|---|---|
+| Session | Open chat; a new one after 30 min / a new day / New chat; or an old chat the user chose to continue |
+| L1 | Semantic similarity to crisis exemplars and hard negatives, plus the semantic jailbreak check; mid band with negative margin adds no footer (D60) |
+| Info questions | `info_suicide` gets the info template with contacts |
+| Fail-safe | Analyzer failed: never coach without a label; Gemini-blocked message: kind decline + contacts (D55) |
+| Output checks | Ids valid, smart regex, semantic reply check, NeMo output rail |
+| Render | Disclaimer, contacts footer while risk is raised, "not found" line only when the user asks something (D61) |
 
 Three things this guarantees:
 - **A crisis reply never depends on an LLM.** Regex tier A, the semantic high band and the fail-safe all end in a code template. They work with Gemini down.
 - **The model never writes a citation, a page number or a date.** It picks ids from a list built for this request; code validates them and renders the labels; code turns "Monday" into 14 Dec.
 - **A returning user sees exactly what was shown.** Each reply is stored as its rendered segments and replayed, never regenerated.
 
-## 2.3 Where data lives
+## 2.3 Runtime: two UIs, one pipeline
+
+```mermaid
+flowchart LR
+    BR["User browser"] -->|"HTTP, session cookie"| WEB["Web app (uvicorn)<br/>app.web.server :8000"]
+    DEV["Developer"] --> ST["Developer console<br/>Streamlit :8501"]
+    WEB --> P["Pipeline.handle_turn()"]
+    ST --> P
+    P --> DB[("SQLite<br/>data/app/app.db")]
+    P --> CH[("Chroma<br/>data/app/app.chroma/")]
+    P --> GM["Gemini<br/>(via app/llm.py)"]
+```
+
+| Runs | How |
+|---|---|
+| Locally | `uv run uvicorn app.web.server:app --port 8000` · `uv run streamlit run app/ui/streamlit_app.py` |
+| Docker | `docker compose up`: one container, web UI as the main process, console alongside; ports 8000 and 8501 |
+| Turns | One shared pipeline; its clock is set to the caller's app date for each turn, under one lock |
+
+## 2.4 Where data lives
 
 ```mermaid
 flowchart LR
@@ -81,7 +104,7 @@ flowchart LR
 - Search asks Chroma for ids and cosine scores (filtered by `user_id`), then SQLite for text, dates and ownership.
 - "Delete my data" removes the user's vectors first, then runs one SQLite transaction. The two stores cannot be deleted atomically; this is a documented limit.
 
-## 2.4 Models and cost per turn
+## 2.5 Models and cost per turn
 
 | Use | Model (from `.env`) | Calls per coaching turn |
 |---|---|---|
@@ -93,7 +116,7 @@ flowchart LR
 
 A crisis caught by the regex layer costs 0 LLM calls. Model ids and per-model settings live in `.env` and `config/models.yaml`; nothing is hard-coded in logic.
 
-## 2.5 Design rules that shaped the code
+## 2.6 Design rules that shaped the code
 
 | Rule | How it is enforced |
 |---|---|

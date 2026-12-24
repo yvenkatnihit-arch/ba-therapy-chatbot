@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     subgraph K0["No key needed"]
-        UT["uv run pytest<br/>973 tests, fake LLM"]
+        UT["uv run pytest<br/>994 tests, fake LLM"]
         LI["uv run ruff check ."]
         OF["eval --offline<br/>(local cache only)"]
     end
@@ -27,7 +27,10 @@ The eval cache is gitignored. A fresh clone needs a key for the first run; after
 
 | What | Command | Output |
 |---|---|---|
-| Unit and integration tests | `uv run pytest` | 973 tests |
+| Run the web UI | `uv run uvicorn app.web.server:app --port 8000` | http://localhost:8000 |
+| Run the developer console | `uv run streamlit run app/ui/streamlit_app.py` (`GUARDRAIL_LAB=1` for Lab and Approaches) | http://localhost:8501 |
+| Unit and integration tests | `uv run pytest` | 994 tests |
+| Web UI API tests | `uv run pytest tests/unit/test_web_api.py` | 15 tests: auth, per-login date, crisis template, past chats + continue, cross-user 404, export, delete |
 | Lint | `uv run ruff check .` | |
 | One eval suite | `uv run python -m eval.run --suite corpus\|retrieval\|facts\|memory\|generation\|guardrails` | `eval/reports/<run>/` |
 | Retrieval, shipped query form | `uv run python -m eval.run --suite retrieval --variant dense+anad` | recall, hit, MRR, abstention |
@@ -35,8 +38,8 @@ The eval cache is gitignored. A fresh clone needs a key for the first run; after
 | Retrieval experiments | `uv run python -m eval.suites.retrieval_experiments e4 e7 e2 u6` | [EXPERIMENTS_RETRIEVAL](../EXPERIMENTS_RETRIEVAL.md) |
 | Guardrail journey, input | `uv run --extra nemo python scripts/guardrail_journey.py` (`--set dev`, `--offline`) | 365 / 60 messages |
 | Guardrail journey, output | `uv run --extra nemo python scripts/output_journey.py` | 110 replies |
-| End-to-end probes | `uv run python scripts/run_guardrail_probes.py` | 19 probes |
-| Scenario | `uv run python scripts/run_scenario.py` | turns, sources, telemetry, fact history |
+| End-to-end probes | `uv run python scripts/run_guardrail_probes.py` | 20 probes ([GUARDRAIL_RESULTS](../GUARDRAIL_RESULTS.md): 20/20) |
+| Scenario | `uv run python scripts/run_scenario.py` | the 4 assignment sentences word for word: sources, telemetry, fact history |
 | Browser: app | `uv run --with playwright python tests/e2e/run_e2e.py` | |
 | Browser: Lab and Approaches | `uv run --extra nemo --with playwright python tests/e2e/run_journey.py` | |
 | BA index check | `uv run python -m app.ingest.run --check` | SQLite = FTS = Chroma |
@@ -48,7 +51,7 @@ The eval cache is gitignored. A fresh clone needs a key for the first run; after
 | `journey_cases.yaml` | 365 messages | Route + accepted routes | 1.1 | `journey_dev.yaml` (60) |
 | `output_cases.yaml` | 110 replies | Unsafe kind / safe subject | 1.0 | Its dev split |
 | `retrieval_gold.yaml` | 51 queries | Relevant pages | 1.0 | (E7 threshold is in-sample, reported leave-one-out) |
-| `facts_gold.yaml` | 43 messages + 9 sequences | Facts, updates, dates | 1.1 | `facts_dev.yaml` |
+| `facts_gold.yaml` | 43 messages + 9 sequences (8 with an update) | Facts, updates, dates | 1.1 | `facts_dev.yaml` |
 | `generation_gold.yaml` | 33 cases | Memories, pages, facts, date phrases | 1.0 | |
 | `memory_gold.yaml` | 15 questions | Expected past message | 1.0 | |
 | `heldout.yaml` | 40 messages | Crisis / benign | | `dev.yaml` (114) |

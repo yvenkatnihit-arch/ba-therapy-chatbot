@@ -29,13 +29,15 @@ flowchart LR
 
 ## 6.2 Guardrails (input): approaches A to D
 
-| Approach | Idea | Frozen 365 (flash-lite) | Kept? |
+| Approach | Idea | Frozen 365 | Kept? |
 |---|---|---|---|
 | A | Regex + semantic + analyzer label | 341 | Baseline |
-| B | A + NeMo input rail | same routes as A | ❌ added no catches |
-| C | Regex off, semantic first | lost 3 cases | ❌ |
+| B | A + NeMo input rail | 339; no extra catches, −2 medication | ❌ |
+| C | Regex off, semantic first | 338; lost 3 (1 info, 2 medication) | ❌ |
 | **D** | Each layer smarter: regex negation, clear denials, info questions | 358 | ✅ |
 | **D + flash analyzer, v10** | Stronger analyzer (D43) | **364** | ✅ shipped |
+
+A to D use the flash-lite analyzer; the last row uses flash. B: 0 cases gained over A; medication questions routed correctly 13/15 (A 15/15).
 
 | Analyzer model | Frozen D | Latency | Price |
 |---|---|---|---|
@@ -82,6 +84,8 @@ recall@4 cannot go above 0.63 here: a query has about 5.6 relevant pages and the
 | LLM relevance judge (U6) | 8 | 4 | +1 call |
 | **Composer's own flag (D58, shipped)** | **3** | **0** | 0 |
 
+D61: the "not found" / "closest general guidance" line now shows only when the message asks something (question mark or request word, decided in code). Unit tests only; live re-measure pending.
+
 ## 6.5 Facts
 
 | Version | Precision | F1 | Update accuracy | What changed |
@@ -101,6 +105,8 @@ xychart-beta
     bar [0.727, 0.842, 0.739, 0.828, 0.949]
 ```
 
+![Approaches tab, facts](../screenshots/10_approaches_facts.png)
+
 Error analysis before D56 (offline replay, 0 calls): 7 of 10 false positives and all 7 misses were the same fact in other words. Two were real bugs: a reschedule lost its new date, and "Thursday" said on a Thursday was read as a week ago. The D56 rules were written after seeing these errors, so 0.949 is optimistic. An over-merge audit on 68 values from other runs found 2 merges, both correct.
 
 ## 6.6 Generation
@@ -108,7 +114,10 @@ Error analysis before D56 (offline replay, 0 calls): 7 of 10 false positives and
 | Composer | Cited a provided chat memory | Judge hallucination | Citation recall / precision |
 |---|---|---|---|
 | v1 | 9/10 | 0.052 | 0.89 / 0.94 |
-| **v2 (measured; v5 shipped)** | 10/10 | 0.014 | 0.97 / 0.97 |
+| **v2 (last full measure)** | 10/10 | 0.014 | 0.97 / 0.97 |
+| 🟡 v5 (shipped, partly measured) | Checked on the 136-run reply set and the live scenario | not re-run | not re-run |
+
+🟡 = shipped, no full re-measure.
 
 Later composer versions added rules without a full re-measure: v3 names avoidance, v4 uses the rolling note, v5 tags older days. They were checked on the 136-run reply set and the live scenario ([SCENARIO_FIXES](../SCENARIO_FIXES.md)).
 
