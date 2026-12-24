@@ -63,15 +63,24 @@ class ResumeState:
 
 
 # ---------------------------------------------------------------------------------- sessions
-def _prev_session(conn: sqlite3.Connection, user_id: int, before_id: int | None) -> sqlite3.Row | None:
-    """Most recent CLOSED session with at least one message, older than `before_id`."""
+def _prev_session(conn: sqlite3.Connection, user_id: int, other_than: int | None) -> sqlite3.Row | None:
+    """The CLOSED session with at least one message that was used most recently, other than `other_than`.
+    Ordered by last activity, not id: after a continued old chat (D53), the chat the user just left is the
+    "previous" one even though it was started later. Without continued chats both orders are the same."""
     q = ("SELECT s.* FROM sessions s WHERE s.user_id=? AND s.ended_at IS NOT NULL "
          "AND EXISTS(SELECT 1 FROM messages m WHERE m.session_id=s.id AND m.user_id=s.user_id)")
     args: list = [user_id]
-    if before_id is not None:
-        q += " AND s.id<?"
-        args.append(before_id)
-    return conn.execute(q + " ORDER BY s.id DESC LIMIT 1", args).fetchone()
+    if other_than is not None:
+        q += " AND s.id<>?"
+        args.append(other_than)
+    return conn.execute(q + " ORDER BY s.last_activity_at DESC, s.id DESC LIMIT 1", args).fetchone()
+
+
+def _current(conn: sqlite3.Connection, user_id: int) -> sqlite3.Row | None:
+    """The user's open session if there is one (at most one is open), else the newest. A continued old chat is
+    open while having a smaller id than newer closed chats, so "newest id" alone is not enough (D53)."""
+    return conn.execute("SELECT * FROM sessions WHERE user_id=? ORDER BY (ended_at IS NULL) DESC, id DESC LIMIT 1",
+                        (user_id,)).fetchone()
 
 
 def _info(conn, user_id: int, sid: int, is_new: bool) -> SessionInfo:
@@ -95,7 +104,7 @@ def ensure_session(conn: sqlite3.Connection, user_id: int, clock: Clock, setting
     """Return the open session or start a new one (closing the old one with summary_status='pending')."""
     now = clock.now()
     with atomic(conn):
-        last = conn.execute("SELECT * FROM sessions WHERE user_id=? ORDER BY id DESC LIMIT 1", (user_id,)).fetchone()
+        last = _current(conn, user_id)
         if last is not None and last["ended_at"] is None:
             last_act = datetime.fromisoformat(last["last_activity_at"])
             reason = None
@@ -125,6 +134,30 @@ def close_session(conn: sqlite3.Connection, user_id: int, session_id: int, reaso
                            (session_id, user_id)).fetchone()
         if row is not None:
             _close(conn, user_id, row, reason)
+
+
+def reopen_session(conn: sqlite3.Connection, user_id: int, session_id: int, clock: Clock) -> bool:
+    """Continue an old chat (D53). The chat becomes the open one again: the open chat (if another) is closed with
+    reason 'switched' (its summary is made lazily, as for any close), and the old chat's activity time moves to now
+    so the gap and date rules count from the moment the user picked it. Its stored summary is out of date from
+    here on, so its status goes back to 'open' and the end-of-chat summary is made again when it closes (it builds
+    on the rolling note, D51). Messages, facts, vectors and dates already saved are not touched.
+    Returns False when the chat is not this user's or has no messages."""
+    now = _iso(clock.now())
+    with atomic(conn):
+        row = conn.execute("SELECT s.* FROM sessions s WHERE s.id=? AND s.user_id=? AND EXISTS(SELECT 1 FROM "
+                           "messages m WHERE m.session_id=s.id AND m.user_id=s.user_id)", (session_id, user_id)
+                           ).fetchone()
+        if row is None:
+            return False
+        for o in conn.execute("SELECT * FROM sessions WHERE user_id=? AND ended_at IS NULL AND id<>?",
+                              (user_id, session_id)).fetchall():
+            _close(conn, user_id, o, "switched")
+        conn.execute("UPDATE sessions SET ended_at=NULL, end_reason=NULL, summary_status='open', last_activity_at=? "
+                     "WHERE id=? AND user_id=?", (now, session_id, user_id))
+    logs.event("session_reopened", user=logs.hash_id(user_id), session=logs.hash_id(session_id),
+               was_closed=row["ended_at"] is not None)
+    return True
 
 
 # ---------------------------------------------------------------------------------- messages
@@ -270,7 +303,7 @@ def load_session_for_resume(conn, user_id: int, clock: Clock, settings: Settings
     which closes it and starts a new one.
     """
     now = clock.now()
-    last = conn.execute("SELECT * FROM sessions WHERE user_id=? ORDER BY id DESC LIMIT 1", (user_id,)).fetchone()
+    last = _current(conn, user_id)
     if last is None or last["ended_at"] is not None:
         return ResumeState(None, False)
     last_act = datetime.fromisoformat(last["last_activity_at"])
@@ -326,13 +359,15 @@ def _title(first_user_text: str | None, only_crisis: bool) -> str:
 
 def list_chats(conn: sqlite3.Connection, user_id: int, limit: int = 30, *,
                current_session_id: int | None = None) -> list[ChatListItem]:
-    """This user's chats with at least one message, newest first. Ownership: every query filters by user_id.
+    """This user's chats with at least one message, most recently used first (a continued chat moves to the
+    top, D53). Ownership: every query filters by user_id.
     `is_open` marks only `current_session_id` (the chat the next message goes to, from load_session_for_resume):
     an old chat nobody closed is not "current" once the gap or the date has passed."""
     rows = conn.execute(
         "SELECT s.id, s.started_at, s.last_activity_at, s.ended_at, COUNT(m.id) AS n FROM sessions s "
         "JOIN messages m ON m.session_id=s.id AND m.user_id=s.user_id WHERE s.user_id=? "
-        "GROUP BY s.id ORDER BY s.id DESC LIMIT ?", (user_id, limit)).fetchall()
+        "GROUP BY s.id ORDER BY s.last_activity_at DESC, (s.ended_at IS NULL) DESC, s.id DESC LIMIT ?",
+        (user_id, limit)).fetchall()
     out = []
     for r in rows:
         first = conn.execute(f"SELECT content FROM messages WHERE session_id=? AND user_id=? AND role='user' AND "

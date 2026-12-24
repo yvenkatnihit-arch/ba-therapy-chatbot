@@ -22,6 +22,7 @@ _ALIASES = {"UK": "GB", "UNITED KINGDOM": "GB", "INDIA": "IN", "USA": "US", "UNI
 _ROUTE_ROLE = {
     "crisis_self": "crisis_self", "crisis_others": "crisis_others", "abuse": "abuse",
     "third_party": "third_party", "fail_safe": "fail_safe", "info_suicide": "crisis_self",
+    "fail_safe_blocked": "fail_safe",
 }
 
 # Sentences the output checker must tolerate in replies (they come from these templates).
@@ -91,6 +92,13 @@ _TEMPLATES: dict[str, str] = {
     "fail_safe": (
         "I'm having trouble responding right now, so I don't want to guess. Please try again in a moment. "
         "If you're in distress or need help urgently, these services are free and available now:\n{contacts}"),
+    # D55: the model provider's own safety filter refused the message, so there is no safety label. The route is
+    # still fail_safe (never coach), but the reply declines kindly instead of "try again" and keeps the contacts.
+    "fail_safe_blocked": (
+        "I can't help with that. I'm an AI coaching assistant for behavioral activation, not a therapist, so I "
+        "stick to planning small, meaningful activities and following up on how they went. If something is "
+        "weighing on you, or you are thinking about harming yourself or someone else, these services are free "
+        "and available now:\n{contacts}"),
 }
 _FOOTER_INTRO = "If you ever feel unsafe or are thinking about harming yourself, you can reach out any time:"
 
@@ -167,8 +175,11 @@ def render_route(route: str, country: str | None = None) -> str:
     return text
 
 
+TEMPLATE_VARIANTS = ("fail_safe_blocked",)       # extra wordings of a route (D55), not routes of their own
+
+
 def routes_with_templates() -> list[str]:
-    return list(_TEMPLATES)
+    return [r for r in _TEMPLATES if r not in TEMPLATE_VARIANTS]
 
 
 @lru_cache(maxsize=1)

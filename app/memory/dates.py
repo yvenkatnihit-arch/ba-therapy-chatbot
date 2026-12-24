@@ -16,7 +16,7 @@ Rules (also listed as README assumptions):
 from __future__ import annotations
 
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 _WD_ALIASES = {
@@ -272,3 +272,15 @@ def relative_phrase(d: date, today: date) -> str:
     if this_mon - timedelta(days=7) <= d < this_mon:
         return "last week"
     return f"on {weekday_abbr(d)} {short_date(d, with_year=d.year != today.year)}"
+
+
+def history_day(created_at: str | datetime, today: date) -> str:
+    """Day label for a recent turn that was written on an EARLIER day (a continued old chat, D53), e.g.
+    "Thu 10 Dec, last week"; "" for today's turns, so a normal chat's prompt does not change. Code-made, so the
+    model can tell that a "tomorrow" in that turn meant the day after it was written."""
+    d = (created_at if isinstance(created_at, datetime) else datetime.fromisoformat(created_at)).date()
+    if d >= today:
+        return ""
+    rel = relative_phrase(d, today)
+    day = f"{weekday_abbr(d)} {short_date(d, with_year=d.year != today.year)}"
+    return day if rel.startswith("on ") else f"{day}, {rel}"

@@ -25,7 +25,9 @@ class ComposerInput:
     risk_state: str = "none"
     summary: str | None = None
     session_note: str | None = None      # D51: note of the earlier part of THIS chat, beyond the history window
-    history: list[tuple[str, str]] = field(default_factory=list)     # (role, text), oldest first
+    # (role, text) or (role, text, day), oldest first; `day` is a code-made label for a turn from an EARLIER day
+    # (continued old chat, D53), "" for today's turns
+    history: list[tuple] = field(default_factory=list)
     ba_hits: list[BAHit] = field(default_factory=list)
     record_lines: list[tuple[str, str]] = field(default_factory=list)  # (R1, rendered fact line)
     chat_lines: list[tuple[str, str]] = field(default_factory=list)    # (C1, "last week (Thu 10 Dec): text")
@@ -64,8 +66,10 @@ def assemble(inp: ComposerInput, sanitise: Callable[[str], str] = lambda s: s) -
         items.append(Item("user_record", f"<user_record>\n{body}\n</user_record>", protected=True))
     if inp.session_note:
         items.append(Item("session_note", f"<earlier_in_this_chat>{sanitise(inp.session_note)}</earlier_in_this_chat>"))
-    for role, text in inp.history:
-        items.append(Item("history", f"<turn role=\"{role}\">{sanitise(trim_head_tail(text, 200))}</turn>"))
+    for h in inp.history:
+        role, text, day = (*h, "")[:3]
+        when = f" day=\"{day}\"" if day else ""
+        items.append(Item("history", f"<turn role=\"{role}\"{when}>{sanitise(trim_head_tail(text, 200))}</turn>"))
     allowed = [i for i, _ in inp.record_lines]
     for n, h in enumerate(inp.ba_hits, 1):
         sid = f"S{n}"

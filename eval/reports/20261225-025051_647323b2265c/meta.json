@@ -1,0 +1,12 @@
+{
+ "run_id": "647323b2265c",
+ "date": "2026-12-25T02:50:51",
+ "git_sha": "b684e05+dirty",
+ "prompt_versions": "analyzer@5+f7f49ac8;analyzer_smart@9+43ed1227;composer@5+3448354a;judge@1+b1cf8f67;summary@2+872cdd23",
+ "config_hash": "dd3c1eaa",
+ "suites": [
+  "facts"
+ ],
+ "variant": "v9_smart",
+ "offline": false
+}

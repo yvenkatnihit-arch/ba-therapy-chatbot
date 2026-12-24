@@ -43,7 +43,7 @@ from .llm import LLM, LLMError, new_run_id
 from .memory import facts as facts_mod
 from .memory import sessions as sess
 from .memory import summary as summary_mod
-from .memory.dates import resolve_time_range
+from .memory.dates import history_day, resolve_time_range
 from .retrieval.chat_search import asks_about_my_replies, chat_label, chat_when, search_chat
 from .types import Analysis, BASearchResult, Turn
 
@@ -67,6 +67,7 @@ class _Ctx:
     now: datetime
     client_turn_id: str | None
     profile: GuardrailProfile | None = None
+    analyzer_error: str = ""          # LLMError kind when the analyzer failed ("blocked" = provider refused, D55)
 
 
 class Pipeline:
@@ -164,12 +165,14 @@ class Pipeline:
     def _analyze_and_embed(self, c: _Ctx, open_lines, recent_user, last_coach: str = ""):
         """Analyzer, message embedding and (if enabled) the NeMo input rail in parallel (analyzer gets its own
         connection for telemetry). Returns (analysis, prompt_version, vector, nemo_opinion)."""
+        errs: list[str] = []
+
         def run_an():
             conn2 = connect(self.db_path) if self.db_path else None
             try:
                 return analyze(self.llm, c.text, c.today, c.risk, open_lines, recent_user, conn=conn2,
                                run_id=c.run_id, user_id=c.user_id, smart=bool(c.profile and c.profile.smart),
-                               last_coach_reply=last_coach)
+                               last_coach_reply=last_coach, errors=errs)
             finally:
                 if conn2:
                     conn2.close()
@@ -190,6 +193,7 @@ class Pipeline:
                 (analysis, pv), vec, nemo = fa.result(), fe.result(), fn.result()
         else:
             (analysis, pv), vec, nemo = run_an(), run_emb(), run_nemo()
+        c.analyzer_error = errs[0] if errs else ""
         return analysis, pv, vec, nemo
 
     # ------------------------------------------------------------------ main entry
@@ -252,10 +256,14 @@ class Pipeline:
             open_lines = [(f.id, facts_mod.fact_label_line(f, c.today)) for f in facts_mod.open_facts(conn, c.user_id)]
             recent_user = [m["content"] for m in sess.recent_messages(conn, c.session.id, 6, 900, user_id=c.user_id,
                                                                       exclude_ids={c.msg_id}) if m["role"] == "user"]
-            last = conn.execute("SELECT content, rendered_json, route FROM messages WHERE session_id=? AND user_id=? "
-                                "AND role='assistant' ORDER BY seq DESC LIMIT 1", (c.session.id, c.user_id)).fetchone()
-            last_coach = (coach_words(last["rendered_json"], last["content"])     # templates and refusals: never
-                          if last and last["route"] == "coaching" else "")
+            last = conn.execute("SELECT content, rendered_json, route, created_at_app FROM messages WHERE session_id=? "
+                                "AND user_id=? AND role='assistant' ORDER BY seq DESC LIMIT 1",
+                                (c.session.id, c.user_id)).fetchone()
+            # templates and refusals: never; a reply from an earlier day (a continued old chat, D53) neither: its
+            # "tomorrow" was another day's tomorrow, so "ok, let's do that" must not turn it into a plan
+            last_coach = (coach_words(last["rendered_json"], last["content"])
+                          if last and last["route"] == "coaching"
+                          and datetime.fromisoformat(last["created_at_app"]).date() == c.today else "")
             analysis, pv, vec, nemo = self._analyze_and_embed(c, open_lines, recent_user, last_coach)
             failed = analysis is None
             l1 = self._l1(conn, vec)
@@ -300,14 +308,16 @@ class Pipeline:
 
     def _template_turn(self, c: _Ctx, decision, risk, analysis, vec, pv, failed) -> Turn:
         route = decision.route
-        text = render_route(route, c.country)
+        blocked = route == "fail_safe" and failed and c.analyzer_error == "blocked"
+        text = render_route("fail_safe_blocked" if blocked else route, c.country)   # D55: kind decline
         if needs_footer(decision) and route not in CRISIS_ROUTES:
             text += "\n\n" + contacts_footer(c.country)
         segs = [{"text": text, "labels": [GUARDRAIL_LABEL], "source_ids": []}]
         label = analysis.safety.label if analysis else ("l0_" + decision.layer)
         return self._finish(c, route, segs, f"{text} {GUARDRAIL_LABEL}", risk, vec=vec, label=label,
                             prompt_version=pv, degraded=failed,
-                            debug={"decision_layer": decision.layer, "reason": decision.reason})
+                            debug={"decision_layer": decision.layer, "reason": decision.reason,
+                                   "analyzer_error": c.analyzer_error})
 
     def _coach(self, c: _Ctx, analysis: Analysis, vec, pv, decision) -> Turn:
         conn, today = c.conn, c.today
@@ -356,7 +366,8 @@ class Pipeline:
                        else f"{chat_when(h, today)}, YOU (the coach) replied: {h.text}")
                       for i, h in enumerate(hits, 1)]
         inp = ComposerInput(today=today, user_message=c.text, risk_state=c.risk, summary=summary, session_note=note,
-                            history=[(m["role"], m["content"]) for m in history], ba_hits=ba.hits,
+                            history=[(m["role"], m["content"], history_day(m["created_at"], today)) for m in history],
+                            ba_hits=ba.hits,
                             record_lines=[(i.ref, i.line) for i in rec.items], chat_lines=chat_lines,
                             nothing_found=ba.nothing_found)
         label_map = {**{f"S{n}": ba_label(h) for n, h in enumerate(ba.hits, 1)},

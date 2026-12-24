@@ -76,7 +76,7 @@ def build_analyzer_input(text: str, today: date, risk_state: str, open_facts: li
 def analyze(llm: LLM, text: str, today: date, risk_state: str, open_facts: list[tuple[int, str]],
             recent_user_turns: list[str], *, conn=None, run_id: str | None = None,
             user_id: int | None = None, smart: bool = False, last_coach_reply: str = "",
-            ) -> tuple[Analysis | None, str]:
+            errors: list[str] | None = None) -> tuple[Analysis | None, str]:
     """Returns (analysis | None on failure, prompt_version). None => caller must fail safe (never coach).
     `smart` selects the approach-D prompt and schema that add the `info_suicide` label. `last_coach_reply` (the
     coach's previous coaching reply in this session, D48) is only sent to the smart prompt, which knows the block;
@@ -90,6 +90,8 @@ def analyze(llm: LLM, text: str, today: date, risk_state: str, open_facts: list[
                                           last_coach_reply if smart else ""),
             schema=AnalysisOutSmart if smart else AnalysisOut, max_output_tokens=p.max_output_tokens, thinking_level="minimal",
             conn=conn, run_id=run_id, user_id=user_id, prompt_version=p.prompt_version)
-    except LLMError:
+    except LLMError as e:
+        if errors is not None:          # D55: the caller can tell "blocked by the provider" from an outage
+            errors.append(e.kind)
         return None, p.prompt_version
     return to_analysis(res.parsed), p.prompt_version

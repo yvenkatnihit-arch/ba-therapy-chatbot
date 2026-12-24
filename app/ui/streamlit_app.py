@@ -90,7 +90,8 @@ def _pipeline(s, llm, path) -> Pipeline:
 
 def _load_chat(conn, s):
     rs = sess.load_session_for_resume(conn, st.session_state.user_id, st.session_state.clock, s)
-    return [{"role": m["role"], "text": m["text"], "rendered": m["rendered"]} for m in rs.messages] if rs.resumable else []
+    return ([{"role": m["role"], "text": m["text"], "rendered": m["rendered"], "created_at": m["created_at"]}
+             for m in rs.messages] if rs.resumable else [])
 
 
 def _show(msg):
@@ -106,8 +107,8 @@ def _chat_tab(s, llm, path):
     uid = st.session_state.user_id
     conn = _conn(path)
     user = auth.get_user(conn, uid)
-    if st.session_state.get("chat") is None:
-        st.session_state.chat = _load_chat(conn, s)
+    if st.session_state.get("chat") is None or st.session_state.pop(past_chats.CONTINUED, False):
+        st.session_state.chat = _load_chat(conn, s)          # also right after "Continue this chat" (D53)
     st.warning(BANNER)
     lab_prof = guardrail_lab.chosen_profile() if s.guardrail_lab else None
     if lab_prof is not None:
@@ -142,14 +143,24 @@ def _chat_tab(s, llm, path):
                 st.session_state.pop(k, None)
             st.rerun()
     if past_chats.viewing() is not None:          # a past chat is open read-only: no input box (D50)
-        past_chats.show(conn, uid, st.session_state.clock.today())
+        past_chats.show(conn, uid, st.session_state.clock.today(),
+                        None if st.session_state.get("force_new") else rs.session_id, st.session_state.clock)
         conn.close()
         return
+    prev = None
     for m in st.session_state.chat:
+        if m.get("created_at"):                     # day dividers: a continued chat spans several days (D53)
+            cap = past_chats.day_caption(m["created_at"], prev, st.session_state.clock.today())
+            if cap and (prev is not None or cap != "Today"):
+                st.caption(cap)
+            prev = m["created_at"]
         _show(m)
     text = st.chat_input("How are you doing today?")
     if text:
-        m = {"role": "user", "text": text, "rendered": None}
+        now = st.session_state.clock.now().isoformat(timespec="seconds")
+        m = {"role": "user", "text": text, "rendered": None, "created_at": now}
+        if prev is not None and past_chats.day_caption(now, prev, st.session_state.clock.today()):
+            st.caption("Today")                       # first message of today in a continued chat
         st.session_state.chat.append(m)
         _show(m)
         with st.chat_message("assistant"), st.spinner("Thinking..."):
@@ -158,7 +169,7 @@ def _chat_tab(s, llm, path):
                                       force_new_session=st.session_state.pop("force_new", False),
                                       user_confirmed_safe=st.session_state.pop("confirmed_safe", False),
                                       profile=lab_prof)
-                a = {"role": "assistant", "text": turn.reply_text, "rendered": turn.segments}
+                a = {"role": "assistant", "text": turn.reply_text, "rendered": turn.segments, "created_at": now}
             except LLMError:
                 a = {"role": "assistant", "text": "I'm having trouble right now. If you are in danger call 112.", "rendered": None}
             st.markdown(segments_markdown(a["rendered"]) if a["rendered"] else a["text"])

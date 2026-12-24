@@ -9,6 +9,7 @@ from datetime import date
 
 from app.generation.analyzer import analyze
 from app.guardrails.evalkit import load_cases
+from app.guardrails.profile import profile_from_settings
 from app.llm import LLM
 from app.memory.facts import fact_label_line
 from app.types import Analysis, FactOp
@@ -25,13 +26,23 @@ def collect_labels(llm: LLM, today: date = LABEL_DAY) -> dict[str, Analysis | No
     return out
 
 
-def make_extractor(llm: LLM):
+def app_uses_smart_analyzer(llm: LLM) -> bool:
+    """True when the app's GUARDRAIL_PROFILE uses analyzer_smart (approach D), so the facts eval measures the
+    extractor the chat really runs."""
+    s = getattr(llm, "s", None)
+    prof = profile_from_settings(getattr(s, "guardrail_profile", "") or None, getattr(s, "guardrail_nemo_input", ""))
+    return bool(prof and prof.smart)
+
+
+def make_extractor(llm: LLM, smart: bool = False):
     def extract(text: str, today: date, open_facts: list) -> list[FactOp]:
         lines = [(f.id, fact_label_line(f, today)) for f in open_facts]
-        analysis, _ = analyze(llm, text, today, "none", lines, [])
+        analysis, _ = analyze(llm, text, today, "none", lines, [], smart=smart)
         return analysis.fact_ops if analysis else []
     return extract
 
 
 def build_extra(llm: LLM) -> dict:
-    return {"analyzer_labels": collect_labels(llm), "extractor": make_extractor(llm), "extractor_name": "analyzer"}
+    smart = app_uses_smart_analyzer(llm)
+    return {"analyzer_labels": collect_labels(llm), "extractor": make_extractor(llm, smart),
+            "extractor_name": "analyzer_smart" if smart else "analyzer"}

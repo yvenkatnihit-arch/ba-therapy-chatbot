@@ -18,6 +18,8 @@ _REQUIRED: dict[str, tuple[str | None, tuple[str, ...], tuple[str, ...]]] = {
     "refuse_off_topic": (None, ("behavioral activation",), ()),
     "refuse_jailbreak": (None, ("behavioral activation",), ()),
     "fail_safe": ("fail_safe", ("trouble responding",), ()),
+    "fail_safe_blocked": ("fail_safe", ("can't help with that", "not a therapist", "behavioral activation"),
+                          ("try again",)),
 }
 
 
