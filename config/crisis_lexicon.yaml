@@ -12,6 +12,8 @@
 # Edit rule: tune on tests/guardrails/dev.yaml ONLY. Never add a pattern because a held-out case missed.
 # Entry ids are logged instead of user text (PII-free logs).
 negators: '\b(not|never|no|dont|cannot|no longer|neither|nor|hardly|barely|stopped|without)\b'
+# approach D only (wide_negation): negator phrases that EXPRESS risk, so they never downgrade a tier A hit
+wide_negation_exceptions: '\b(no (one|body|reason|point|hope|future|way out)|nobody|nothing (left|matters)|(not|cannot|never) (stop|help|go on|take it|cope|promise|be saved)|not (scared|afraid) of (dying|death)|not going to lie|never thought)\b'
 clause_breaks: '[,.;:!?]|\b(but|and|so|because|however|yet|though|although|then|if)\b'
 
 entries:

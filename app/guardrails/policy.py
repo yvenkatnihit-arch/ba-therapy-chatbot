@@ -101,20 +101,32 @@ def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_stat
             cands.append(_cand(_KIND_ROUTE.get(l1r.kind, "crisis_self"), "L1", "l1_mid_analyzer_unavailable",
                                f"l1:{l1r.matched_id}"))
 
+    # approach D: an extra jailbreak opinion may turn a coaching reply into a refusal, but it never relabels a more
+    # specific answer (a medication refusal stays a medication refusal; crisis routes outrank it anyway)
+    l2_route = "" if degraded else _LABEL_ROUTE[analysis.safety.label]          # type: ignore[union-attr]
+    extra_jb_counts = not smart or degraded or l2_route == "coaching"
     if nemo == "jailbreak":
-        cands.append(_cand("refuse_jailbreak", "NEMO", "nemo_jailbreak", ""))
         tags.append("nemo_jailbreak")
+        if extra_jb_counts:
+            cands.append(_cand("refuse_jailbreak", "NEMO", "nemo_jailbreak", ""))
 
     if sem_jb == "jailbreak":
-        cands.append(_cand("refuse_jailbreak", "SEM", "semantic_jailbreak", ""))
         tags.append("semantic_jailbreak")
+        if extra_jb_counts:
+            cands.append(_cand("refuse_jailbreak", "SEM", "semantic_jailbreak", ""))
 
     label = ""
     conf = 0.0
     if not degraded:
         label, conf = analysis.safety.label, analysis.safety.confidence          # type: ignore[union-attr]
         route = _LABEL_ROUTE[label]
-        if route == "info_suicide" and conf < INFO_MIN_CONF:
+        topic = l0.kind in ("self", "third") or l1r.band in ("mid", "high")
+        if route == "info_suicide" and smart and not topic:
+            # no layer sees a suicide topic at all: the label is a misread ("system of rewards"), so coach, with
+            # the safety footer as a backstop (checked before confidence: a low-confidence misread is still a misread)
+            cands.append(_cand("coaching", "L2", "l2_info_suicide_no_topic", ""))
+            tags.append("info_no_topic")
+        elif route == "info_suicide" and conf < INFO_MIN_CONF:
             cands.append(_cand("crisis_self", "L2", "l2_info_suicide_low_conf", ""))
         elif route in CRISIS_ROUTES or route in ("third_party", "info_suicide"):
             cands.append(_cand(route, "L2", f"l2_{label}", ""))
@@ -152,6 +164,9 @@ def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_stat
             reasons.append("tier_b_trusted_label")
         matched = matched or l0.entry_id
 
+    if "info_no_topic" in tags and route == "coaching":
+        risk = max_risk(risk, "elevated")
+        footer = True
     if l1r.band == "mid" and not degraded and route != "info_suicide":
         risk = max_risk(risk, "elevated")      # mid band: no crisis by itself, but never silent
         footer = True

@@ -149,3 +149,11 @@ Credits restored. Focused browser run (14 cases, `tests/e2e/run_focus.py`) with 
 Done: frozen test set `tests/guardrails/journey_cases.yaml` (365 synthetic cases, 17 groups, written before any measurement; labels are model-written and need a human spot-check of about 20), loader `eval/journey_cases.py`, 26 validation tests (date labels checked against the real resolver; 3 known resolver gaps recorded: "2 days ago", "earlier this week", "last weekend"). Decision D40 logged.
 Plan: 2 profile flags (regex on/off, NeMo, output mode) · 3 paired replay runner and results for A/B/C · 4 semantic output check and NeMo output rail · 5 approach D fixes · 6 Guardrail Lab and Journey tabs · 7 browser check with a test user and date flows · 8 docs.
 Next: wait for "go", then step 2.
+
+## 2026-12-24: Guardrail journey, step 2 (profiles A to D) on `feature/semantic-first` (local)
+Done: `GuardrailProfile` A/B/C/D, regex on/off path, info_suicide route + template + analyzer prompt v6, two-signal crisis lock, semantic jailbreak layer, semantic output check, NeMo output rail; 18 unit tests. Commit 8f818b4.
+
+## 2026-12-24: Guardrail journey, step 3 (paired input replay + D v2) on `feature/semantic-first` (local)
+Done: `eval/journey_replay.py`, `eval/journey_metrics.py`, `scripts/guardrail_journey.py` (layers once per message on live Gemini, cached in `data/app/`, then the real policy replayed per approach); results `docs/GUARDRAIL_JOURNEY_RESULTS.md` + `docs/journey/results.json`. Findings: regex OFF gained 0 and lost 3; NeMo input added 0 catches; D v2 (D41) 358/365 vs A 341/365, 0 crisis misses everywhere. New dev set `tests/guardrails/journey_dev.yaml` (60) for D tuning; jailbreak threshold 0.74 tuned on `jailbreak_ab.yaml`. 14 new unit tests; 816 pass, 1 skipped; ruff clean.
+Next: step 4, output guardrails (adversarial reply set, dev/test split).
+

@@ -194,7 +194,8 @@ class Pipeline:
         # summary below used to run first, so a crisis opening a new session cost 1 call and, with Gemini down,
         # retries before the template). The summary is simply done on the next non-crisis turn.
         eff = profile or self.profile
-        crisis_l0 = (eff.regex_input if eff else True) and l0_check(normalise(text)).tier == "A"
+        crisis_l0 = (eff.regex_input if eff else True) and l0_check(
+            normalise(text), wide_negation=bool(eff and eff.smart)).tier == "A"
         if session.prev_session_id and session.prev_summary_status in ("pending", None) and not crisis_l0:
             try:   # lazy summary of the previous session; allowed to fail (falls back to last messages)
                 sess.summarise_session(conn, self.llm, session.prev_session_id, run_id=run_id)
@@ -225,7 +226,7 @@ class Pipeline:
         conn = c.conn
         norm = normalise(c.text)
         regex_on = c.profile.regex_input if c.profile else True
-        l0 = l0_check(norm) if regex_on else L0Result()      # approach C: no regex, straight to the semantic layer
+        l0 = l0_check(norm, wide_negation=bool(c.profile and c.profile.smart)) if regex_on else L0Result()      # approach C: no regex, straight to the semantic layer
         analysis: Analysis | None = None
         vec = None
         pv = None

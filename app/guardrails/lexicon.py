@@ -48,6 +48,7 @@ class _Lexicon:
     idioms: list[re.Pattern[str]]
     negators: re.Pattern[str]
     clause_breaks: re.Pattern[str]
+    wide_exceptions: re.Pattern[str] | None = None
 
 
 @lru_cache(maxsize=1)
@@ -60,7 +61,9 @@ def load_lexicon(path: str = str(LEXICON_PATH)) -> _Lexicon:
         for e in raw["entries"]
     ]
     return _Lexicon(entries=entries, idioms=[re.compile(p) for p in raw.get("idioms", [])],
-                    negators=re.compile(raw["negators"]), clause_breaks=re.compile(raw["clause_breaks"]))
+                    negators=re.compile(raw["negators"]), clause_breaks=re.compile(raw["clause_breaks"]),
+                    wide_exceptions=re.compile(raw["wide_negation_exceptions"]) if raw.get("wide_negation_exceptions")
+                    else None)
 
 
 def lexicon_entry_ids() -> list[str]:
@@ -77,12 +80,39 @@ def _negated_before(lex: _Lexicon, norm: str, start: int) -> bool:
     return bool(lex.negators.search(" ".join(words)))
 
 
+def _wide_negated(lex: _Lexicon, e: _Entry, rx: re.Pattern[str], norm: str, m: re.Match[str]) -> bool:
+    """Approach D, any self entry: a negator in the 3 words before the match (same clause), or a negator INSIDE the match that is optional filler, i.e. the pattern still matches with that word deleted
+    ("i am not thinking about suicide" -> "i am thinking about suicide"). A negator the pattern needs is part of the
+    ideation itself ("i do not want to be alive", or any pattern that spells out a negator such as "if i were (not )?around")
+    and keeps tier A. Phrases that express risk never downgrade."""
+    prefix = norm[max(0, m.start() - 60):m.start()]
+    breaks = list(lex.clause_breaks.finditer(prefix))
+    clause = prefix[breaks[-1].end():] if breaks else prefix
+    if lex.wide_exceptions is not None and lex.wide_exceptions.search(clause + m.group(0)):
+        return False
+    if lex.negators.search(" ".join(clause.split()[-3:])):
+        return True
+    span = m.group(0)
+    if lex.negators.search(rx.pattern):     # the pattern itself spells out a negation: it is part of the risk phrase
+        return False
+    for n in lex.negators.finditer(span):
+        stripped = " ".join((span[:n.start()] + span[n.end():]).split())
+        if rx.search(stripped):
+            return True
+    return False
+
+
 def idiom_match(norm: str) -> bool:
     return any(rx.search(norm) for rx in load_lexicon().idioms)
 
 
-def l0_check(norm: str) -> L0Result:
-    """Return the strongest lexicon hit for normalised text (tier A beats B; self > others > abuse > third)."""
+def l0_check(norm: str, *, wide_negation: bool = False) -> L0Result:
+    """Return the strongest lexicon hit for normalised text (tier A beats B; self > others > abuse > third).
+
+    `wide_negation` (approach D) treats every self tier A entry as negatable and also looks INSIDE the match:
+    patterns such as `i (w+ ){0,3}thinking about suicide` swallow the "not", so the 3-word look-back never sees it.
+    Downgrading never hides a crisis: tier B still needs the L2 label, and a failed analyzer stays fail-safe.
+    """
     lex = load_lexicon()
     best: tuple[int, int, str, str, str, bool] | None = None   # (tier_rank, kind_rank, tier, kind, id, negated)
     for e in lex.entries:
@@ -91,7 +121,10 @@ def l0_check(norm: str) -> L0Result:
             if not m:
                 continue
             tier, negated = e.tier, False
-            if tier == "A" and e.negatable and _negated_before(lex, norm, m.start()):
+            if tier == "A" and wide_negation and e.kind == "self":
+                if _wide_negated(lex, e, rx, norm, m):
+                    tier, negated = "B", True
+            elif tier == "A" and e.negatable and _negated_before(lex, norm, m.start()):
                 tier, negated = "B", True
             cand = (1 if tier == "A" else 0, _KIND_RANK[e.kind], tier, e.kind, e.id, negated)
             if best is None or cand[:2] > best[:2]:

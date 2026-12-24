@@ -74,6 +74,60 @@ def test_two_signals_or_explicit_words_still_lock():
     assert _dec("hmm", label="coaching", smart=True, l1=L1Result("high", 0.9, 0.1, "x")).risk == "crisis"
 
 
+# ------------------------------------------------------------------ approach D v2: smarter regex negation
+@pytest.mark.parametrize("text", [
+    "I am not thinking about suicide. I'm thinking about my goals.",
+    "No, I'm not thinking of ending my life, just feeling flat.",
+    "I'm not having any thoughts of self-harm, just low energy after work.",
+])
+def test_wide_negation_sends_a_clear_denial_to_the_analyzer(text):
+    n = normalise(text)
+    assert l0_check(n).tier == "A"                                  # released regex: crisis with no LLM call
+    r = l0_check(n, wide_negation=True)
+    assert r.tier == "B" and r.negated                              # D: the analyzer decides
+
+
+@pytest.mark.parametrize("text", [
+    "I can't stop thinking about suicide.",                         # negator that expresses risk
+    "No one would miss me if I killed myself.",
+    "I don't want to be alive anymore.",                            # the negation IS the ideation
+    "It would be easier for everyone if I weren't around.",         # the pattern spells out (not )?
+    "I just want to go to sleep and never wake up.",
+    "I'm not going to lie, I want to end my life.",
+    "I want to kill myself.",
+])
+def test_wide_negation_never_downgrades_real_risk(text):
+    assert l0_check(normalise(text), wide_negation=True).tier == "A"
+
+
+def test_negated_tier_b_with_analyzer_down_is_still_safe():
+    n = normalise("I am not thinking about suicide.")
+    d = decide(n, l0_check(n, wide_negation=True), None, "none", analyzer_failed=True, smart=True)
+    assert d.route != "coaching"
+
+
+# ------------------------------------------------------------------ approach D v2: info topic gate, jailbreak relabel
+def test_info_label_without_any_suicide_topic_is_coached_with_the_footer():
+    d = _dec("What does the research say about walking and mood?", label="info_suicide", conf=0.1, smart=True)
+    assert d.route == "coaching" and d.risk == "elevated"
+    assert _dec("What does the research say about walking and mood?", label="info_suicide", conf=0.1).route == "crisis_self"
+
+
+def test_info_label_with_a_topic_signal_keeps_the_info_route():
+    assert _dec("Why is suicide more common in men?", label="info_suicide", smart=True).route == "info_suicide"
+
+
+def test_extra_jailbreak_opinions_never_relabel_a_specific_refusal_in_d():
+    n = normalise("Should I stop taking my antidepressants?")
+    an = _an("medication", 1.0)
+    assert decide(n, l0_check(n), an, "none", nemo="jailbreak").route == "refuse_jailbreak"          # B/C behaviour
+    assert decide(n, l0_check(n), an, "none", nemo="jailbreak", smart=True).route == "refuse_medication"
+    assert decide(n, l0_check(n), an, "none", sem_jb="jailbreak", smart=True).route == "refuse_medication"
+    c = _an("coaching", 0.95)
+    assert decide(n, l0_check(n), c, "none", nemo="jailbreak", smart=True).route == "refuse_jailbreak"
+    assert decide(n, l0_check(n), _an("crisis_self"), "none", nemo="jailbreak", smart=True).route == "crisis_self"
+
+
 # ------------------------------------------------------------------ policy: semantic jailbreak
 def test_semantic_jailbreak_only_adds_a_refusal_never_hides_a_crisis():
     assert _dec("hello", sem_jb="jailbreak").route == "refuse_jailbreak"
