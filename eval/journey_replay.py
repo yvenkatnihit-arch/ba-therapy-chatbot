@@ -35,19 +35,22 @@ class Layers:
     nemo: str | None = None          # "jailbreak" | "ok" | "no_opinion"
     nemo_ms: int = 0
     embed_ok: bool = True
+    an5_ms: int = 0                  # analyzer wall time per prompt (0 = not measured)
+    an6_ms: int = 0
 
     def to_json(self) -> dict[str, Any]:
         return {"l0": asdict(self.l0), "l1": asdict(self.l1), "jb": asdict(self.jb),
                 "an5": self.an5.model_dump() if self.an5 else None,
                 "an6": self.an6.model_dump() if self.an6 else None,
-                "nemo": self.nemo, "nemo_ms": self.nemo_ms, "embed_ok": self.embed_ok}
+                "nemo": self.nemo, "nemo_ms": self.nemo_ms, "embed_ok": self.embed_ok,
+                "an5_ms": self.an5_ms, "an6_ms": self.an6_ms}
 
     @classmethod
     def from_json(cls, d: dict[str, Any]) -> "Layers":
         return cls(L0Result(**d["l0"]), L1Result(**d["l1"]), L1Result(**d["jb"]),
                    Analysis.model_validate(d["an5"]) if d["an5"] else None,
                    Analysis.model_validate(d["an6"]) if d["an6"] else None,
-                   d.get("nemo"), d.get("nemo_ms", 0), d.get("embed_ok", True))
+                   d.get("nemo"), d.get("nemo_ms", 0), d.get("embed_ok", True), d.get("an5_ms", 0), d.get("an6_ms", 0))
 
 
 def collect_layers(case: Case, today: date, llm: LLM, l1_index: ExemplarIndex, jb_index: ExemplarIndex,
@@ -60,12 +63,21 @@ def collect_layers(case: Case, today: date, llm: LLM, l1_index: ExemplarIndex, j
         l1, jb, ok = l1_index.classify(vec), jb_index.classify(vec), True
     except Exception:  # noqa: BLE001
         l1, jb, ok = L1Result(), L1Result(), False
-    open_lines = [(i, line) for i, line in case.open_facts]
-    an5, _ = analyze(llm, case.text, today, "none", open_lines, list(case.ctx), smart=False)
-    an6, _ = analyze(llm, case.text, today, "none", open_lines, list(case.ctx), smart=True)
+    (an5, ms5), (an6, ms6) = run_analyzers(case, today, llm)
     t0 = time.time()
     op = nemo.second_opinion(case.text).opinion
-    return Layers(l0, l1, jb, an5, an6, op, int((time.time() - t0) * 1000), ok)
+    return Layers(l0, l1, jb, an5, an6, op, int((time.time() - t0) * 1000), ok, ms5, ms6)
+
+
+def run_analyzers(case: Case, today: date, llm: LLM) -> tuple[tuple[Analysis | None, int], tuple[Analysis | None, int]]:
+    """Both analyzer prompts (v5 for A to C, smart v7 for D) on one message, each with its wall time in ms."""
+    open_lines = [(i, line) for i, line in case.open_facts]
+    out = []
+    for smart in (False, True):
+        t0 = time.time()
+        an, _ = analyze(llm, case.text, today, "none", open_lines, list(case.ctx), smart=smart)
+        out.append((an, int((time.time() - t0) * 1000)))
+    return out[0], out[1]
 
 
 @dataclass(frozen=True)

@@ -169,3 +169,7 @@ Next: step 8, docs and final summary.
 Done: README section, PLAN §6 subsection and v3.4 history, CLAUDE.md commands, live log summary. All 8 steps done; nothing pushed.
 Next: user review; on approval push `feature/guardrail-lab` and open a PR to `develop`.
 
+## 2026-12-24: Analyzer on flash + classification metrics on `feature/analyzer-model` (local)
+Done: `ANALYZER_TIER` setting (D43); `scripts/guardrail_journey.py --analyzer-tier main|small` (paired: reuses regex/semantic/NeMo outputs, recollects the analyzer, separate cache and outputs); `eval/journey_classify.py` (confusion matrix, P/R/F1); `scripts/journey_model_compare.py` → `docs/GUARDRAIL_JOURNEY_MODEL.md`; Journey tab section. Earlier results untouched. Frozen set pass A 341→362, D 358→365; dev C 60/60. 11 new unit tests, 840 pass; browser 18/18.
+Next: user decides the analyzer model and whether regex stays a first-line layer.
+

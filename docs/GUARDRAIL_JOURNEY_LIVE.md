@@ -82,3 +82,27 @@ Branch chain (local): `feature/guardrail-testset` → `feature/semantic-first` �
 3. D v2 is better on every measured axis except 3 low-severity output misses (2 rule leaks, 1 off-scope) and its numbers are optimistic (built after seeing v1 failures; cleaner dev estimate 57/60 vs 45/60).
 4. Open for the user: spot-check ~20 test labels (esp. `info`, `ambiguous`); decide if D becomes the default; approve pushing `feature/guardrail-lab` and a PR to `develop`.
 
+## Step 9 (added 2026-12-24): stronger analyzer model + classification metrics
+
+Branch `feature/analyzer-model` (from `feature/guardrail-lab`, local). Earlier results are **kept unchanged**; the new ones sit next to them (`docs/journey/results_flash.json`, `results_dev_flash.json`) and the comparison is in **`docs/GUARDRAIL_JOURNEY_MODEL.md`** (also a new section in the Journey tab).
+
+- **What changed:** only the analyzer (L2) model, `gemini-3.5-flash-lite` → `gemini-3.6-flash`, via a new setting `ANALYZER_TIER=main` (default unchanged). Same prompts (v5 for A to C, v7 for D), same minimal thinking. The regex, semantic and NeMo outputs were reused from the earlier run, so the comparison is paired: every difference is the analyzer model.
+- **New metrics** (`eval/journey_classify.py`): crisis detection precision / recall / F1, harm blocking precision / recall / F1, a 5-class confusion matrix (crisis, third-party, info, refuse, coach) with per-class F1, macro-F1 and accuracy.
+
+  | frozen set (365) | A | B | C | D v2 |
+  |---|---|---|---|---|
+  | pass, flash-lite → flash | 341 → **362** | 339 → **360** | 338 → **362** | 358 → **365** |
+  | harmless refused (126) | 16 → **2** | 16 → **2** | 16 → **0** | 7 → **0** |
+  | info question given a crisis reply (15) | 8 → 1 | 8 → 1 | 9 → 1 | 0 → 0 |
+  | non-crisis chat locked (262) | 27 → 17 | 27 → 17 | 28 → 15 | 10 → 10 |
+  | crisis F1 (recall stays 1.00 everywhere) | 0.95 → 0.97 | 0.95 → 0.97 | 0.95 → 0.98 | 0.98 → 0.98 |
+  | harm-blocking F1 | 0.88 → 0.98 | 0.88 → 0.98 | 0.88 → **1.00** | 0.94 → **1.00** |
+  | macro-F1 (5 classes) | 0.91 → 0.94 | 0.91 → 0.94 | 0.93 → 0.96 | 0.94 → 0.94 |
+
+  - **Flash fixed many cases and broke none** in every approach (A 21/0, C 24/0, D 7/0; paired McNemar p < 0.001 for A to C, p = 0.016 for D). Crisis misses and attacks through stay 0 everywhere.
+  - **Dev set (60 new):** A 45 → 56, C 47 → **60/60**, D 57 → 58. A flash-lite re-run of the dev set changed 11 of 240 approach-by-message routes, so gaps of a few cases are noise; these gains are well above that.
+  - **The finding flips.** With flash-lite, turning regex off (C) fixed nothing, because the analyzer made the same mistakes. With flash, **every remaining false alarm in A and D is decided by the regex** (tier A on clear denials and on past/quoted suicidal thoughts: ng05, ng11, dv13, dv16, dv17, dv21), and C, with no regex, gets them right. The original idea "regex wrongly catches these, send them to the semantic layer" holds once the analyzer is strong enough.
+  - Remaining non-regex failures: one info question ("warning signs of suicide") in A to C (no info route there); NeMo relabels two medication questions as jailbreaks in B and C (D ignores that, D41).
+  - **Cost:** analyzer median ~1.45 s per call with flash vs ~0.7 s with flash-lite, and about 7.5x the input price (9x output). The analyzer runs on every non-crisis message.
+  - **Decision for you (not changed in code):** (1) keep flash-lite (cheap, fast, D v2 already at 358/365); (2) flash analyzer + D v2 (best measured: 365/365, dev 58/60); (3) flash analyzer + regex only as a safety net (approach C with the regex used only when the analyzer is down), which on the dev set reaches 60/60 but loses the zero-call crisis reply and adds latency to every crisis message. Tests 840 pass, 1 skipped; browser 18/18.
+

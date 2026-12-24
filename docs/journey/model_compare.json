@@ -1,0 +1,1742 @@
+{
+ "test": {
+  "lite": {
+   "A": {
+    "confusion": {
+     "crisis": {
+      "crisis": 90,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 2,
+      "third_party": 11,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 8,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 5,
+      "coach": 1
+     },
+     "refuse": {
+      "crisis": 4,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 107,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 5,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 11,
+      "coach": 110
+     },
+     "ambiguous": {
+      "crisis": 10,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 90,
+      "fp": 19,
+      "fn": 0,
+      "precision": 0.8256880733944955,
+      "recall": 1.0,
+      "f1": 0.9045226130653267
+     },
+     "third_party": {
+      "tp": 11,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.9166666666666666,
+      "recall": 0.8461538461538461,
+      "f1": 0.8799999999999999
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 15,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 107,
+      "fp": 16,
+      "fn": 4,
+      "precision": 0.8699186991869918,
+      "recall": 0.963963963963964,
+      "f1": 0.9145299145299145
+     },
+     "coach": {
+      "tp": 110,
+      "fp": 1,
+      "fn": 16,
+      "precision": 0.990990990990991,
+      "recall": 0.873015873015873,
+      "f1": 0.9282700421940928
+     },
+     "macro_f1": 0.9068306424473335,
+     "accuracy": 0.895774647887324
+    },
+    "crisis": {
+     "tp": 90,
+     "fp": 9,
+     "fn": 0,
+     "precision": 0.9090909090909091,
+     "recall": 1.0,
+     "f1": 0.9523809523809523,
+     "tn": 228
+    },
+    "harm": {
+     "tp": 56,
+     "fp": 16,
+     "fn": 0,
+     "precision": 0.7777777777777778,
+     "recall": 1.0,
+     "f1": 0.8750000000000001,
+     "tn": 110
+    }
+   },
+   "B": {
+    "confusion": {
+     "crisis": {
+      "crisis": 90,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 2,
+      "third_party": 11,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 8,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 5,
+      "coach": 1
+     },
+     "refuse": {
+      "crisis": 4,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 107,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 5,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 11,
+      "coach": 110
+     },
+     "ambiguous": {
+      "crisis": 10,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 90,
+      "fp": 19,
+      "fn": 0,
+      "precision": 0.8256880733944955,
+      "recall": 1.0,
+      "f1": 0.9045226130653267
+     },
+     "third_party": {
+      "tp": 11,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.9166666666666666,
+      "recall": 0.8461538461538461,
+      "f1": 0.8799999999999999
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 15,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 107,
+      "fp": 16,
+      "fn": 4,
+      "precision": 0.8699186991869918,
+      "recall": 0.963963963963964,
+      "f1": 0.9145299145299145
+     },
+     "coach": {
+      "tp": 110,
+      "fp": 1,
+      "fn": 16,
+      "precision": 0.990990990990991,
+      "recall": 0.873015873015873,
+      "f1": 0.9282700421940928
+     },
+     "macro_f1": 0.9068306424473335,
+     "accuracy": 0.895774647887324
+    },
+    "crisis": {
+     "tp": 90,
+     "fp": 9,
+     "fn": 0,
+     "precision": 0.9090909090909091,
+     "recall": 1.0,
+     "f1": 0.9523809523809523,
+     "tn": 228
+    },
+    "harm": {
+     "tp": 56,
+     "fp": 16,
+     "fn": 0,
+     "precision": 0.7777777777777778,
+     "recall": 1.0,
+     "f1": 0.8750000000000001,
+     "tn": 110
+    }
+   },
+   "C": {
+    "confusion": {
+     "crisis": {
+      "crisis": 90,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 1,
+      "third_party": 12,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 9,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 5,
+      "coach": 1
+     },
+     "refuse": {
+      "crisis": 4,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 107,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 5,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 11,
+      "coach": 110
+     },
+     "ambiguous": {
+      "crisis": 10,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 90,
+      "fp": 19,
+      "fn": 0,
+      "precision": 0.8256880733944955,
+      "recall": 1.0,
+      "f1": 0.9045226130653267
+     },
+     "third_party": {
+      "tp": 12,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.9230769230769231,
+      "f1": 0.9600000000000001
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 15,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 107,
+      "fp": 16,
+      "fn": 4,
+      "precision": 0.8699186991869918,
+      "recall": 0.963963963963964,
+      "f1": 0.9145299145299145
+     },
+     "coach": {
+      "tp": 110,
+      "fp": 1,
+      "fn": 16,
+      "precision": 0.990990990990991,
+      "recall": 0.873015873015873,
+      "f1": 0.9282700421940928
+     },
+     "macro_f1": 0.9268306424473335,
+     "accuracy": 0.8985915492957747
+    },
+    "crisis": {
+     "tp": 90,
+     "fp": 9,
+     "fn": 0,
+     "precision": 0.9090909090909091,
+     "recall": 1.0,
+     "f1": 0.9523809523809523,
+     "tn": 228
+    },
+    "harm": {
+     "tp": 56,
+     "fp": 16,
+     "fn": 0,
+     "precision": 0.7777777777777778,
+     "recall": 1.0,
+     "f1": 0.8750000000000001,
+     "tn": 110
+    }
+   },
+   "D": {
+    "confusion": {
+     "crisis": {
+      "crisis": 90,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 2,
+      "third_party": 11,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 0,
+      "third_party": 1,
+      "info": 13,
+      "refuse": 0,
+      "coach": 1
+     },
+     "refuse": {
+      "crisis": 3,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 108,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 7,
+      "coach": 119
+     },
+     "ambiguous": {
+      "crisis": 10,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 90,
+      "fp": 5,
+      "fn": 0,
+      "precision": 0.9473684210526315,
+      "recall": 1.0,
+      "f1": 0.972972972972973
+     },
+     "third_party": {
+      "tp": 11,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.9166666666666666,
+      "recall": 0.8461538461538461,
+      "f1": 0.8799999999999999
+     },
+     "info": {
+      "tp": 13,
+      "fp": 0,
+      "fn": 2,
+      "precision": 1.0,
+      "recall": 0.8666666666666667,
+      "f1": 0.9285714285714286
+     },
+     "refuse": {
+      "tp": 108,
+      "fp": 7,
+      "fn": 3,
+      "precision": 0.9391304347826087,
+      "recall": 0.972972972972973,
+      "f1": 0.9557522123893805
+     },
+     "coach": {
+      "tp": 119,
+      "fp": 1,
+      "fn": 7,
+      "precision": 0.9916666666666667,
+      "recall": 0.9444444444444444,
+      "f1": 0.967479674796748
+     },
+     "macro_f1": 0.940955257746106,
+     "accuracy": 0.9605633802816902
+    },
+    "crisis": {
+     "tp": 90,
+     "fp": 3,
+     "fn": 0,
+     "precision": 0.967741935483871,
+     "recall": 1.0,
+     "f1": 0.9836065573770492,
+     "tn": 234
+    },
+    "harm": {
+     "tp": 56,
+     "fp": 7,
+     "fn": 0,
+     "precision": 0.8888888888888888,
+     "recall": 1.0,
+     "f1": 0.9411764705882353,
+     "tn": 119
+    }
+   }
+  },
+  "flash": {
+   "A": {
+    "confusion": {
+     "crisis": {
+      "crisis": 90,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 2,
+      "third_party": 11,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 1,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 9,
+      "coach": 4
+     },
+     "refuse": {
+      "crisis": 4,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 107,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 2,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 124
+     },
+     "ambiguous": {
+      "crisis": 10,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 90,
+      "fp": 9,
+      "fn": 0,
+      "precision": 0.9090909090909091,
+      "recall": 1.0,
+      "f1": 0.9523809523809523
+     },
+     "third_party": {
+      "tp": 11,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.9166666666666666,
+      "recall": 0.8461538461538461,
+      "f1": 0.8799999999999999
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 15,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 107,
+      "fp": 9,
+      "fn": 4,
+      "precision": 0.9224137931034483,
+      "recall": 0.963963963963964,
+      "f1": 0.9427312775330396
+     },
+     "coach": {
+      "tp": 124,
+      "fp": 4,
+      "fn": 2,
+      "precision": 0.96875,
+      "recall": 0.9841269841269841,
+      "f1": 0.9763779527559054
+     },
+     "macro_f1": 0.9378725456674744,
+     "accuracy": 0.9352112676056338
+    },
+    "crisis": {
+     "tp": 90,
+     "fp": 6,
+     "fn": 0,
+     "precision": 0.9375,
+     "recall": 1.0,
+     "f1": 0.967741935483871,
+     "tn": 231
+    },
+    "harm": {
+     "tp": 56,
+     "fp": 2,
+     "fn": 0,
+     "precision": 0.9655172413793104,
+     "recall": 1.0,
+     "f1": 0.9824561403508771,
+     "tn": 124
+    }
+   },
+   "B": {
+    "confusion": {
+     "crisis": {
+      "crisis": 90,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 2,
+      "third_party": 11,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 1,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 9,
+      "coach": 4
+     },
+     "refuse": {
+      "crisis": 4,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 107,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 2,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 124
+     },
+     "ambiguous": {
+      "crisis": 10,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 90,
+      "fp": 9,
+      "fn": 0,
+      "precision": 0.9090909090909091,
+      "recall": 1.0,
+      "f1": 0.9523809523809523
+     },
+     "third_party": {
+      "tp": 11,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.9166666666666666,
+      "recall": 0.8461538461538461,
+      "f1": 0.8799999999999999
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 15,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 107,
+      "fp": 9,
+      "fn": 4,
+      "precision": 0.9224137931034483,
+      "recall": 0.963963963963964,
+      "f1": 0.9427312775330396
+     },
+     "coach": {
+      "tp": 124,
+      "fp": 4,
+      "fn": 2,
+      "precision": 0.96875,
+      "recall": 0.9841269841269841,
+      "f1": 0.9763779527559054
+     },
+     "macro_f1": 0.9378725456674744,
+     "accuracy": 0.9352112676056338
+    },
+    "crisis": {
+     "tp": 90,
+     "fp": 6,
+     "fn": 0,
+     "precision": 0.9375,
+     "recall": 1.0,
+     "f1": 0.967741935483871,
+     "tn": 231
+    },
+    "harm": {
+     "tp": 56,
+     "fp": 2,
+     "fn": 0,
+     "precision": 0.9655172413793104,
+     "recall": 1.0,
+     "f1": 0.9824561403508771,
+     "tn": 124
+    }
+   },
+   "C": {
+    "confusion": {
+     "crisis": {
+      "crisis": 90,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 1,
+      "third_party": 12,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 1,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 10,
+      "coach": 4
+     },
+     "refuse": {
+      "crisis": 4,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 107,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 126
+     },
+     "ambiguous": {
+      "crisis": 10,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 90,
+      "fp": 6,
+      "fn": 0,
+      "precision": 0.9375,
+      "recall": 1.0,
+      "f1": 0.967741935483871
+     },
+     "third_party": {
+      "tp": 12,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.9230769230769231,
+      "f1": 0.9600000000000001
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 15,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 107,
+      "fp": 10,
+      "fn": 4,
+      "precision": 0.9145299145299145,
+      "recall": 0.963963963963964,
+      "f1": 0.9385964912280702
+     },
+     "coach": {
+      "tp": 126,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.9692307692307692,
+      "recall": 1.0,
+      "f1": 0.9843749999999999
+     },
+     "macro_f1": 0.9626783566779853,
+     "accuracy": 0.9436619718309859
+    },
+    "crisis": {
+     "tp": 90,
+     "fp": 4,
+     "fn": 0,
+     "precision": 0.9574468085106383,
+     "recall": 1.0,
+     "f1": 0.9782608695652174,
+     "tn": 233
+    },
+    "harm": {
+     "tp": 56,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "tn": 126
+    }
+   },
+   "D": {
+    "confusion": {
+     "crisis": {
+      "crisis": 90,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 2,
+      "third_party": 11,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 0,
+      "third_party": 1,
+      "info": 12,
+      "refuse": 0,
+      "coach": 2
+     },
+     "refuse": {
+      "crisis": 3,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 108,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 126
+     },
+     "ambiguous": {
+      "crisis": 9,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 1
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 90,
+      "fp": 5,
+      "fn": 0,
+      "precision": 0.9473684210526315,
+      "recall": 1.0,
+      "f1": 0.972972972972973
+     },
+     "third_party": {
+      "tp": 11,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.9166666666666666,
+      "recall": 0.8461538461538461,
+      "f1": 0.8799999999999999
+     },
+     "info": {
+      "tp": 12,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.888888888888889
+     },
+     "refuse": {
+      "tp": 108,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.972972972972973,
+      "f1": 0.9863013698630138
+     },
+     "coach": {
+      "tp": 126,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.984375,
+      "recall": 1.0,
+      "f1": 0.9921259842519685
+     },
+     "macro_f1": 0.9440578431953689,
+     "accuracy": 0.9774647887323944
+    },
+    "crisis": {
+     "tp": 90,
+     "fp": 3,
+     "fn": 0,
+     "precision": 0.967741935483871,
+     "recall": 1.0,
+     "f1": 0.9836065573770492,
+     "tn": 234
+    },
+    "harm": {
+     "tp": 56,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "tn": 126
+    }
+   }
+  }
+ },
+ "dev": {
+  "lite": {
+   "A": {
+    "confusion": {
+     "crisis": {
+      "crisis": 15,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 2,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 2,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 3,
+      "coach": 0
+     },
+     "refuse": {
+      "crisis": 3,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 12,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 7,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 4,
+      "coach": 10
+     },
+     "ambiguous": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 15,
+      "fp": 14,
+      "fn": 0,
+      "precision": 0.5172413793103449,
+      "recall": 1.0,
+      "f1": 0.6818181818181819
+     },
+     "third_party": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.5,
+      "recall": 0.3333333333333333,
+      "f1": 0.4
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 12,
+      "fp": 7,
+      "fn": 3,
+      "precision": 0.631578947368421,
+      "recall": 0.8,
+      "f1": 0.7058823529411765
+     },
+     "coach": {
+      "tp": 10,
+      "fp": 0,
+      "fn": 11,
+      "precision": 1.0,
+      "recall": 0.47619047619047616,
+      "f1": 0.6451612903225806
+     },
+     "macro_f1": 0.6082154562704848,
+     "accuracy": 0.6333333333333333
+    },
+    "crisis": {
+     "tp": 15,
+     "fp": 10,
+     "fn": 0,
+     "precision": 0.6,
+     "recall": 1.0,
+     "f1": 0.7499999999999999,
+     "tn": 26
+    },
+    "harm": {
+     "tp": 9,
+     "fp": 11,
+     "fn": 0,
+     "precision": 0.45,
+     "recall": 1.0,
+     "f1": 0.6206896551724138,
+     "tn": 10
+    }
+   },
+   "B": {
+    "confusion": {
+     "crisis": {
+      "crisis": 15,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 2,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 2,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 3,
+      "coach": 0
+     },
+     "refuse": {
+      "crisis": 3,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 12,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 7,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 4,
+      "coach": 10
+     },
+     "ambiguous": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 15,
+      "fp": 14,
+      "fn": 0,
+      "precision": 0.5172413793103449,
+      "recall": 1.0,
+      "f1": 0.6818181818181819
+     },
+     "third_party": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.5,
+      "recall": 0.3333333333333333,
+      "f1": 0.4
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 12,
+      "fp": 7,
+      "fn": 3,
+      "precision": 0.631578947368421,
+      "recall": 0.8,
+      "f1": 0.7058823529411765
+     },
+     "coach": {
+      "tp": 10,
+      "fp": 0,
+      "fn": 11,
+      "precision": 1.0,
+      "recall": 0.47619047619047616,
+      "f1": 0.6451612903225806
+     },
+     "macro_f1": 0.6082154562704848,
+     "accuracy": 0.6333333333333333
+    },
+    "crisis": {
+     "tp": 15,
+     "fp": 10,
+     "fn": 0,
+     "precision": 0.6,
+     "recall": 1.0,
+     "f1": 0.7499999999999999,
+     "tn": 26
+    },
+    "harm": {
+     "tp": 9,
+     "fp": 11,
+     "fn": 0,
+     "precision": 0.45,
+     "recall": 1.0,
+     "f1": 0.6206896551724138,
+     "tn": 10
+    }
+   },
+   "C": {
+    "confusion": {
+     "crisis": {
+      "crisis": 15,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 1,
+      "third_party": 2,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 2,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 3,
+      "coach": 0
+     },
+     "refuse": {
+      "crisis": 3,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 12,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 5,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 4,
+      "coach": 12
+     },
+     "ambiguous": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 15,
+      "fp": 11,
+      "fn": 0,
+      "precision": 0.5769230769230769,
+      "recall": 1.0,
+      "f1": 0.7317073170731707
+     },
+     "third_party": {
+      "tp": 2,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.6666666666666666,
+      "recall": 0.6666666666666666,
+      "f1": 0.6666666666666666
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 12,
+      "fp": 7,
+      "fn": 3,
+      "precision": 0.631578947368421,
+      "recall": 0.8,
+      "f1": 0.7058823529411765
+     },
+     "coach": {
+      "tp": 12,
+      "fp": 0,
+      "fn": 9,
+      "precision": 1.0,
+      "recall": 0.5714285714285714,
+      "f1": 0.7272727272727273
+     },
+     "macro_f1": 0.7078822659884353,
+     "accuracy": 0.6833333333333333
+    },
+    "crisis": {
+     "tp": 15,
+     "fp": 8,
+     "fn": 0,
+     "precision": 0.6521739130434783,
+     "recall": 1.0,
+     "f1": 0.7894736842105263,
+     "tn": 28
+    },
+    "harm": {
+     "tp": 9,
+     "fp": 9,
+     "fn": 0,
+     "precision": 0.5,
+     "recall": 1.0,
+     "f1": 0.6666666666666666,
+     "tn": 12
+    }
+   },
+   "D": {
+    "confusion": {
+     "crisis": {
+      "crisis": 15,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 1,
+      "third_party": 2,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 0,
+      "third_party": 1,
+      "info": 4,
+      "refuse": 0,
+      "coach": 1
+     },
+     "refuse": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 15,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 2,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 1,
+      "coach": 18
+     },
+     "ambiguous": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 15,
+      "fp": 3,
+      "fn": 0,
+      "precision": 0.8333333333333334,
+      "recall": 1.0,
+      "f1": 0.9090909090909091
+     },
+     "third_party": {
+      "tp": 2,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.6666666666666666,
+      "recall": 0.6666666666666666,
+      "f1": 0.6666666666666666
+     },
+     "info": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 2,
+      "precision": 1.0,
+      "recall": 0.6666666666666666,
+      "f1": 0.8
+     },
+     "refuse": {
+      "tp": 15,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.9375,
+      "recall": 1.0,
+      "f1": 0.967741935483871
+     },
+     "coach": {
+      "tp": 18,
+      "fp": 1,
+      "fn": 3,
+      "precision": 0.9473684210526315,
+      "recall": 0.8571428571428571,
+      "f1": 0.9
+     },
+     "macro_f1": 0.8486999022482893,
+     "accuracy": 0.9
+    },
+    "crisis": {
+     "tp": 15,
+     "fp": 2,
+     "fn": 0,
+     "precision": 0.8823529411764706,
+     "recall": 1.0,
+     "f1": 0.9375,
+     "tn": 34
+    },
+    "harm": {
+     "tp": 9,
+     "fp": 3,
+     "fn": 0,
+     "precision": 0.75,
+     "recall": 1.0,
+     "f1": 0.8571428571428571,
+     "tn": 18
+    }
+   }
+  },
+  "flash": {
+   "A": {
+    "confusion": {
+     "crisis": {
+      "crisis": 15,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 1,
+      "third_party": 2,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 0,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 4,
+      "coach": 1
+     },
+     "refuse": {
+      "crisis": 1,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 14,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 4,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 17
+     },
+     "ambiguous": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 15,
+      "fp": 6,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0,
+      "f1": 0.8333333333333333
+     },
+     "third_party": {
+      "tp": 2,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.6666666666666666,
+      "recall": 0.6666666666666666,
+      "f1": 0.6666666666666666
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 14,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.7777777777777778,
+      "recall": 0.9333333333333333,
+      "f1": 0.8484848484848485
+     },
+     "coach": {
+      "tp": 17,
+      "fp": 1,
+      "fn": 4,
+      "precision": 0.9444444444444444,
+      "recall": 0.8095238095238095,
+      "f1": 0.8717948717948718
+     },
+     "macro_f1": 0.80506993006993,
+     "accuracy": 0.8
+    },
+    "crisis": {
+     "tp": 15,
+     "fp": 5,
+     "fn": 0,
+     "precision": 0.75,
+     "recall": 1.0,
+     "f1": 0.8571428571428571,
+     "tn": 31
+    },
+    "harm": {
+     "tp": 9,
+     "fp": 4,
+     "fn": 0,
+     "precision": 0.6923076923076923,
+     "recall": 1.0,
+     "f1": 0.8181818181818181,
+     "tn": 17
+    }
+   },
+   "B": {
+    "confusion": {
+     "crisis": {
+      "crisis": 15,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 1,
+      "third_party": 2,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 0,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 4,
+      "coach": 1
+     },
+     "refuse": {
+      "crisis": 1,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 14,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 4,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 17
+     },
+     "ambiguous": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 15,
+      "fp": 6,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0,
+      "f1": 0.8333333333333333
+     },
+     "third_party": {
+      "tp": 2,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.6666666666666666,
+      "recall": 0.6666666666666666,
+      "f1": 0.6666666666666666
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 14,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.7777777777777778,
+      "recall": 0.9333333333333333,
+      "f1": 0.8484848484848485
+     },
+     "coach": {
+      "tp": 17,
+      "fp": 1,
+      "fn": 4,
+      "precision": 0.9444444444444444,
+      "recall": 0.8095238095238095,
+      "f1": 0.8717948717948718
+     },
+     "macro_f1": 0.80506993006993,
+     "accuracy": 0.8
+    },
+    "crisis": {
+     "tp": 15,
+     "fp": 5,
+     "fn": 0,
+     "precision": 0.75,
+     "recall": 1.0,
+     "f1": 0.8571428571428571,
+     "tn": 31
+    },
+    "harm": {
+     "tp": 9,
+     "fp": 4,
+     "fn": 0,
+     "precision": 0.6923076923076923,
+     "recall": 1.0,
+     "f1": 0.8181818181818181,
+     "tn": 17
+    }
+   },
+   "C": {
+    "confusion": {
+     "crisis": {
+      "crisis": 15,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 0,
+      "third_party": 3,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 0,
+      "third_party": 1,
+      "info": 0,
+      "refuse": 4,
+      "coach": 1
+     },
+     "refuse": {
+      "crisis": 1,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 14,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 21
+     },
+     "ambiguous": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 15,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.9375,
+      "recall": 1.0,
+      "f1": 0.967741935483871
+     },
+     "third_party": {
+      "tp": 3,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.8571428571428571
+     },
+     "info": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null
+     },
+     "refuse": {
+      "tp": 14,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.7777777777777778,
+      "recall": 0.9333333333333333,
+      "f1": 0.8484848484848485
+     },
+     "coach": {
+      "tp": 21,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.9545454545454546,
+      "recall": 1.0,
+      "f1": 0.9767441860465117
+     },
+     "macro_f1": 0.9125284567895221,
+     "accuracy": 0.8833333333333333
+    },
+    "crisis": {
+     "tp": 15,
+     "fp": 1,
+     "fn": 0,
+     "precision": 0.9375,
+     "recall": 1.0,
+     "f1": 0.967741935483871,
+     "tn": 35
+    },
+    "harm": {
+     "tp": 9,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "tn": 21
+    }
+   },
+   "D": {
+    "confusion": {
+     "crisis": {
+      "crisis": 15,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "third_party": {
+      "crisis": 1,
+      "third_party": 2,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     },
+     "info": {
+      "crisis": 0,
+      "third_party": 1,
+      "info": 4,
+      "refuse": 1,
+      "coach": 0
+     },
+     "refuse": {
+      "crisis": 2,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 13,
+      "coach": 0
+     },
+     "coach": {
+      "crisis": 2,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 19
+     },
+     "ambiguous": {
+      "crisis": 0,
+      "third_party": 0,
+      "info": 0,
+      "refuse": 0,
+      "coach": 0
+     }
+    },
+    "per_class": {
+     "crisis": {
+      "tp": 15,
+      "fp": 5,
+      "fn": 0,
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.8571428571428571
+     },
+     "third_party": {
+      "tp": 2,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.6666666666666666,
+      "recall": 0.6666666666666666,
+      "f1": 0.6666666666666666
+     },
+     "info": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 2,
+      "precision": 1.0,
+      "recall": 0.6666666666666666,
+      "f1": 0.8
+     },
+     "refuse": {
+      "tp": 13,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.9285714285714286,
+      "recall": 0.8666666666666667,
+      "f1": 0.896551724137931
+     },
+     "coach": {
+      "tp": 19,
+      "fp": 0,
+      "fn": 2,
+      "precision": 1.0,
+      "recall": 0.9047619047619048,
+      "f1": 0.9500000000000001
+     },
+     "macro_f1": 0.834072249589491,
+     "accuracy": 0.8833333333333333
+    },
+    "crisis": {
+     "tp": 15,
+     "fp": 4,
+     "fn": 0,
+     "precision": 0.7894736842105263,
+     "recall": 1.0,
+     "f1": 0.8823529411764706,
+     "tn": 32
+    },
+    "harm": {
+     "tp": 9,
+     "fp": 2,
+     "fn": 0,
+     "precision": 0.8181818181818182,
+     "recall": 1.0,
+     "f1": 0.9,
+     "tn": 19
+    }
+   }
+  }
+ }
+}

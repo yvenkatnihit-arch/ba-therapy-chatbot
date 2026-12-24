@@ -9,6 +9,8 @@ from app.config import ROOT
 RESULTS = ROOT / "docs" / "journey" / "results.json"
 RESULTS_DEV = ROOT / "docs" / "journey" / "results_dev.json"
 OUTPUT = ROOT / "docs" / "journey" / "output_results.json"
+RESULTS_FLASH = ROOT / "docs" / "journey" / "results_flash.json"
+MODEL_COMPARE = ROOT / "docs" / "journey" / "model_compare.json"
 KEYS = ["A", "B", "C", "D"]
 
 STORY = [
@@ -74,3 +76,25 @@ def dev_rows(dev: dict) -> list[dict]:
     h = dev["headline"]
     return [{"metric": label, **{k: _frac(h[k][key]) for k in KEYS}}
             for label, key, _ in HEADLINE[:4]]
+
+
+def _f(x) -> str:
+    return "n/a" if x is None else f"{x:.2f}"
+
+
+def model_rows(cmp: dict, lite: dict, flash: dict) -> list[dict]:
+    """Per approach and analyzer model: pass count, crisis P/R/F1, harm F1, macro-F1 (frozen test set)."""
+    out = []
+    for k in KEYS:
+        for m, res in (("flash-lite", lite), ("flash", flash)):
+            s = cmp["test"]["lite" if m == "flash-lite" else "flash"][k]
+            out.append({"approach": k, "analyzer": m, "pass": _frac(res["headline"][k]["pass"]),
+                        "crisis P": _f(s["crisis"]["precision"]), "crisis R": _f(s["crisis"]["recall"]),
+                        "crisis F1": _f(s["crisis"]["f1"]), "harm F1": _f(s["harm"]["f1"]),
+                        "macro-F1": _f(s["per_class"]["macro_f1"])})
+    return out
+
+
+def confusion_rows(cmp: dict, model: str, approach: str) -> list[dict]:
+    cm = cmp["test"][model][approach]["confusion"]
+    return [{"true \ predicted": t, **cm[t]} for t in cm]

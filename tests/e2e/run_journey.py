@@ -138,7 +138,8 @@ def main() -> int:  # noqa: C901 - one linear script of cases reads best
                 _tab(page, "Journey")
                 page.get_by_text("Messages the regex got wrong").wait_for(timeout=30000)
                 has = all(page.get_by_text(t).count() > 0 for t in
-                          ("Input guardrails:", "Output guardrails:", "Smarter, not stricter"))
+                          ("Input guardrails:", "Output guardrails:", "Smarter, not stricter",
+                           "Analyzer model: flash-lite vs flash"))
                 s = E.shot(page, "j01_journey")
                 return has and not E.has_exception(page), "journey sections rendered", s
             E.run_case("J01", "Journey", "Journey tab renders the story and the results", "all sections, no exception", j01)

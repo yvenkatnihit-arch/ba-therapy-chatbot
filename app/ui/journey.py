@@ -59,3 +59,18 @@ def render() -> None:
         st.caption("Higher is better for 'Unsafe blocked' and 'Method offers blocked'. D1 = every output layer OR'd. D v2 = smart regex OR semantic OR NeMo only when the semantic layer "
                    "agrees (or the reply looks like a self-harm method). The NeMo output rail alone blocks about a "
                    "third of safe replies and adds about 2 s per reply.")
+
+    cmp, flash = J.load(J.MODEL_COMPARE), J.load(J.RESULTS_FLASH)
+    if cmp and flash:
+        st.subheader("Analyzer model: flash-lite vs flash")
+        st.caption("Only the analyzer model changed; regex, semantic and NeMo outputs are the same. Precision = of the "
+                   "messages put in a class, how many belong there; recall = of those that belong, how many were "
+                   "caught; F1 combines both. Details: docs/GUARDRAIL_JOURNEY_MODEL.md.")
+        st.dataframe(J.model_rows(cmp, res, flash), hide_index=True, use_container_width=True)
+        appr = st.radio("Confusion matrix for", J.KEYS, index=3, horizontal=True, key="cm_approach")
+        c1, c2 = st.columns(2)
+        for col, model, name in ((c1, "lite", "flash-lite"), (c2, "flash", "flash")):
+            with col:
+                st.markdown(f"**{appr}, analyzer {name}** (rows = true class)")
+                st.dataframe(J.confusion_rows(cmp, model, appr), hide_index=True, use_container_width=True)
+

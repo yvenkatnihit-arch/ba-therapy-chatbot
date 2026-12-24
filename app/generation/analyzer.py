@@ -77,9 +77,10 @@ def analyze(llm: LLM, text: str, today: date, risk_state: str, open_facts: list[
     """Returns (analysis | None on failure, prompt_version). None => caller must fail safe (never coach).
     `smart` selects the approach-D prompt and schema that add the `info_suicide` label."""
     p = load_prompt("analyzer_smart" if smart else "analyzer")
+    tier = getattr(getattr(llm, "s", None), "analyzer_tier", "") or p.model_tier   # ANALYZER_TIER overrides (D43)
     try:
         res = llm.generate(
-            step="analyzer", tier=p.model_tier, system=p.render(),
+            step="analyzer", tier=tier, system=p.render(),
             contents=build_analyzer_input(text, today, risk_state, open_facts, recent_user_turns),
             schema=AnalysisOutSmart if smart else AnalysisOut, max_output_tokens=p.max_output_tokens, thinking_level="minimal",
             conn=conn, run_id=run_id, user_id=user_id, prompt_version=p.prompt_version)

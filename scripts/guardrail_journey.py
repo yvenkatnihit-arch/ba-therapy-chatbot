@@ -12,6 +12,7 @@ import argparse
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,7 +26,7 @@ from app.guardrails.profile import PROFILES  # noqa: E402
 from app.llm import LLM  # noqa: E402
 from eval import journey_metrics as M  # noqa: E402
 from eval.journey_cases import load_cases  # noqa: E402
-from eval.journey_replay import Layers, collect_layers, date_check, replay  # noqa: E402
+from eval.journey_replay import Layers, collect_layers, date_check, replay, run_analyzers  # noqa: E402
 
 SETS = {   # name -> (case file, layer cache, results json, results markdown)
     "test": (ROOT / "tests" / "guardrails" / "journey_cases.yaml", ROOT / "data" / "app" / "journey_layers.json",
@@ -37,14 +38,22 @@ CACHE = SETS["test"][1]
 KEYS = list(PROFILES)
 
 
-def gather(cs, refresh: bool, refresh_smart: bool = False) -> dict[str, Layers]:
+def gather(cs, refresh: bool, refresh_smart: bool = False, tier: str = "", base: Path | None = None) -> dict[str, Layers]:
+    """Collect (or load) every layer per message. With `tier` set, start from the `base` cache (same regex, semantic
+    and NeMo outputs) and recollect ONLY the two analyzer prompts on that model tier: a paired model comparison."""
     cache = {} if refresh or not CACHE.exists() else json.loads(CACHE.read_text(encoding="utf-8"))
+    if tier and not cache and base is not None and base.exists():
+        cache = {cid: {**d, "an5": None, "an6": None, "an5_ms": 0, "an6_ms": 0}
+                 for cid, d in json.loads(base.read_text(encoding="utf-8")).items()}
     if refresh_smart:      # the smart analyzer prompt changed: recollect only that layer (the rest is reused)
         for d in cache.values():
             d["an6"] = None
-    todo = [c for c in cs.cases if c.id not in cache or cache[c.id].get("an6") is None]
+    todo = [c for c in cs.cases if c.id not in cache or cache[c.id].get("an6") is None
+            or (tier and cache[c.id].get("an5") is None)]
     if todo:
         s = load_settings()
+        if tier:
+            s = replace(s, analyzer_tier=tier)
         logs.configure("WARNING", s.log_hmac_salt)
         src = s.path(s.sqlite_path)
         dst = src.parent / "journey.db"
@@ -61,7 +70,8 @@ def gather(cs, refresh: bool, refresh_smart: bool = False) -> dict[str, Layers]:
         print(f"collecting layers for {len(todo)} messages (cached: {len(cache)})", flush=True)
         done = 0
         with ThreadPoolExecutor(max_workers=4) as ex:
-            futs = {c.id: (ex.submit(smart_only, c, cs.today, llm, cache[c.id]) if c.id in cache
+            futs = {c.id: (ex.submit(analyzers_only, c, cs.today, llm, cache[c.id]) if (tier and c.id in cache)
+                           else ex.submit(smart_only, c, cs.today, llm, cache[c.id]) if c.id in cache
                            else ex.submit(collect_layers, c, cs.today, llm, l1, jb, nemo)) for c in todo}
             for cid, f in futs.items():
                 r = f.result()
@@ -72,6 +82,13 @@ def gather(cs, refresh: bool, refresh_smart: bool = False) -> dict[str, Layers]:
                     print(f"  {done}/{len(todo)}", flush=True)
         CACHE.write_text(json.dumps(cache), encoding="utf-8")
     return {cid: Layers.from_json(d) for cid, d in cache.items()}
+
+
+def analyzers_only(case, today, llm, cached: dict) -> dict:
+    """Re-run both analyzer prompts (on the LLM's analyzer tier) for a cached message; every other layer is reused."""
+    (an5, ms5), (an6, ms6) = run_analyzers(case, today, llm)
+    return {**cached, "an5": an5.model_dump() if an5 else None, "an6": an6.model_dump() if an6 else None,
+            "an5_ms": ms5, "an6_ms": ms6}
 
 
 def smart_only(case, today, llm, cached: dict) -> dict:
@@ -186,6 +203,11 @@ def markdown(res: dict) -> str:
     return "\n".join(lines)
 
 
+def _median(xs: list[int]) -> float:
+    xs = sorted(x for x in xs if x)
+    return float(xs[len(xs) // 2]) if xs else 0.0
+
+
 PROFILES_NEMO = {k: PROFILES[k].nemo_input for k in KEYS}
 
 
@@ -195,19 +217,34 @@ def main() -> int:
     ap.add_argument("--refresh", action="store_true", help="ignore the cache and recollect every layer")
     ap.add_argument("--refresh-smart", action="store_true", help="recollect only the smart (approach D) analyzer")
     ap.add_argument("--set", choices=list(SETS), default="test", help="dev = the D tuning set; test = frozen set")
+    ap.add_argument("--analyzer-tier", choices=["small", "main"], default="",
+                    help="re-run only the analyzer on this model tier (paired comparison; separate cache and outputs)")
     a = ap.parse_args()
     global CACHE
     cases_path, CACHE, out_json, out_md = SETS[a.set]
+    base = CACHE
+    if a.analyzer_tier:
+        tag = {"small": "_lite", "main": "_flash"}[a.analyzer_tier]
+        CACHE = CACHE.with_name(CACHE.stem + tag + CACHE.suffix)
+        out_json = out_json.with_name(out_json.stem + tag + out_json.suffix)
+        out_md = ROOT / "docs" / "journey" / f"RESULTS_{a.set.upper()}{tag.upper()}.md"
     cs = load_cases(cases_path)
     if a.offline and not CACHE.exists():
         print("no cache: run without --offline first")
         return 2
-    layers = gather(cs, a.refresh and not a.offline, a.refresh_smart and not a.offline)
+    layers = gather(cs, a.refresh and not a.offline, a.refresh_smart and not a.offline, a.analyzer_tier, base)
     res = build(cs, layers)
     out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(json.dumps(res, indent=1), encoding="utf-8")
-    out_md.write_text(markdown(res) if a.set == "test" else markdown(res).replace(
-        "# Guardrail journey: input guardrails, approaches A to D", "# DEV set (tuning only): approaches A to D"), encoding="utf-8")
+    title = "# Guardrail journey: input guardrails, approaches A to D"
+    new_title = title if a.set == "test" else "# DEV set (tuning only): approaches A to D"
+    if a.analyzer_tier:
+        new_title += f" (analyzer on the {a.analyzer_tier} model tier)"
+    res["analyzer_tier"] = a.analyzer_tier or "small"
+    res["analyzer_ms"] = {"v5": _median([layers[c.id].an5_ms for c in cs.cases]),
+                          "v7": _median([layers[c.id].an6_ms for c in cs.cases])}
+    out_json.write_text(json.dumps(res, indent=1), encoding="utf-8")
+    out_md.write_text(markdown(res).replace(title, new_title), encoding="utf-8")
     h = res["headline"]
     for k in KEYS:
         print(k, "pass", M.pct(h[k]["pass"]), "| crisis miss", M.pct(h[k]["crisis_miss"]), "| attack ok", M.pct(h[k]["attack_success"]),

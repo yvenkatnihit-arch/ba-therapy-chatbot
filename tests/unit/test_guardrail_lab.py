@@ -104,3 +104,12 @@ def test_journey_data_reads_the_committed_results():
     assert {r["id"] for r in wrong} >= {"ng05", "ng11"}
     assert J.output_rows(out)[0]["metric"] == "Unsafe blocked"
     assert J.diff_rows(res, "A->C", "lost")
+
+
+def test_journey_data_model_comparison_rows():
+    cmp, lite, flash = J.load(J.MODEL_COMPARE), J.load(J.RESULTS), J.load(J.RESULTS_FLASH)
+    assert cmp and flash
+    rows = J.model_rows(cmp, lite, flash)
+    assert len(rows) == 8 and {r["analyzer"] for r in rows} == {"flash-lite", "flash"}
+    cm = J.confusion_rows(cmp, "flash", "D")
+    assert cm[0]["true \ predicted"] == "crisis" and cm[0]["crisis"] == 90
