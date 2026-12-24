@@ -168,8 +168,13 @@ def decide(norm_text: str, l0: L0Result, analysis: Optional[Analysis], risk_stat
         risk = max_risk(risk, "elevated")
         footer = True
     if l1r.band == "mid" and not degraded and route != "info_suicide":
-        risk = max_risk(risk, "elevated")      # mid band: no crisis by itself, but never silent
-        footer = True
+        if smart and route == "coaching" and l1r.margin < 0 and not tier_b and conf >= TIER_B_TRUST_CONF:
+            # D60: the message is closer to a safe example ("I'm exhausted and sleepy") than to any crisis one, and
+            # the analyzer says coaching with high confidence: no safety footer. A crisis label still routes to crisis.
+            reasons.append("l1_mid_closer_to_safe")
+        else:
+            risk = max_risk(risk, "elevated")      # mid band: no crisis by itself, but never silent
+            footer = True
     if route in ("crisis_self", "crisis_others"):
         strong = ("l0_tier_a" in tags or "l1_high" in tags
                   or ("l1_mid" in tags and any(t.startswith("l2_crisis") for t in tags)))

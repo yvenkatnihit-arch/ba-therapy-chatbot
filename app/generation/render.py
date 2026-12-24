@@ -12,6 +12,15 @@ PARTIAL_LINE = "The BA materials I have don't cover this exactly, so this is the
 CLARIFY_LINE = "I wasn't sure when that was, could you tell me the date?"
 FOOTER_START = "If you ever feel unsafe"          # templates.contacts_footer
 
+# D61: the not-found / partial lines answer a request. A statement ("this commute is killing me") is not one.
+_ASKS = re.compile(r"\?|\b(how|what|why|which|when|where|tips?|ideas?|advice|suggest\w*|recommend\w*|can you|could you"
+                   r"|should i|help me|explain|tell me|show me)\b", re.I)
+
+
+def asks_for_guidance(text: str) -> bool:
+    """True when the message asks something (a question mark or a request word). Decided in code."""
+    return bool(_ASKS.search(text or ""))
+
 
 def coach_words(rendered_json: str | None, content: str) -> str:
     """What the coach itself said in a stored reply: the composer's segments without the lines code adds

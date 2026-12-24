@@ -166,6 +166,24 @@ def test_not_found_line_only_when_the_user_asked_for_ba_content(env):
     assert t2.reply_text.startswith(NOT_FOUND_LINE)
 
 
+def test_no_not_found_line_on_a_statement_that_asks_nothing(env):
+    conn, clock, _, uid, _ = env                     # D61: "this commute is killing me" is not a request for BA content
+    weak = lambda *a, **k: BASearchResult(hits=[], nothing_found=True, top_dense=0.5)  # noqa: E731
+    t = _pipe(env, {}, ba=weak).handle_turn(conn, uid, "This commute is killing me, I'm wiped out.", "s1")
+    assert "couldn't find" not in t.reply_text and t.debug["not_found_line"] is False
+    t2 = _pipe(env, {}, composer_nf=True).handle_turn(conn, uid, "I walked for ten minutes today.", "s2")
+    assert PARTIAL_LINE not in t2.reply_text and t2.debug["partial_line"] is False
+
+
+def test_asks_for_guidance():
+    from app.generation.render import asks_for_guidance
+    for q in ["How do I start?", "any tips for mornings", "can you suggest something", "what should I do",
+              "I need advice on sleep", "is a walk too much?"]:
+        assert asks_for_guidance(q), q
+    for s in ["This commute is killing me", "I can't get off the couch", "I walked today", ""]:
+        assert not asks_for_guidance(s), s
+
+
 def test_composer_flag_without_a_citation_gives_the_not_found_line(env):
     conn, clock, _, uid, _ = env                     # D58: cosine above the cut-off, but the composer read the excerpts
     t = _pipe(env, {}, composer_nf=True, cite=False).handle_turn(conn, uid, "How do I keep a gratitude journal?", "g1")

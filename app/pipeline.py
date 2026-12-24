@@ -23,6 +23,7 @@ from .generation.render import (
     CLARIFY_LINE,
     NOT_FOUND_LINE,
     PARTIAL_LINE,
+    asks_for_guidance,
     ba_label,
     coach_words,
     render,
@@ -449,7 +450,8 @@ class Pipeline:
         footer = contacts_footer(c.country) if (decision.risk == "elevated" or needs_footer(decision)) else ""
         segs, text = render(reply, label_map, disclaimer=first_reply, footer=footer)
         cites_ba = any(i.startswith("S") for i in cited)
-        asked_ba = bool(analysis.kb_query.strip())         # a pure recall question ("what did I say?") needs no BA
+        # a pure recall question ("what did I say?") needs no BA; D61: nor does a statement that asks nothing
+        asked_ba = bool(analysis.kb_query.strip()) and asks_for_guidance(c.text)
         # D58: the composer's own "the excerpts do not answer this" flag counts too (it read them; the cosine cut-off
         # alone misses most uncovered questions). Never contradict a [BA guide] citation: with one, the code line says
         # the guidance is the closest general one instead of "couldn't find".

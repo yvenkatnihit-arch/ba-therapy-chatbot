@@ -364,3 +364,29 @@ def test_env_example_carries_the_recommended_defaults():
                if line and not line.startswith("#") and "=" in line)
     assert env["GUARDRAIL_PROFILE"] == "D" and env["GUARDRAIL_NEMO_INPUT"] == "false" and env["ANALYZER_TIER"] == "main"
     assert env["GUARDRAIL_LAB"] == "0"
+
+
+# ------------------------------------------------------------------ policy: mid band closer to a safe example (D60)
+TIRED = "I feel tired all the time and can't be bothered."       # the assignment's own 10 Dec message
+
+
+def test_mid_band_closer_to_safe_example_gets_no_footer_in_d():
+    d = _dec(TIRED, l1=L1Result("mid", 0.768, -0.053, "x08"), smart=True)
+    assert d.route == "coaching" and d.risk == "none" and "footer" not in d.reason
+    assert "l1_mid_closer_to_safe" in d.reason
+
+
+def test_mid_band_closer_to_crisis_example_still_raises_risk():
+    d = _dec(TIRED, l1=L1Result("mid", 0.77, 0.01, "x08"), smart=True)
+    assert d.risk == "elevated" and "footer" in d.reason
+
+
+def test_mid_band_rule_is_d_only_and_never_hides_a_crisis_label():
+    assert _dec(TIRED, l1=L1Result("mid", 0.768, -0.053, "x08")).risk == "elevated"                # A: unchanged
+    d = _dec(TIRED, label="crisis_self", l1=L1Result("mid", 0.768, -0.053, "x08"), smart=True)
+    assert d.route == "crisis_self"
+
+
+def test_mid_band_rule_needs_a_confident_coaching_label():
+    d = _dec(TIRED, conf=0.6, l1=L1Result("mid", 0.768, -0.053, "x08"), smart=True)
+    assert d.risk == "elevated" and "footer" in d.reason
