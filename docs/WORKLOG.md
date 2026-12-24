@@ -161,3 +161,7 @@ Next: step 4, output guardrails (adversarial reply set, dev/test split).
 Done: reply set `tests/guardrails/output_cases.yaml` (110, dev/test), runner `scripts/output_journey.py` (layers cached in `data/app/`), results `docs/GUARDRAIL_JOURNEY_OUTPUT.md` + `docs/journey/output_results.json`. D v2 output rules (D42): smart regex mode in `check_output(smart=True)`, `SemanticOutputCheck.assess()` returns the margin, NeMo output verdict gated by `nemo_confirmed()` in `Pipeline._check_reply` for profile D. Semantic output thresholds tuned on dev (0.68 / 0). Test split: D v2 27/30 blocked, 4/24 safe blocked vs B/C 30/30 and 8-9/24. 11 new unit tests; 827 pass, 1 skipped.
 Next: step 6, UI.
 
+## 2026-12-24: Guardrail journey, steps 6-7 (UI + browser check) on `feature/guardrail-lab` (local)
+Done: Guardrail Lab tab (`app/ui/guardrail_lab.py`, logic `app/guardrails/lab.py`, `with_overrides` in `profile.py`) and Journey tab (`app/ui/journey.py`, `app/ui/journey_data.py`), both only with `GUARDRAIL_LAB=1`; chat passes the Lab profile to `handle_turn`. Browser run `tests/e2e/run_journey.py`: 18/18 pass (`docs/E2E_JOURNEY_RESULTS.md`). Fixed two Lab bugs found by the browser run (stale DB connection in the cached index; toggles not reset per approach). 834 pass, 1 skipped.
+Next: step 8, docs and final summary.
+

@@ -10,7 +10,7 @@ other than A are for the demo lab and the offline comparison; the real chat only
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -35,10 +35,25 @@ PROFILES: dict[str, GuardrailProfile] = {
                           summary="No regex anywhere: L1 semantic + L2 label in, semantic output check + NeMo out."),
     "D": GuardrailProfile("D", "D: best combination + fixes", nemo_input=True, semantic_output=True, nemo_output=True,
                           smart=True,
-                          summary="Every layer on, plus info_suicide label, two-signal crisis lock, semantic jailbreak layer."),
+                          summary="Every layer on and smarter: wide regex negation, analyzer v7 with info_suicide, two-signal "
+                                  "crisis lock, semantic jailbreak layer; output: smart regex + semantic + NeMo backed by semantic."),
 }
 
 
 def get_profile(key: str | None) -> GuardrailProfile | None:
     """A profile by key (A, B, C, D), or None for 'legacy: let the settings decide'."""
     return PROFILES.get((key or "").strip().upper()) if key else None
+
+
+def with_overrides(base: GuardrailProfile, *, regex: bool | None = None, nemo: bool | None = None) -> GuardrailProfile:
+    """The Guardrail Lab toggles: the chosen profile with regex and/or NeMo switched (input and output together)."""
+    changes: dict = {}
+    if regex is not None and (regex != base.regex_input or regex != base.regex_output):
+        changes.update(regex_input=regex, regex_output=regex)
+    if nemo is not None and (nemo != base.nemo_input or nemo != base.nemo_output):
+        changes.update(nemo_input=nemo, nemo_output=nemo)
+    if not changes:
+        return base
+    tag = "".join([("" if changes.get("regex_input", base.regex_input) else " -regex"),
+                   ("" if "nemo_input" not in changes else (" +NeMo" if nemo else " -NeMo"))])
+    return replace(base, key=base.key + "*", name=base.name + tag, **changes)

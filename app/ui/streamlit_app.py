@@ -21,7 +21,7 @@ from app.llm import LLM, LLMError
 from app.memory import facts as facts_mod
 from app.memory import sessions as sess
 from app.pipeline import Pipeline
-from app.ui import dashboard
+from app.ui import dashboard, guardrail_lab, journey
 from app.ui.render_segments import segments_markdown
 
 BANNER = "I'm a BA coaching assistant, not a therapist. In an emergency call 112 (India) or your local emergency number."
@@ -109,6 +109,9 @@ def _chat_tab(s, llm, path):
     if st.session_state.get("chat") is None:
         st.session_state.chat = _load_chat(conn, s)
     st.warning(BANNER)
+    lab_prof = guardrail_lab.chosen_profile() if s.guardrail_lab else None
+    if lab_prof is not None:
+        st.info(f"Guardrail Lab: this chat uses **{lab_prof.name}** (demo setting for this browser session).")
     if user["risk_state"] != "none":
         st.error("Safety mode is on: replies include crisis contacts. If you are safe right now you can confirm in the sidebar.")
     with st.sidebar:
@@ -145,7 +148,8 @@ def _chat_tab(s, llm, path):
             try:
                 turn = pl.handle_turn(conn, uid, text, str(uuid.uuid4()),
                                       force_new_session=st.session_state.pop("force_new", False),
-                                      user_confirmed_safe=st.session_state.pop("confirmed_safe", False))
+                                      user_confirmed_safe=st.session_state.pop("confirmed_safe", False),
+                                      profile=lab_prof)
                 a = {"role": "assistant", "text": turn.reply_text, "rendered": turn.segments}
             except LLMError:
                 a = {"role": "assistant", "text": "I'm having trouble right now. If you are in danger call 112.", "rendered": None}
@@ -200,7 +204,16 @@ def main():
         st.info("Log in or create an account in the sidebar. Use synthetic data only.")
         _login_box(s, path)
         return
-    t_chat, t_data, t_dash, t_eval = st.tabs(["Chat", "My data", "Dashboard", "Eval"])
+    names = ["Chat", "My data", "Dashboard", "Eval"] + (["Guardrail Lab", "Journey"] if s.guardrail_lab else [])
+    tabs = st.tabs(names)
+    t_chat, t_data, t_dash, t_eval = tabs[:4]
+    if s.guardrail_lab:
+        with tabs[4]:
+            conn = _conn(path)
+            guardrail_lab.render(s, llm, conn, _pipeline(s, llm, path).clock.today())
+            conn.close()
+        with tabs[5]:
+            journey.render()
     with t_chat:
         _chat_tab(s, llm, path)
     with t_data:

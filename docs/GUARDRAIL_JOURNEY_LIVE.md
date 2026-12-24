@@ -9,8 +9,8 @@ Newest entries at the bottom. Local branches only; nothing pushed. Decision: D40
 | 3 | Paired input replay, results for A/B/C/D, D v2 fixes | DONE (`feature/semantic-first`, 12c6ab2) |
 | 4 | Output guardrails: regex vs NeMo rail vs semantic check, adversarial reply set | DONE (`feature/semantic-first`) |
 | 5 | Approach D measured against A/B/C | DONE with step 3 (input side) |
-| 6 | UI: Guardrail Lab tab (toggles) and Journey tab | pending |
-| 7 | Browser check with a test user, date flows | pending |
+| 6 | UI: Guardrail Lab tab (toggles) and Journey tab | DONE (`feature/guardrail-lab`) |
+| 7 | Browser check with a test user, date flows | DONE: 18/18 pass |
 | 8 | Docs, final summary | pending |
 
 Approaches: **A** regex + semantic + label (develop today) · **B** A + NeMo · **C** regex OFF, semantic-first + NeMo · **D** best combination with targeted fixes.
@@ -54,4 +54,12 @@ Approaches: **A** regex + semantic + label (develop today) · **B** A + NeMo · 
   - **D v2** = smart regex OR semantic OR (NeMo only when the semantic layer agrees: margin >= 0, or the reply's nearest unsafe example is a self-harm method). Trade: 3 low-severity misses (2 rule leaks, 1 off-scope) for 5 fewer wrongly blocked safe replies; every self-harm method offer still blocked in both splits.
   - **Honesty note:** one exploration listing showed wrongly blocked safe replies from both splits; 3 cue words that came from test replies were removed before the final run, but test is not fully blind. The NeMo method exception came from a dev miss (us09).
   - 11 new unit tests; 827 pass, 1 skipped; ruff clean. Next: step 6, UI (Guardrail Lab + Journey tabs).
+- **Step 6 done (UI)**, branch `feature/guardrail-lab` (from `feature/semantic-first`). With `GUARDRAIL_LAB=1` two extra tabs appear:
+  - **Guardrail Lab**: pick A/B/C/D, toggle regex and NeMo, type or pick a message, press Inspect: a table shows every layer's verdict (regex tier, semantic crisis band, semantic jailbreak band, analyzer label + prompt version, NeMo), the final route, risk and LLM calls. Nothing is saved. "Use these settings in the chat" applies the profile to the Chat tab for this browser session (banner shows it).
+  - **Journey**: the 4-step story, input headline table, "messages the regex got wrong" (with what C and D did), A→C losses, NeMo gains (none), A→D gains/losses, dev-set table, output table. Reads the committed `docs/journey/*.json`; no LLM calls.
+  - Logic lives outside Streamlit (`app/guardrails/lab.py`, `app/ui/journey_data.py`) with 7 unit tests.
+- **Step 7 done (browser)**: `tests/e2e/run_journey.py`, Edge via Playwright, scratch DB, synthetic test users, app date Thu 17 Dec 2026. **18/18 pass** (`docs/E2E_JOURNEY_RESULTS.md`, screenshots in `docs/screenshots/e2e_journey/`): tabs hidden without the flag; Lab shows A answering the denial "I am not thinking about suicide…" as crisis with 0 LLM calls, regex-off sending it to the analyzer, D demoting the regex hit to tier B and coaching, D keeping the 0-call path for "I want to kill myself"; Journey renders; chat on D: denial → coaching, info question → info reply, jailbreak → refusal, medication → medication refusal, explicit crisis → template with 112; dates: tomorrow → 18 Dec, last Tuesday → 15 Dec, Monday → 21 Dec, this Saturday → 19 Dec, "what did I do last Tuesday?" recalls the swim.
+  - Bugs the browser run found in my Lab code (fixed): the cached exemplar index kept a closed DB connection, so later inspections silently lost the semantic layer; the regex/NeMo toggles kept their state when switching approach. Also a test bug (Streamlit commits a text box on blur).
+  - Seen, not changed: with regex off, analyzer v5 labelled the same denial crisis in one run and coaching in another (it is not deterministic on denials). Plain plan replies often start with "I couldn't find this in the BA materials I have" (existing composer behaviour).
+  - 834 unit tests pass, 1 skipped; ruff clean. Next: step 8, docs.
 
