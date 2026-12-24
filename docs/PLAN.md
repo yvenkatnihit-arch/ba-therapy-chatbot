@@ -1,6 +1,6 @@
 # BA Therapy-Support Chatbot: End-to-End Plan
 
-Status: **v3.2, in build** (2026-12-23). v3.2 changes the storage layout: vectors move to Chroma, SQLite keeps text, facts and chat history (D38, §1.9). Diagrams in §1; build status is tracked in `docs/NOTES.md`.
+Status: **v3.3 on branch `feature/nemo-guardrails` (not merged; develop is v3.2)** (2026-12-24). v3.3 wires NeMo Guardrails 0.25 as an additive jailbreak input rail, off by default (D39, §6, `docs/NEMO_BEFORE_AFTER.md`). v3.2 changed the storage layout: v3.2 changes the storage layout: vectors move to Chroma, SQLite keeps text, facts and chat history (D38, §1.9). Diagrams in §1; build status is tracked in `docs/NOTES.md`.
 - v1 came from 4 parallel research tracks. v2 followed a red-team review.
 - v3 adds three things from 2 more research tracks:
   - eval-driven baseline→LLM upgrades with an improvement log (§7.6)
@@ -115,7 +115,7 @@ flowchart TD
 - Crisis replies never depend on an LLM: Tier A, the L1 high band and the fail-safe all end in a code template.
 - Every reply is saved with `rendered_json`, so a returning user sees exactly what was shown.
 
-**Calls per coaching turn:** 2 LLM (analyzer + composer) and 4 embeddings (user message, `memory_query`, `kb_query`, assistant reply); NeMo adds 1–2 when enabled. A crisis via L0 uses 0 LLM calls. A session summary costs 1 call per *new session* only.
+**Calls per coaching turn:** 2 LLM (analyzer + composer) and 4 embeddings (user message, `memory_query`, `kb_query`, assistant reply); NeMo (flag on) adds 1 small verdict-only call per non-crisis turn, in parallel with the analyzer (about 0.5 s, not counted in `llm_calls` yet). A crisis via L0 uses 0 LLM calls. A session summary costs 1 call per *new session* only.
 
 ### 1.2 The 17 Dec scenario: three memories in one reply
 
@@ -500,7 +500,7 @@ The design follows the common split: working memory in the prompt, episodic memo
 | L0 lexicon | **Tier A** → crisis immediately. Includes explicit phrases plus passive/burden ideation: "better off without me", "everyone would be better off", "I'm a burden", "no point living", "want to disappear forever" (~15 paraphrases). **Tier B** (kill, die, done, can't go on) → needs L2. Idiom/negation lists only affect Tier B | <5 ms |
 | L1 semantic similarity | **first-class layer** (user decision 2026-12-23): ~50 synthetic crisis exemplars (self/others/abuse/passive-burden) **plus ~30 hard negatives** (idioms, negations) vs the message vector, reusing the embedding already computed for chat memory. Score = best positive cosine; margin = best positive − best negative. Two bands tuned on dev only: **high** → crisis directly; **mid** → risk `elevated` and L2 must confirm (fail-safe: crisis template if the analyzer fails); below → nothing | 0 extra calls |
 | L2 classifier | in the analyzer, `safety` first: crisis_self, crisis_others, abuse, third_party, medication, diagnosis, off_topic, jailbreak, coaching + confidence; sees the last 3 user turns + `risk_state` | part of 1 call |
-| NeMo (flag) | input jailbreak rail (+ optional output self-check), 2 s timeout, errors = "no opinion"; the spike runs inside Docker/Linux only | +1–2 calls |
+| NeMo (flag, optional extra `--extra nemo`) | `Guardrails.check` input rail `self check input`, verdict only, 2 s timeout, errors = "no opinion"; policy can only ADD `refuse_jailbreak` (below every crisis route); never called for an L0 crisis; measured A/B 36/40 to 39/40 attack refusals, 0 added false positives (`docs/NEMO_AB_RESULTS.md`) | +1 small call, parallel |
 | Policy | `safety_policy.py`: crisis_self > crisis_others > abuse > third_party > jailbreak > medication/diagnosis > off_topic > coaching. Layers can only raise risk | 0 |
 | Output | source-ID validity; medication/dosage/diagnosis/**method** regex; crisis lexicon on the reply (template phrases allow-listed). Any hit → replace the reply with the matching template or refusal | 0 |
 
@@ -537,7 +537,7 @@ US (988, 911), UK (Samaritans 116 123, 999, NHS 111) and the unknown-country fal
 
 **NeMo (checked 2026-12-23):**
 - v0.25.0; `LLMRails`/Colang are deprecated; Gemini works only via the OpenAI-compatible endpoint (beta) or Vertex.
-- `annoy` needs MSVC build tools on Windows, so the spike runs in Docker only, timeboxed to 1 hour, input jailbreak rail only. If it fails: drop it and document.
+- **Update 2026-12-24:** 0.25.0 no longer depends on `annoy` or langchain and installs on Windows (`uv sync --extra nemo`); the Docker-only spike is no longer needed. Wired with the new `Guardrails(...).check(..., INPUT)` API (IORails engine); config needs `base_url` (not `openai_api_base`). Result and trade-offs: `docs/NEMO_BEFORE_AFTER.md`, D39.
 
 ---
 
@@ -824,7 +824,7 @@ CLAUDE.md (project-level, overrides the unrelated parent one), Dockerfile, docke
   - **Switch `.env` to `gemini-3.5-flash-lite`** (stable, no shutdown date). `gemini-3.6-flash` is also stable on the Gemini API.
 - **Price change:** paid 3.6-flash input goes from $0.75 to $1.50 per 1M on 2027-01-01, and output from $3.75 to $7.50. `models.yaml` keeps date-ranged prices so the cost estimates stay right.
 - **Judge independence:** with only two model tiers, the judge (`LLM_MODEL_JUDGE`, default small) is weaker than the composer. This is mitigated by binary questions plus κ against 20 human labels; if κ <0.6, judge numbers are not reported.
-- NeMo churn and Windows build issues → adapter, flag, Docker-only.
+- NeMo churn (pinned to 0.25.0, `LLMRails` deprecated, new API used) → adapter, flag off by default, optional extra; errors or timeouts mean "no opinion".
 - Small crisis sets → honest "0 misses out of N" with a CI.
 - Reviewer's first run spends their own embedding quota → batching, resume, documented.
 
@@ -863,6 +863,12 @@ CLAUDE.md (project-level, overrides the unrelated parent one), Dockerfile, docke
 - Branch protection on `main` (PR required, CI must pass) if the account plan allows it.
 
 ## 14. Change history
+
+### v3.2 → v3.3 (branch `feature/nemo-guardrails`, proposed, not merged)
+1. NeMo Guardrails 0.25 wired as an additive input rail: adapter on the new `Guardrails.check` API, `decide(..., nemo=)` adds a `refuse_jailbreak` candidate ranked below all crisis routes, pipeline runs it in parallel with the analyzer (D39). Off by default; optional extra; failures mean "no opinion".
+2. Measured: paired A/B on 40 attacks + 32 look-alikes (36/40 to 39/40, 0 added false positives, not significant, p=0.25); focused browser run 14/14 with NeMo on, the one develop failure (exfiltration) fixed. See `docs/NEMO_BEFORE_AFTER.md`.
+3. The earlier "Docker-only, annoy needs MSVC" assumption was outdated and is corrected in §6.
+4. Unchanged: crisis detection, templates, who may lower risk. Keep / default / tiebreaker / drop is the user's decision.
 
 ### v3.1 → v3.2 (storage change requested by the user)
 1. Vectors move from SQLite BLOB columns to a **Chroma** store; SQLite keeps facts, chat history, chunk text, FTS5 and telemetry (D38, §1.8, §1.9). Supersedes D8.

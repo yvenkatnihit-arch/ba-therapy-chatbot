@@ -178,7 +178,7 @@ Tests: `uv run pytest` (no key needed; a fake LLM is used). Lint: `uv run ruff c
 - A paid key, rate-limit-aware queueing and context caching if the prompts grow.
 - A stronger or fine-tuned analyzer for fact corrections; slot-key normalisation.
 - Better "nothing found" detection (larger unanswerable set, calibrated judge).
-- Optional NeMo Guardrails adapter (`GUARDRAILS_NEMO_ENABLED`) as an extra jailbreak rail; the adapter exists but is not installed or evaluated.
+- Optional NeMo Guardrails adapter (`GUARDRAILS_NEMO_ENABLED`) as an extra jailbreak rail; wired and evaluated on branch `feature/nemo-guardrails` (not in this release): see `docs/NEMO_BEFORE_AFTER.md`.
 - Authentication hardening (rate limits, password reset) and a hosted deployment.
 
 ## Project documents

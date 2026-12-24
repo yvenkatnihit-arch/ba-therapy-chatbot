@@ -91,7 +91,7 @@ flowchart TD
 - Crisis replies never depend on an LLM: Tier A, the L1 high band and the fail-safe all end in a code template.
 - Every reply is saved with `rendered_json`, so a returning user sees exactly what was shown.
 
-**Calls per coaching turn:** 2 LLM (analyzer + composer) and 4 embeddings (user message, `memory_query`, `kb_query`, assistant reply); NeMo adds 1–2 when enabled. A crisis via L0 uses 0 LLM calls. A session summary costs 1 call per *new session* only.
+**Calls per coaching turn:** 2 LLM (analyzer + composer) and 4 embeddings (user message, `memory_query`, `kb_query`, assistant reply); NeMo (flag on, optional) adds 1 small verdict-only call per non-crisis turn, in parallel with the analyzer. A crisis via L0 uses 0 LLM calls. A session summary costs 1 call per *new session* only.
 
 ### A.2 The 17 Dec scenario: three memories in one reply
 
