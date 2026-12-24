@@ -35,7 +35,7 @@ def test_compose_has_no_secrets_and_persists_data():
     c = yaml.safe_load(raw)
     app = c["services"]["app"]
     assert app["env_file"] in (".env", [".env"])
-    assert "8501:8501" in app["ports"]
+    assert "8501:8501" in app["ports"] and "8000:8000" in app["ports"]      # dev console + web UI (D59)
     mounts = {v.split(":")[1] for v in app["volumes"]}
     assert mounts == {"/app/data/app", "/app/data/raw"}      # DB and PDFs persist; data/seed stays in the image
     assert set(c["volumes"]) == {v.split(":")[0] for v in app["volumes"]}
@@ -63,7 +63,9 @@ def test_entrypoint_is_idempotent_and_safe():
     assert re.search(r"python -m app\.ingest\.run \| tail -1.*?\|\| say \"WARNING", s, re.S)
     assert re.search(r"python -m app\.ingest\.run --check.*?\|\| say \"WARNING", s, re.S)
     assert re.search(r"GOOGLE_API_KEY is not set.*?exit 2", s, re.S)
-    assert "exec streamlit run app/ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501" in s
+    # D59: developer console (Streamlit) in the background, the web UI (FastAPI) is the main process
+    assert "streamlit run app/ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501" in s
+    assert "exec uvicorn app.web.server:app --host 0.0.0.0 --port 8000" in s
     # never echo the key
     stripped = s.replace("${GOOGLE_API_KEY:-}", "")
     assert not [ln for ln in stripped.splitlines() if re.match(r"\s*(echo|say)\b", ln) and "$GOOGLE_API_KEY" in ln]

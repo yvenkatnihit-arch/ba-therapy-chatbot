@@ -34,7 +34,7 @@ RUN mkdir -p data/app data/raw \
     && chown app:app /app /app/data /app/data/app /app/data/raw
 
 USER app
-EXPOSE 8501
+EXPOSE 8000 8501
 HEALTHCHECK --interval=30s --timeout=5s --start-period=900s --retries=3 \
-    CMD curl -fsS http://localhost:8501/_stcore/health || exit 1
+    CMD curl -fsS http://localhost:8000/ >/dev/null && curl -fsS http://localhost:8501/_stcore/health || exit 1
 ENTRYPOINT ["bash", "scripts/docker_entrypoint.sh"]

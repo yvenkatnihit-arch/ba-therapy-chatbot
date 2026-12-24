@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BA coaching assistant</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌱</text></svg>">
+</head>
+<body>
+  <!-- ============================================================ login -->
+  <main id="login-view" class="login hidden">
+    <section class="login-card">
+      <div class="brand"><span class="logo">🌱</span><div><h1>BA Coach</h1><p>Behavioral Activation support, one small step at a time</p></div></div>
+      <div class="notice">I'm a BA coaching assistant, not a therapist. In an emergency call <b>112</b> (India) or <b>Tele-MANAS 14416</b>.</div>
+      <div class="seg" role="tablist">
+        <button class="seg-btn active" data-auth="login" role="tab">Log in</button>
+        <button class="seg-btn" data-auth="signup" role="tab">Create account</button>
+      </div>
+      <form id="auth-form" autocomplete="on">
+        <label>Username<input id="auth-user" name="username" autocomplete="username" required></label>
+        <label>Password<input id="auth-pass" name="password" type="password" autocomplete="current-password" required></label>
+        <label id="country-row" class="hidden">Country (for crisis contacts)
+          <select id="auth-country"><option>IN</option><option>US</option><option>GB</option><option>OTHER</option></select>
+        </label>
+        <p id="auth-error" class="error" role="alert"></p>
+        <button id="auth-submit" class="btn primary wide" type="submit">Log in</button>
+      </form>
+      <div class="demo">
+        <span>Demo users (synthetic)</span>
+        <button class="chip" data-demo="demo_alex|AlexDemo#2026">demo_alex · has 3 and 10 Dec history</button>
+        <button class="chip" data-demo="demo_sam|SamDemo#2026">demo_sam · second user</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================================================ app -->
+  <div id="app-view" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand small"><span class="logo">🌱</span><div><h1>BA Coach</h1><p id="who"></p></div></div>
+
+      <button id="new-chat" class="btn primary wide">＋ New chat</button>
+
+      <section class="panel">
+        <h2>App date</h2>
+        <input id="app-date" type="date">
+        <div class="quick">
+          <button class="chip" data-date="2026-12-10">10 Dec 2026</button>
+          <button class="chip" data-date="2026-12-17">17 Dec 2026</button>
+          <button class="chip" data-date="">Real date</button>
+        </div>
+        <p class="hint">For testing the scenario without waiting a week.</p>
+      </section>
+
+      <section class="panel grow">
+        <h2>Past chats</h2>
+        <ul id="chat-list" class="chat-list"></ul>
+      </section>
+
+      <section class="panel">
+        <label class="inline">Country
+          <select id="country"></select>
+        </label>
+        <a id="console-link" class="link" target="_blank" rel="noopener">Developer console ↗</a>
+        <button id="logout" class="btn ghost wide">Log out</button>
+      </section>
+    </aside>
+
+    <section class="main">
+      <header class="topbar">
+        <nav class="tabs">
+          <button class="tab active" data-tab="chat">Chat</button>
+          <button class="tab" data-tab="data">My data</button>
+        </nav>
+        <div class="legend">
+          <span class="badge ba">BA guide</span><span class="badge rec">User record</span>
+          <span class="badge chat">Chat</span><span class="badge guard">Guardrail</span>
+        </div>
+      </header>
+
+      <!-- chat tab -->
+      <div id="tab-chat" class="tab-body chat-body">
+        <div class="notice slim">I'm a BA coaching assistant, not a therapist. In an emergency call <b>112</b> or <b>Tele-MANAS 14416</b>.</div>
+        <div id="safety" class="safety hidden">
+          <span>Safety mode is on: replies include crisis contacts.</span>
+          <button id="safe-btn" class="btn small">I'm safe right now</button>
+        </div>
+        <div id="viewing" class="viewing hidden">
+          <span id="viewing-text"></span>
+          <div><button id="continue-btn" class="btn small primary">Continue this chat</button>
+               <button id="back-btn" class="btn small ghost">Back to current chat</button></div>
+        </div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <form id="composer" class="composer">
+          <textarea id="input" rows="1" maxlength="2000" placeholder="How are you doing today?"></textarea>
+          <button id="send" class="btn primary" type="submit" aria-label="Send">Send</button>
+        </form>
+      </div>
+
+      <!-- my data tab -->
+      <div id="tab-data" class="tab-body data-body hidden">
+        <h2>My data</h2>
+        <p class="hint">Everything stored about you. Export it or delete all of it.</p>
+        <div class="card">
+          <div class="card-head"><h3>Facts (current)</h3><a class="btn small" href="/api/data/export">Download my data (JSON)</a></div>
+          <table class="table"><thead><tr><th>Type</th><th>Value</th><th>Status</th><th>Date</th><th>Noted</th></tr></thead><tbody id="facts"></tbody></table>
+        </div>
+        <details class="card">
+          <summary><h3>Fact history (all versions)</h3></summary>
+          <table class="table"><thead><tr><th>#</th><th>Type</th><th>Value</th><th>Status</th><th>Date</th><th>Current</th><th>Change</th></tr></thead><tbody id="history"></tbody></table>
+        </details>
+        <div class="card danger">
+          <h3>Delete all my data</h3>
+          <p>Permanently deletes your account, facts, chats and their vectors.</p>
+          <form id="delete-form" class="row">
+            <input id="delete-confirm" placeholder="Type your username to confirm">
+            <button class="btn danger" type="submit">Delete everything</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

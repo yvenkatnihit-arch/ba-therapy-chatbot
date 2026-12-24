@@ -24,6 +24,12 @@ def normalise_username(username: str) -> str:
     return (username or "").strip().lower()
 
 
+def _country(country: str | None) -> str:
+    """Two-letter code, or OTHER (the generic contact list). "OTHER" used to be cut to "OT"."""
+    c = (country or "IN").strip().upper()
+    return c if c == "OTHER" else (c[:2] or "IN")
+
+
 def create_user(conn: sqlite3.Connection, username: str, password: str, country: str = "IN", *,
                 now: datetime | None = None) -> int:
     """Create a user and return the id. Usernames are case-insensitive. Raises AuthError on bad input/duplicate."""
@@ -32,7 +38,7 @@ def create_user(conn: sqlite3.Connection, username: str, password: str, country:
         raise AuthError("Username must be 3-32 characters: letters, digits, '_', '.' or '-'.")
     if len(password or "") < MIN_PASSWORD_LEN:
         raise AuthError(f"Password must be at least {MIN_PASSWORD_LEN} characters.")
-    country = (country or "IN").strip().upper()[:2] or "IN"
+    country = _country(country)
     stamp = (now or datetime.now()).isoformat(timespec="seconds")
     try:
         cur = conn.execute("INSERT INTO users(username,password_hash,country,created_at) VALUES(?,?,?,?)",
@@ -72,5 +78,5 @@ def get_user(conn: sqlite3.Connection, user_id: int) -> dict | None:
 
 
 def set_country(conn: sqlite3.Connection, user_id: int, country: str) -> None:
-    conn.execute("UPDATE users SET country=? WHERE id=?", ((country or "IN").strip().upper()[:2], user_id))
+    conn.execute("UPDATE users SET country=? WHERE id=?", (_country(country), user_id))
     conn.commit()

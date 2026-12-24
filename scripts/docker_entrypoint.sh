@@ -5,7 +5,7 @@
 #   2. BA index empty            -> python -m app.ingest.run (Gemini embeddings; needs GOOGLE_API_KEY)
 #      BA index present          -> incremental update (unchanged PDFs are skipped) + consistency check (D49)
 #   3. users table empty         -> python -m app.seed --seed fixture (synthetic demo users, no API key needed)
-#   4. exec streamlit
+#   4. start the developer console (Streamlit, 8501) in the background, then exec the web UI (FastAPI, 8000)
 # Never prints the API key. Optional: INGEST_CACHE_FROM=/path/to/other/app.db reuses that DB's embedding cache.
 set -euo pipefail
 cd /app
@@ -66,5 +66,7 @@ fi
 if [ -z "${GOOGLE_API_KEY:-}" ]; then
   say "WARNING: no GOOGLE_API_KEY, chat replies will use the offline fake model (only template routes work)"
 fi
-say "starting Streamlit on http://localhost:8501"
-exec streamlit run app/ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501
+say "starting the developer console (Streamlit) on http://localhost:8501"
+streamlit run app/ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true --browser.gatherUsageStats false &
+say "starting the web UI on http://localhost:8000"
+exec uvicorn app.web.server:app --host 0.0.0.0 --port 8000
