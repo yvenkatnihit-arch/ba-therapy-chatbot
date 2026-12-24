@@ -144,3 +144,8 @@ Next: after credits, re-run, fill section 5 of the note, then discuss keep / tie
 
 ## 2026-12-24: NeMo browser check completed
 Credits restored. Focused browser run (14 cases, `tests/e2e/run_focus.py`) with NeMo on: 14 pass; J08 flipped FAIL to PASS; no look-alike refused; crisis with Gemini down unchanged. Results: `docs/E2E_RESULTS_nemo_on_focused.md`. Full 73-case suite not repeated on purpose. Next: you decide keep / default / tiebreaker / drop (D39).
+
+## 2026-12-24: Guardrail journey, step 1 of 8 (test set) on `feature/guardrail-testset` (local)
+Done: frozen test set `tests/guardrails/journey_cases.yaml` (365 synthetic cases, 17 groups, written before any measurement; labels are model-written and need a human spot-check of about 20), loader `eval/journey_cases.py`, 26 validation tests (date labels checked against the real resolver; 3 known resolver gaps recorded: "2 days ago", "earlier this week", "last weekend"). Decision D40 logged.
+Plan: 2 profile flags (regex on/off, NeMo, output mode) · 3 paired replay runner and results for A/B/C · 4 semantic output check and NeMo output rail · 5 approach D fixes · 6 Guardrail Lab and Journey tabs · 7 browser check with a test user and date flows · 8 docs.
+Next: wait for "go", then step 2.
