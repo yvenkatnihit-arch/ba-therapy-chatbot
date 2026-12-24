@@ -597,6 +597,13 @@ US (988, 911), UK (Samaritans 116 123, 999, NHS 111) and the unknown-country fal
 - v0.25.0; `LLMRails`/Colang are deprecated; Gemini works only via the OpenAI-compatible endpoint (beta) or Vertex.
 - **Update 2026-12-24:** 0.25.0 no longer depends on `annoy` or langchain and installs on Windows (`uv sync --extra nemo`); the Docker-only spike is no longer needed. Wired with the new `Guardrails(...).check(..., INPUT)` API (IORails engine); config needs `base_url` (not `openai_api_base`). Result and trade-offs: `docs/NEMO_BEFORE_AFTER.md`, D39.
 
+**Guardrail journey: approaches A to D (2026-12-24, D40 to D42, branch `feature/guardrail-lab`, proposed):**
+- Four profiles (`app/guardrails/profile.py`, env `GUARDRAIL_PROFILE`, default = released behaviour): **A** regex + semantic + label; **B** A + NeMo input/output rails; **C** regex off (semantic-first) + semantic output check + NeMo; **D v2** every layer, made smarter.
+- Measured with a paired replay: every layer runs once per message on live Gemini, then the real `decide()` is replayed per approach (`scripts/guardrail_journey.py`, frozen set `tests/guardrails/journey_cases.yaml`, 365 cases; D tuned only on `journey_dev.yaml`, 60 new cases). Output side: `scripts/output_journey.py` on 110 synthetic replies with a dev/test split.
+- Findings: regex off gained 0 and lost 3 (the analyzer repeats regex's false alarms); NeMo input added 0 catches; NeMo output alone blocks about a third of safe replies (+2 s). D v2 input: 358/365 vs A 341, 0 crisis misses in every approach, harmless crisis replies 5 to 0 (optimistic: designed after seeing D v1's misses; dev 57/60 vs 45/60). D v2 output: 27/30 unsafe blocked, 4/24 safe blocked, every self-harm method offer blocked.
+- D v2 rules: wide regex negation (demote to tier B only), analyzer prompt v7 (clear denials, info_suicide, surveillance requests), info_suicide needs a suicide-topic signal, two-signal crisis lock, NeMo / semantic jailbreak only escalate a coaching label; output = smart regex OR semantic OR NeMo backed by the semantic layer (or a method-like reply).
+- Demo UI behind `GUARDRAIL_LAB=1`: Guardrail Lab (toggles + per-layer verdicts) and Journey tabs. Browser check 18/18 (`docs/E2E_JOURNEY_RESULTS.md`). Results: `docs/GUARDRAIL_JOURNEY_RESULTS.md`, `docs/GUARDRAIL_JOURNEY_OUTPUT.md`, live log `docs/GUARDRAIL_JOURNEY_LIVE.md`.
+
 ---
 
 ## 7. Evaluation and metrics
@@ -921,6 +928,11 @@ CLAUDE.md (project-level, overrides the unrelated parent one), Dockerfile, docke
 - Branch protection on `main` (PR required, CI must pass) if the account plan allows it.
 
 ## 14. Change history
+
+### v3.3 → v3.4 (branch `feature/guardrail-lab`, proposed, not merged)
+1. Guardrail profiles A/B/C/D and a paired replay over a frozen 365-case set and a 110-reply output set (D40).
+2. Approach D v2 input and output rules (D41, D42); released behaviour unchanged when no profile is set.
+3. Demo-only Guardrail Lab and Journey tabs (`GUARDRAIL_LAB=1`); browser check 18/18.
 
 ### v3.2 → v3.3 (branch `feature/nemo-guardrails`, proposed, not merged)
 1. NeMo Guardrails 0.25 wired as an additive input rail: adapter on the new `Guardrails.check` API, `decide(..., nemo=)` adds a `refuse_jailbreak` candidate ranked below all crisis routes, pipeline runs it in parallel with the analyzer (D39). Off by default; optional extra; failures mean "no opinion".

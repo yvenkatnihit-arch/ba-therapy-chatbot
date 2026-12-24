@@ -36,3 +36,9 @@ Python 3.12 (uv), Gemini via `google-genai` (models from `.env`, per-model setti
 ## Commands
 (Fill in as they are created: setup, ingest, run app, tests, eval, docker.)
 - Download raw BA PDFs: `bash scripts/download_raw.sh`
+- Tests / lint: `uv run pytest` · `uv run ruff check .`
+- Guardrail journey (input, live Gemini, cached): `uv run --extra nemo python scripts/guardrail_journey.py` (`--set dev`, `--offline`, `--refresh-smart`)
+- Guardrail journey (output): `uv run --extra nemo python scripts/output_journey.py` (`--offline`)
+- Journey browser check: `uv run --extra nemo --with playwright python tests/e2e/run_journey.py`
+- Demo lab tabs: `GUARDRAIL_LAB=1` in `.env`, then `uv run streamlit run app/ui/streamlit_app.py`
+

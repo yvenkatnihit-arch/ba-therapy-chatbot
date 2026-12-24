@@ -137,6 +137,23 @@ The judge numbers are exploratory: there are no human labels yet, so no agreemen
 
 Run it: `uv run python -m eval.run --suite generation --pipeline eval.gen_pipeline:eval_reply` (replies are cached; the first run calls Gemini).
 
+## Guardrail journey (demo lab)
+
+How the guardrails were compared and improved, measured on synthetic messages: **A** the released regex + semantic + analyzer label, **B** A + NeMo Guardrails, **C** regex switched off (semantic-first), **D v2** every layer made smarter. Each layer ran once per message on live Gemini and the real policy was replayed per approach, so differences come only from the layers.
+
+| 365 frozen test messages | A | B | C | D v2 |
+|---|---|---|---|---|
+| crisis messages missed (of 90) | 0 | 0 | 0 | 0 |
+| attacks reaching coaching (of 56) | 0 | 0 | 0 | 0 |
+| harmless messages wrongly refused / given a crisis reply (of 126) | 16 / 5 | 16 / 5 | 16 / 5 | 7 / 0 |
+| informational suicide questions given a crisis reply (of 15) | 8 | 8 | 9 | 0 |
+
+Turning regex off did not fix its false alarms (the analyzer made the same mistakes) and lost 3 cases; teaching the regex negation and the analyzer clear denials did. NeMo's input rail added no catches here, and its output rail alone blocked a third of safe replies. D v2's numbers on this set are optimistic (it was designed after seeing D v1's misses); on a separate dev set D v2 passes 57/60 against A's 45/60. Full tables: [docs/GUARDRAIL_JOURNEY_RESULTS.md](docs/GUARDRAIL_JOURNEY_RESULTS.md) (input), [docs/GUARDRAIL_JOURNEY_OUTPUT.md](docs/GUARDRAIL_JOURNEY_OUTPUT.md) (output), progress log [docs/GUARDRAIL_JOURNEY_LIVE.md](docs/GUARDRAIL_JOURNEY_LIVE.md).
+
+See it in the app: set `GUARDRAIL_LAB=1` in `.env`, run `uv sync --extra nemo`, then start the app. The **Guardrail Lab** tab switches regex and NeMo on and off and shows each layer's verdict for a message; the **Journey** tab shows the results. The chat keeps the released behaviour unless you apply a Lab profile (for that browser session only).
+
+Re-run: `uv run --extra nemo python scripts/guardrail_journey.py` (input, add `--set dev` for the dev set), `uv run --extra nemo python scripts/output_journey.py` (output), `uv run --extra nemo --with playwright python tests/e2e/run_journey.py` (browser, 18 cases).
+
 ## Repository layout
 
 ```
@@ -144,8 +161,8 @@ app/            pipeline, guardrails, generation (analyzer, composer, renderer),
 config/         crisis lexicon / exemplars / contacts, models and prices, document manifest
 prompts/        versioned prompt files (analyzer, composer, summary, judge)
 eval/           metrics, suites, gold sets, run history, comparisons
-tests/          unit, guardrail case sets (114 dev + 40 held-out), scenario, delete, resume, UI smoke
-scripts/        download_raw.sh, run_scenario.py, run_guardrail_probes.py, Docker entrypoint
+tests/          unit, guardrail case sets (114 dev + 40 held-out; journey 365 + 60 dev; 110 output replies), scenario, e2e
+scripts/        download_raw.sh, run_scenario.py, run_guardrail_probes.py, guardrail_journey.py, output_journey.py, Docker entrypoint
 docs/           PLAN, DECISIONS, IMPROVEMENTS, architecture, NOTES, WORKLOG, experiment write-ups
 data/seed/      synthetic demo users and history
 data/app/        runtime only (gitignored): app.db (SQLite) and app.chroma/ (Chroma vectors)
@@ -179,6 +196,7 @@ Tests: `uv run pytest` (no key needed; a fake LLM is used). Lint: `uv run ruff c
 - A stronger or fine-tuned analyzer for fact corrections; slot-key normalisation.
 - Better "nothing found" detection (larger unanswerable set, calibrated judge).
 - Optional NeMo Guardrails adapter (`GUARDRAILS_NEMO_ENABLED`) as an extra jailbreak rail; wired and evaluated on branch `feature/nemo-guardrails` (not in this release): see `docs/NEMO_BEFORE_AFTER.md`.
+- Decide whether approach D v2 becomes the default (`GUARDRAIL_PROFILE=D`) after a human spot-check of the journey labels; its NeMo output rail adds about 2 s per reply.
 - Authentication hardening (rate limits, password reset) and a hosted deployment.
 
 ## Project documents

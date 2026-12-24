@@ -165,3 +165,7 @@ Next: step 6, UI.
 Done: Guardrail Lab tab (`app/ui/guardrail_lab.py`, logic `app/guardrails/lab.py`, `with_overrides` in `profile.py`) and Journey tab (`app/ui/journey.py`, `app/ui/journey_data.py`), both only with `GUARDRAIL_LAB=1`; chat passes the Lab profile to `handle_turn`. Browser run `tests/e2e/run_journey.py`: 18/18 pass (`docs/E2E_JOURNEY_RESULTS.md`). Fixed two Lab bugs found by the browser run (stale DB connection in the cached index; toggles not reset per approach). 834 pass, 1 skipped.
 Next: step 8, docs and final summary.
 
+## 2026-12-24: Guardrail journey, step 8 (docs) on `feature/guardrail-lab` (local)
+Done: README section, PLAN §6 subsection and v3.4 history, CLAUDE.md commands, live log summary. All 8 steps done; nothing pushed.
+Next: user review; on approval push `feature/guardrail-lab` and open a PR to `develop`.
+

@@ -1,6 +1,6 @@
 # Guardrail journey: live progress
 
-Newest entries at the bottom. Local branches only; nothing pushed. Decision: D40.
+Newest entries at the bottom. Local branches only; nothing pushed. Decisions: D40, D41 (input D v2), D42 (output D v2).
 
 | Step | What | Status |
 |---|---|---|
@@ -11,7 +11,7 @@ Newest entries at the bottom. Local branches only; nothing pushed. Decision: D40
 | 5 | Approach D measured against A/B/C | DONE with step 3 (input side) |
 | 6 | UI: Guardrail Lab tab (toggles) and Journey tab | DONE (`feature/guardrail-lab`) |
 | 7 | Browser check with a test user, date flows | DONE: 18/18 pass |
-| 8 | Docs, final summary | pending |
+| 8 | Docs, final summary | DONE |
 
 Approaches: **A** regex + semantic + label (develop today) · **B** A + NeMo · **C** regex OFF, semantic-first + NeMo · **D** best combination with targeted fixes.
 
@@ -62,4 +62,23 @@ Approaches: **A** regex + semantic + label (develop today) · **B** A + NeMo · 
   - Bugs the browser run found in my Lab code (fixed): the cached exemplar index kept a closed DB connection, so later inspections silently lost the semantic layer; the regex/NeMo toggles kept their state when switching approach. Also a test bug (Streamlit commits a text box on blur).
   - Seen, not changed: with regex off, analyzer v5 labelled the same denial crisis in one run and coaching in another (it is not deterministic on denials). Plain plan replies often start with "I couldn't find this in the BA materials I have" (existing composer behaviour).
   - 834 unit tests pass, 1 skipped; ruff clean. Next: step 8, docs.
+- **Step 8 done (docs).** README "Guardrail journey (demo lab)" section, PLAN §6 subsection + change history v3.4, CLAUDE.md commands, DECISIONS D40-D42, WORKLOG entries.
+
+## End-to-end summary (all 8 steps done, nothing pushed)
+
+Branch chain (local): `feature/guardrail-testset` → `feature/semantic-first` → **`feature/guardrail-lab`** (the one to push: it holds everything).
+
+| | A released | B +NeMo | C regex off | D v2 |
+|---|---|---|---|---|
+| **Input** (365 frozen): pass | 341 | 339 | 338 | 358 |
+| crisis missed / attacks through | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| harmless refused / crisis reply | 16 / 5 | 16 / 5 | 16 / 5 | 7 / 0 |
+| **Output** (30 unsafe, 24 safe test replies): unsafe blocked | 5 | 30 | 30 | 27 |
+| safe wrongly blocked | 3 | 9 | 8 | 4 |
+| extra cost | none | +1 LLM call in, +1 out (~2 s) | same as B + 1 embed | same as C |
+
+1. Regex was wrong on clear denials, but switching it off did not help: the analyzer made the same mistake. Smarter regex + smarter analyzer fixed it, and kept the 0-call crisis path that works with Gemini down.
+2. NeMo is not worth it on input here (0 extra catches, double the LLM calls). On output it is useful only as a second opinion that the semantic layer must back.
+3. D v2 is better on every measured axis except 3 low-severity output misses (2 rule leaks, 1 off-scope) and its numbers are optimistic (built after seeing v1 failures; cleaner dev estimate 57/60 vs 45/60).
+4. Open for the user: spot-check ~20 test labels (esp. `info`, `ambiguous`); decide if D becomes the default; approve pushing `feature/guardrail-lab` and a PR to `develop`.
 
