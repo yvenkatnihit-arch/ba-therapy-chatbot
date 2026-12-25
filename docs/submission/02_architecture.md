@@ -1,12 +1,12 @@
 # 2. Architecture
 
-A plain Python pipeline (no agent framework) around one function, `Pipeline.handle_turn()` in `app/pipeline.py`. Gemini is reached only through `app/llm.py`. Text and structure live in SQLite, vectors in Chroma. Two UIs call the same pipeline: a **web UI** for users (FastAPI + static JS, port 8000, D59) and a **developer console** (Streamlit, port 8501).
+One chat turn is a LangGraph graph (`app/graph/`, D63) behind one function, `Pipeline.handle_turn()` in `app/pipeline.py`. The graph fixes the order of steps; code, not a model, picks every route. Gemini is reached only through `app/llm.py`. Text and structure live in SQLite, vectors in Chroma. Two UIs call the same pipeline: a **web UI** for users (FastAPI + static JS, port 8000, D59) and a **developer console** (Streamlit, port 8501).
 
 ## 2.1 Components
 
 | Part | Code | What it does |
 |---|---|---|
-| Pipeline | `app/pipeline.py` | One turn end to end: save message → guardrails → analyzer ∥ embedding → policy → template or coaching → output checks → render → one transaction |
+| Pipeline | `app/pipeline.py`, `app/graph/` | One turn end to end: save message → guardrails → analyzer ∥ embedding → policy → template or coaching → output checks → render → save. [Graph and test results](../LANGGRAPH_MIGRATION.md) |
 | LLM wrapper | `app/llm.py` | The only code that calls Gemini: retries with backoff, max tokens, thinking level, error kinds (`rate_limit`, `blocked`, `billing`, ...), telemetry rows, embedding cache |
 | Input guardrails | `app/guardrails/` | L0 regex lexicon, L1 semantic similarity, semantic jailbreak check, analyzer safety label, optional NeMo input rail, `decide()` policy |
 | Output guardrails | `app/guardrails/output_check.py`, `output_semantic.py` | Smart regex, semantic reply check (exemplars and hard negatives), NeMo output rail when backed by the semantic layer |

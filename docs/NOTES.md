@@ -18,7 +18,7 @@ Short, current, skimmable: the facts worth having in your head for a demo. Depth
 
 | Module | State | Evidence |
 |---|---|---|
-| Pipeline (`app/pipeline.py`) | Done | `tests/test_scenario.py`, live scenario ([07](submission/07_scenario.md)) |
+| Pipeline (`app/pipeline.py`) + turn graph (`app/graph/`, LangGraph, D63) | Done | `tests/parity/`, `test_turn_graph.py`, `tests/test_scenario.py`, live scenario ([07](submission/07_scenario.md)) |
 | Guardrails: L0, L1, semantic jailbreak, label, policy, templates, output checks, profiles A to D | Done, D shipped | `tests/guardrails/`, `test_guardrail_profiles.py`, 20/20 live probes |
 | Analyzer + composer + renderer | Done | `test_analyzer.py`, `test_generation.py`, `test_render_ids.py` |
 | BA ingestion + retrieval (16 docs, 419 chunks, 410 searchable), incremental index | Done | `test_ingest_incremental.py`, `--check` |
@@ -30,11 +30,11 @@ Short, current, skimmable: the facts worth having in your head for a demo. Depth
 | Eval harness, frozen sets, journeys | Done | `eval/`, `test_frozen_sets.py` |
 | Docker (both UIs, first-run bootstrap) | Done | `tests/test_docker_files.py` |
 | CI workflow | Parked in `ci/github-workflow-ci.yml.pending` | Needs the `workflow` token scope (`gh auth refresh -s workflow`) |
-| Tests | 997 (996 passed, 1 skipped) | `uv run pytest` |
+| Tests | 1068 (1067 passed, 1 skipped) | `uv run pytest` |
 
 ## How things fit
 
-- `app/pipeline.py` runs one turn; `app/llm.py` is the only Gemini client in app code (NeMo uses its own client for its rail). `FakeBackend` for tests.
+- `app/pipeline.py` is the entry point; `app/graph/` runs one turn as a LangGraph graph ([picture](LANGGRAPH_MIGRATION.md#2-the-graph)); `app/llm.py` is the only Gemini client in app code (NeMo uses its own client for its rail). `FakeBackend` for tests.
 - `app/types.py` holds the contracts between modules (`Analysis`, `SafetyDecision`, `BAHit`, `ChatHit`, `FactRow`, `Turn`).
 - SQLite is the source of truth for text and ownership; Chroma holds vectors keyed by id. `vectorstore.store_for(conn)` finds the store next to the DB file; `copy_database` copies both; `reconcile_chat` re-adds missing chat vectors from `embed_cache`.
 - Both UIs call the same `Pipeline`, `auth`, `sessions` and `privacy` code. The web app's Observability and Approaches tabs call the console's data functions (`app/ui/dashboard_data.py`, `approaches_data.py`, `journey_data.py`) through `app/web/insights.py`.
@@ -114,13 +114,13 @@ Without a key the fake model is used: only template routes (crisis, refusals) gi
 - The user message is saved before any LLM call; facts in one transaction; the reply row with `rendered_json` last; SQLite always before Chroma.
 - Composer failure → fail-safe (crisis template if risk is raised). Output-check failure → the matching template.
 - Code lines: not-found / closest-guidance (D58) only when the message asks something (D61); date clarification when a date did not resolve.
-- `agent_runs.error_type` is a code: `analyzer:<kind>`, `composer:<kind>`, `output_check:<code>`.
+- `agent_runs.error_type` is a code: `analyzer:<kind>`, `retrieval:<kind>`, `composer:<kind>`, `output_check:<code>`, `crash:<class>`.
 
 ## Web app facts (D59, D62)
 
 - FastAPI + one static page (`app/web/static/`), no build step; text inserted with `textContent` / `esc()`.
 - Login: random token in an HttpOnly SameSite=Strict cookie, 12 h; sessions in memory (restart = log in again).
-- Each login has its own app clock; one shared pipeline whose clock is set per turn under a global lock.
+- Each login has its own app clock; it is passed with each turn to one shared pipeline, under a lock per user (D65).
 - Any failed turn still returns the contacts footer.
 - `/`, `/static/*` are served `no-cache` with versioned URLs, so an update never runs stale JS.
 - Endpoints: [architecture.md §11](architecture.md#11-web-server-appweb).

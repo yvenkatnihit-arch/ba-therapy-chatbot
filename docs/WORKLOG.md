@@ -230,3 +230,9 @@ Next: user review in the browser; optional fix for the duplicate contacts on fai
 Done: `docs/architecture.md` and `docs/NOTES.md` rewritten against the code; `IMPROVEMENTS.md` current-state table plus U13-U26; corpus audit docs re-verified against the live index (821 pages, not ~589; 227 pages for one manual); status lines on the record docs; `PLAN.md` status, §9, §10, §14; new `docs/README.md` index with a demo reading order; submission pack updated for D62 and 997 tests; output check figure noted as 2/24 after D46 (saved comparison shows 4/24).
 Results: 209 relative links, 0 broken; 39 mermaid diagrams render. No code changed.
 Next: user review; merge #23 -> #24 -> #25 into `develop`, then release to `main`.
+
+## 2026-12-25: LangGraph migration (D63, D64, D65) on `feature/langgraph-migration`
+Done: each turn runs as a LangGraph graph (`app/graph/`, 21 nodes); `app/pipeline.py` keeps the entry point and the shared services. Prompts, guardrails, stores, API and UIs unchanged. Seven failure and waiting-time fixes (D64, D65). Old engine kept as a test reference (`tests/parity/reference/`); comparison scripts `scripts/compare_engines.py`, `scripts/compare_gold.py`. Docs updated; details in `docs/LANGGRAPH_MIGRATION.md`.
+Results: baseline 996 passed, 1 skipped; now 1067 passed, 1 skipped. Gold set 33/33 identical replies on the same model output; live probes 20/20 on both engines; live p50 10.6 s -> 10.0 s (12 pairs), 8 users at once 31.2 s -> 4.2 s longest wait. Live web run 18/18, web browser run 7/7, console 9/9. Docker: compose run of this branch healthy, live coaching, refusal, crisis and delete OK.
+Found: in the `feature/web-ui` version the semantic output check is skipped from the second message after a start (D64); not changed there.
+Next: user reviews the branch; no merge without approval.

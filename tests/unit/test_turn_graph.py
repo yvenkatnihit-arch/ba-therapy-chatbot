@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import json
+import socket
+import threading
 
 import pytest
 
 from app import auth, db, privacy, vectorstore
+from app import llm as llm_mod
 from app.clock import Clock
 from app.config import ROOT, Settings
 from app.graph import diagram, turn_graph
-from app.llm import LLM, FakeBackend
+from app.llm import LLM, FakeBackend, LLMError
 from app.pipeline import Pipeline
 from app.types import BASearchResult
 
@@ -136,3 +139,29 @@ def test_the_diagram_in_the_docs_is_the_real_graph():
     for line in diagram().splitlines():
         if "-->" in line or "-.->" in line:
             assert line.strip() in doc, f"docs/LANGGRAPH_MIGRATION.md is out of date: {line.strip()}"
+
+
+def test_a_gemini_call_that_never_answers_ends_as_a_timeout(monkeypatch):
+    """Without a limit the SDK waits forever, and the user's chat with it. "timeout" is retried, then fail-safe."""
+    server = socket.create_server(("127.0.0.1", 0))              # accepts the connection, never answers
+    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.getsockname()[1]}")
+    monkeypatch.setattr(llm_mod, "REQUEST_TIMEOUT_S", 0.3, raising=False)
+    backend, seen = llm_mod.GeminiBackend("not-a-key"), []
+
+    def call(fn, **kw):
+        try:
+            fn(**kw)
+        except LLMError as e:
+            seen.append(e.kind)
+
+    threads = [threading.Thread(target=call, daemon=True, args=(backend.generate,), kwargs=dict(
+                   model="m", system=None, contents="hi", schema=None, max_output_tokens=5, thinking=None,
+                   temperature=0.0)),
+               threading.Thread(target=call, daemon=True, args=(backend.embed,), kwargs=dict(
+                   model="m", texts=["hi"], task="RETRIEVAL_QUERY", dim=8))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(5)
+    server.close()
+    assert seen == ["timeout", "timeout"]

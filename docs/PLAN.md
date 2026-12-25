@@ -224,7 +224,7 @@ flowchart LR
 ### 1.8 Design choices
 (Where data lives: see the diagram in §1.9.)
 - **Two stores (D38, supersedes D8).** **Chroma** (`app/vectorstore.py`, a folder next to the DB, e.g. `data/app/app.chroma/`) holds only vectors: collection `ba_chunks` (id = chunk_id) and `chat_messages` (id = message id; metadata user_id, role, date). **SQLite** holds everything else: users, sessions, message text and history, append-only facts, BA chunk text + FTS5, telemetry, the embedding cache. The store is found from the SQLite connection, so a copy of the database is copied with its vectors (`vectorstore.copy_database`). SQLite is written first, the vector second; a failed vector write leaves the message unsearchable, and `reconcile_chat` re-adds it from `embed_cache` (0 API calls). "Delete my data" removes the user's vectors first (failure stops before any SQL change, so it can be retried), then runs the single SQLite transaction. Chroma stores no message text. Per-user filtering is a `where={user_id}` filter plus the SQL ownership checks. WAL mode, `busy_timeout`, `secure_delete`, one connection per call.
-- **Plain Python pipeline** (`TurnContext` + one function per step). LangGraph rejected: the flow is linear with early exits, and a checkpointer would duplicate the messages table.
+- **LangGraph turn graph** (`app/graph/`, D63, supersedes D9): one node per step, routing in code. No checkpointer, because it would duplicate the messages table. The first release used a plain Python pipeline.
 - **Analyzer schema split:** the LLM returns `new_facts` and `status_updates` (status required); code converts them to the shared `FactOp`/`Analysis` types (D30).
 - **Embeddings:** one `Content` per text, because `gemini-embedding-2` merges a plain list into one vector (D33).
 
@@ -844,6 +844,7 @@ Decision:  KEEP. Reason: users talk in feelings ("can't get off the couch"), the
 As built (v4):
 ```
 app/        config.py clock.py db.py llm.py auth.py pipeline.py privacy.py seed.py telemetry.py logs.py types.py vectorstore.py
+  graph/      state.py intake.py safety.py coaching.py reply.py build.py
   ingest/     extract.py clean.py chunk.py index.py index_state.py manifest.py safety.py safety_llm.py run.py
   retrieval/  ba_search.py chat_search.py query_rewrite.py relevance_judge.py
   memory/     facts.py slots.py fact_render.py dates.py sessions.py summary.py txn.py baseline_extract.py

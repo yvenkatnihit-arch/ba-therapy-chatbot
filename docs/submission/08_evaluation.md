@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     subgraph K0["No key needed"]
-        UT["uv run pytest<br/>997 tests, fake LLM"]
+        UT["uv run pytest<br/>1068 tests, fake LLM"]
         LI["uv run ruff check ."]
         OF["eval --offline<br/>(local cache only)"]
     end
@@ -29,7 +29,7 @@ The eval cache is gitignored. A fresh clone needs a key for the first run; after
 |---|---|---|
 | Run the web UI | `uv run uvicorn app.web.server:app --port 8000` | http://localhost:8000 |
 | Run the developer console | `uv run streamlit run app/ui/streamlit_app.py` (`GUARDRAIL_LAB=1` for Lab and Approaches; the web UI always shows Approaches) | http://localhost:8501 |
-| Unit and integration tests | `uv run pytest` | 997 tests (996 passed, 1 skipped) |
+| Unit and integration tests | `uv run pytest` | 1068 tests (1067 passed, 1 skipped) |
 | Web UI API tests | `uv run pytest tests/unit/test_web_api.py` | 18 tests: auth, per-login date, crisis template, past chats + continue, cross-user 404, export, delete, Observability and Approaches (login needed, no message text or user names), page files never served stale |
 | Lint | `uv run ruff check .` | |
 | One eval suite | `uv run python -m eval.run --suite corpus\|retrieval\|facts\|memory\|generation\|guardrails` | `eval/reports/<run>/` |

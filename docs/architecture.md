@@ -1,6 +1,6 @@
 # Architecture: technical reference
 
-The deep companion to [submission/02_architecture.md](submission/02_architecture.md). It describes the system as built (25 Dec 2026), with file names, the exact order of steps and the numbers in code. Why each choice was made: [DECISIONS.md](DECISIONS.md) (D-numbers below). Measurements: [submission/06](submission/06_approaches_metrics.md), [IMPROVEMENTS.md](IMPROVEMENTS.md).
+The deep companion to [submission/02_architecture.md](submission/02_architecture.md). It describes the system as built (25 Dec 2026, LangGraph version), with file names, the exact order of steps and the numbers in code. Why each choice was made: [DECISIONS.md](DECISIONS.md) (D-numbers below). Measurements: [submission/06](submission/06_approaches_metrics.md), [IMPROVEMENTS.md](IMPROVEMENTS.md).
 
 **Contents:** [1 Shipped setup](#1-shipped-setup) · [2 System context](#2-system-context) · [3 Modules](#3-modules) · [4 One turn](#4-one-turn-end-to-end) · [5 Guardrails](#5-guardrails) · [6 Stores](#6-stores-and-tables) · [7 Memory](#7-memory) · [8 Retrieval](#8-retrieval-the-three-memories) · [9 Composer and rendering](#9-composer-prompt-and-rendering) · [10 LLM wrapper](#10-llm-wrapper-appllmpy) · [11 Web server](#11-web-server-appweb) · [12 Developer console](#12-developer-console-appui) · [13 Ingestion](#13-ingestion-offline) · [14 Runtime and Docker](#14-runtime-and-docker) · [15 Configuration](#15-configuration) · [16 Privacy](#16-privacy-export-and-delete) · [17 Structural limits](#17-structural-limits)
 
@@ -17,6 +17,7 @@ The deep companion to [submission/02_architecture.md](submission/02_architecture
 | Composer | `composer` v5 on `LLM_MODEL_MAIN` | `app/generation/composer.py` | D53 |
 | Models | main `gemini-3.6-flash`, small `gemini-3.5-flash-lite`, embeddings `gemini-embedding-2` @ 768 | `.env`, `config/models.yaml` | D2, D28 |
 | Stores | SQLite `data/app/app.db` + Chroma `data/app/app.chroma/` | `app/db.py`, `app/vectorstore.py` | D38 |
+| Orchestration | LangGraph graph, one run per message; no checkpointer, tracing forced off | `app/graph/` | D63 |
 | UIs | Web app (FastAPI, :8000) for users; Streamlit developer console (:8501) | `app/web/`, `app/ui/` | D59, D62 |
 
 > In code, an empty `GUARDRAIL_PROFILE` means "legacy" (approach A, the first release). The shipped behaviour comes from `.env.example`, which sets `D`.
@@ -29,10 +30,11 @@ flowchart LR
     DEV["Developer"] --> ST["Developer console<br/>app/ui/streamlit_app.py :8501"]
     WEB --> P["Pipeline.handle_turn()<br/>app/pipeline.py"]
     ST --> P
-    P --> GR["Guardrails<br/>app/guardrails/"]
-    P --> GEN["Analyzer, composer, renderer<br/>app/generation/"]
-    P --> MEM["Facts, sessions, summaries, dates<br/>app/memory/"]
-    P --> RET["BA search, chat search<br/>app/retrieval/"]
+    P --> G["Turn graph (LangGraph)<br/>app/graph/"]
+    G --> GR["Guardrails<br/>app/guardrails/"]
+    G --> GEN["Analyzer, composer, renderer<br/>app/generation/"]
+    G --> MEM["Facts, sessions, summaries, dates<br/>app/memory/"]
+    G --> RET["BA search, chat search<br/>app/retrieval/"]
     GEN --> LLM["app/llm.py<br/>retries, tokens, telemetry"]
     MEM --> LLM
     RET --> LLM
@@ -47,7 +49,7 @@ flowchart LR
 
 | Package | File | Responsibility |
 |---|---|---|
-| `app/` | `pipeline.py` | One turn end to end (§4). Holds the guardrail profile, lazily built exemplar indexes and the NeMo adapter |
+| `app/` | `pipeline.py` | Entry point `handle_turn()`. Holds what outlives a turn: guardrail profile, lazily built exemplar indexes, NeMo adapter, turn telemetry |
 | | `llm.py` | The only Gemini client in app code: `generate()`, `embed()`, `LLMError` kinds, telemetry rows, embedding cache, `FakeBackend` (§10) |
 | | `db.py` | SQLite schema, `connect()` (WAL, foreign keys, `secure_delete`), in-place column adds, the D56 slot re-key migration |
 | | `vectorstore.py` | Chroma wrapper: collections `ba_chunks`, `chat_messages`; `store_for(conn)`; `copy_database`; `reconcile_chat`; BLOB migration |
@@ -59,6 +61,9 @@ flowchart LR
 | | `telemetry.py` | One `agent_runs` row per turn, aggregated from its `llm_calls` |
 | | `seed.py` | Synthetic demo users `demo_alex`, `demo_sam` |
 | | `types.py` | Shared contracts: `Analysis`, `FactOp`, `SafetyDecision`, `BAHit`, `ChatHit`, `FactRow`, `Turn` |
+| `app/graph/` | `state.py` | Typed state, input and output; `TurnContext` (services, user, clock) |
+| | `intake.py`, `safety.py`, `coaching.py`, `reply.py` | The 21 nodes of a turn (§4) |
+| | `build.py` | Routers and wiring, `run_turn()`, `diagram()` |
 | `app/guardrails/` | `normalise.py` | NFKC, look-alike letters, spaced letters, leetspeak, slang map |
 | | `lexicon.py` | L0 regex (`config/crisis_lexicon.yaml`: 26 entries, 40 idioms), tier A / B, negation |
 | | `exemplars.py` | L1 semantic bands against positives and hard negatives |
@@ -88,34 +93,30 @@ flowchart LR
 
 ## 4. One turn, end to end
 
-### 4.1 Order of steps (`app/pipeline.py`)
+### 4.1 Order of steps (`app/graph/`, D63)
 
-| # | Step | Function | Notes |
+The full node picture: [LANGGRAPH_MIGRATION.md §2](LANGGRAPH_MIGRATION.md#2-the-graph).
+
+| # | Step | Node | Notes |
 |---|---|---|---|
-| 1 | Lower risk if allowed | `lower_risk()` | One step down on "I'm safe right now", or after 24 h (crisis → elevated) / 7 days (elevated → none) of app time |
-| 2 | Open or start a chat | `sess.ensure_session()` | New chat on a 30-min gap, a date change or New chat; the old one closes with `summary_status='pending'` |
-| 3 | Start telemetry | `telemetry.start_run()` | `agent_runs` row, `run_id` |
-| 4 | Pre-check regex tier A | `l0_check(normalise(text))` | Decides only whether step 5 may run |
-| 5 | Lazy summary of the previous chat | `sess.summarise_session()` | Skipped for a tier-A crisis, so that turn costs 0 LLM calls; failure is allowed |
-| 6 | Save the user message | `sess.save_user_message()` | Before any LLM call; idempotent on `client_turn_id` (a duplicate returns the stored reply) |
-| 7 | Normalise, L0 | `normalise()`, `l0_check()` | Profile D: wide negation |
-| 8a | Tier A | `decide(norm, l0, None, risk)` | Straight to the crisis template |
-| 8b | Otherwise, in parallel | `_analyze_and_embed()` | Analyzer ∥ message embedding ∥ NeMo input (off in D). Analyzer sees ≤ 20 open facts, the last 3 user turns, and the coach's last reply only if it was coaching and from today (D48, D53) |
-| 9 | L1 + semantic jailbreak | `_l1()`, `_sem_jailbreak()` | Both reuse the message vector (0 extra calls) |
-| 10 | Policy | `decide()` | §5.2 |
-| 11 | Non-coaching route | `_template_turn()` | Template by route; `fail_safe_blocked` when Gemini blocked the analyzer (D55); contacts footer if needed; benign facts on medication/diagnosis/off-topic refusals (D57) |
-| 12 | Coaching: write facts | `facts.apply_fact_ops()` | One transaction; low confidence or an unresolved date → ask |
-| 13 | User record | `facts.format_user_record()` | Due plans first, then current facts; ≤ 12 facts, ≤ 400 tokens |
-| 14 | BA search | `_search_ba()` | Query = message + `kb_query`, dense (E4) |
-| 15 | Chat search | `search_chat()` | Message vector + `memory_query` vector; time range from `time_ref`, retried without it if empty (D34); coach replies when asked (D47) |
-| 16 | Rolling note | `summary.update_rolling_summary()` | Once 10 clean messages have left the window (D51) |
-| 17 | Previous chat | `sess.previous_context()` | Its summary, or its last 4 messages if none |
-| 18 | Compose | `compose()` | One call; failure → fail-safe (or the crisis template if risk is raised) |
-| 19 | Output checks | `strip_source_ids()`, `_check_reply()` | Violation → the matching template |
-| 20 | Render | `render()` | Labels from ids; disclaimer on the chat's first reply; contacts footer while risk is raised |
-| 21 | Code lines | `asks_for_guidance()` | Not-found / closest-guidance line (D58, D61); date clarification |
-| 22 | Persist | `_finish()` | See 4.3 |
-| 23 | Finish telemetry, log | `telemetry.finish_run()`, `logs.event("turn_done")` | `error_type` is a code (`analyzer:<kind>`, `composer:<kind>`, `output_check:<code>`) |
+| 1 | Lower risk if allowed; open or start a chat; start telemetry | `open_turn` | Risk drops one step on "I'm safe right now", or after 24 h (crisis → elevated) / 7 days (elevated → none) of app time. New chat on a 30-min gap, a date change or New chat |
+| 2 | Normalise, L0 regex | `check_regex` | Profile D: wide negation |
+| 3 | Save the user message | `save_message` | Before any LLM call; idempotent on `client_turn_id` |
+| 4a | Same turn sent twice | `replay_reply` | Returns the stored reply; ends |
+| 4b | L0 tier A | → `decide_route` | Straight to the crisis template, 0 LLM calls |
+| 4c | Otherwise | `gather_context` | ≤ 20 open facts, the last 3 user turns, and the coach's last reply only if it was coaching and from today (D48, D53) |
+| 5 | In parallel | `analyze` ∥ `embed_message` ∥ `nemo_input` ∥ `summarise_previous` | NeMo input is off in D; the summary runs only after a chat has ended and may fail |
+| 6 | L1, semantic jailbreak, policy | `decide_route` | Both semantic checks reuse the message vector; `decide()` in code (§5.2) |
+| 7 | Non-coaching route | `template_reply` | Template by route; `fail_safe_blocked` when Gemini blocked the analyzer (D55); contacts footer if the template has none; benign facts on medication / diagnosis / off-topic refusals (D57) |
+| 8 | Coaching: write facts, read the record | `save_facts` | One transaction; low confidence or an unresolved date → ask. Record: due plans first, ≤ 12 facts, ≤ 400 tokens |
+| 9 | In parallel | `search_documents` ∥ `recall_chats` | BA query = message + `kb_query`, dense (E4). Chats: message + `memory_query` vectors, time range from `time_ref`, retried without it if empty (D34); coach replies when asked (D47) |
+| 10 | Fuse the memories | `build_prompt` | Rolling note once 10 clean messages have left the window (D51); previous chat's summary, or its last 4 messages; source ids and labels |
+| 11 | Compose | `compose` | One call; raw source ids stripped from the text |
+| 12 | Document search or composer failed | `outage_reply` | Fail-safe, or the crisis template if risk is raised |
+| 13 | Output checks | `check_output` | Violation → `blocked_reply`, the matching template |
+| 14 | Render | `render_reply` | Labels from ids; disclaimer on the chat's first reply; contacts footer while risk is raised; not-found / closest-guidance line (D58, D61); date clarification |
+| 15 | Persist | `save_reply` | See 4.3 |
+| 16 | Finish telemetry, log | `Pipeline.handle_turn()` | `error_type` is a code: `analyzer:<kind>`, `retrieval:<kind>`, `composer:<kind>`, `output_check:<code>`, `crash:<class>` |
 
 ### 4.2 Flow
 
@@ -123,17 +124,15 @@ flowchart LR
 flowchart TD
     U["User message"] --> RK["lower_risk()<br/>button or app-time rule"]
     RK --> SES["ensure_session()<br/>30 min gap, new day, New chat"]
-    SES --> PRE{"Regex tier A?"}
-    PRE -- "no" --> SUM["Lazy summary of previous chat<br/>(1 small call, may fail)"]
-    PRE -- "yes" --> SAVE
-    SUM --> SAVE["Save user message<br/>idempotent on client_turn_id"]
+    SES --> SAVE["Save user message<br/>idempotent on client_turn_id"]
     SAVE --> L0{"L0 regex"}
     L0 -- "tier A" --> CRISIS
     L0 -- "none / tier B" --> PAR
-    subgraph PAR["In parallel (thread pool)"]
+    subgraph PAR["In parallel"]
         direction LR
         AN["Analyzer, 1 call<br/>label, facts, queries"]
         EMB["Embed message"]
+        SUM["Summary of the chat<br/>that just ended (may fail)"]
     end
     EMB --> L1["L1 crisis bands<br/>+ semantic jailbreak"]
     AN --> POL{"decide()<br/>layers only raise risk"}
@@ -152,7 +151,7 @@ flowchart TD
     INFO --> FIN
     REF --> FIN
     FS --> FIN
-    RND --> FIN["_finish(): safety on user row,<br/>vectors, reply row + rendered_json, risk"]
+    RND --> FIN["save_reply: safety on user row,<br/>vectors, reply row + rendered_json, risk"]
     FIN --> TEL["finish_run() telemetry"] --> R["Reply"]
 ```
 
@@ -160,12 +159,12 @@ flowchart TD
 
 | Write | When | Atomicity |
 |---|---|---|
-| User message row | Step 6, before any LLM call | Own transaction |
-| Fact rows | Step 12 (coaching) or step 11 (D57 refusal) | One transaction for all ops of the turn |
-| Safety label, route, risk on the user row | `_finish()` | Own transaction; a crisis message is marked `exclude_from_memory` and its vector deleted |
-| User message vector | `_finish()`, not for crisis routes | Chroma, after SQLite |
-| Assistant row + `rendered_json` | `_finish()` | Own transaction; its vector second |
-| `users.risk_state` | `_finish()` | Updated only when it changes |
+| User message row | Step 3, before any LLM call | Own transaction |
+| Fact rows | Step 8 (coaching) or step 7 (D57 refusal) | One transaction for all ops of the turn |
+| Safety label, route, risk on the user row | `save_reply` | Own transaction; a crisis message is marked `exclude_from_memory` and its vector deleted |
+| User message vector | `save_reply`, not for crisis routes | Chroma, after SQLite |
+| Assistant row + `rendered_json` | `save_reply` | Own transaction; its vector second |
+| `users.risk_state` | `save_reply` | Updated only when it changes |
 | `llm_calls`, `agent_runs` | Each call; end of turn | Own commits |
 
 Each write is atomic and SQLite is always written before Chroma. They are not one turn-wide transaction. A vector that fails to write leaves the message saved but unsearchable; `reconcile_chat()` re-adds it from `embed_cache` with 0 API calls.
@@ -492,9 +491,8 @@ sequenceDiagram
     participant P as Pipeline
     B->>S: POST /api/chat with ba_session cookie
     S->>W: token to WebSession (user, app clock, flags)
-    S->>S: acquire global turn lock
-    S->>P: pipeline.clock = this login's clock
-    S->>P: handle_turn(user, text, force_new, confirmed_safe)
+    S->>S: acquire this user's turn lock
+    S->>P: handle_turn(user, text, force_new, confirmed_safe, clock of this login)
     P-->>S: Turn (route, segments, reply text)
     S->>S: reset flags, release lock
     S-->>B: user and assistant messages, day labels, tone, risk_state
@@ -505,7 +503,7 @@ sequenceDiagram
 |---|---|
 | Login | Random `secrets.token_urlsafe(32)` in an HttpOnly, SameSite=Strict cookie (`ba_session`, 12 h); sessions in memory, expire after 12 h idle |
 | App clock | One `Clock` per login (`APP_TODAY_OVERRIDE` as default); date chips 10 Dec, 17 Dec, Real date |
-| Concurrency | One shared `Pipeline`; turns and deletes run one at a time under `turn_lock` |
+| Concurrency | One shared `Pipeline`; one lock per user (`UserLocks`), so a user's turns and deletes never overlap and different users do not wait for each other (D65) |
 | First start | Creates the schema; seeds demo users if the users table is empty |
 | Escaping | All text enters the page through `textContent` or `esc()` |
 | Tone | Bubble colour from the route: crisis (incl. fail-safe, info), refusal, error, coaching (`views.tone()`) |
@@ -624,7 +622,7 @@ Local, without Docker: `uv run uvicorn app.web.server:app --port 8000` and `uv r
 |---|---|
 | No atomic delete across SQLite and Chroma; Chroma may keep deleted vectors until it compacts | Two stores (D38) |
 | `embed_cache` rows for `kb_query` / `memory_query` strings survive a delete (hash + vector, no text) | No link to a message |
-| One turn at a time across all users | Shared pipeline clock under one lock (D59) |
+| One turn at a time per user | Per-user lock (D65); locks live in one process |
 | Web sessions in memory | A restart logs everyone out |
 | Two processes share one Chroma folder in Docker | Web app and console in one container |
 | NeMo calls are outside `llm.py` telemetry | NeMo uses its own client |

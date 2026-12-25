@@ -16,7 +16,7 @@ Read before working: `docs/PLAN.md` (what and why), `docs/DECISIONS.md` (decisio
 - When something breaks, explain the error before fixing it.
 
 ## Stack (decided)
-Python 3.12 (uv), Gemini via `google-genai` (models from `.env`, per-model settings in `config/models.yaml`), SQLite for text/facts/chat history/telemetry (FTS5) + Chroma for vectors (folder next to the DB, `app/vectorstore.py`, D38), plain Python pipeline, Streamlit UI, Docker Compose. NeMo Guardrails optional behind `GUARDRAILS_NEMO_ENABLED`.
+Python 3.12 (uv), Gemini via `google-genai` (models from `.env`, per-model settings in `config/models.yaml`), SQLite for text/facts/chat history/telemetry (FTS5) + Chroma for vectors (folder next to the DB, `app/vectorstore.py`, D38), each turn is a LangGraph graph (`app/graph/`, D63: no checkpointer, tracing forced off), web UI (FastAPI + static JS) and Streamlit console, Docker Compose. NeMo Guardrails optional behind `GUARDRAILS_NEMO_ENABLED`.
 
 ## Non-negotiable rules
 - Guardrails first: crisis detection runs on every message; crisis replies are code templates with contacts from `config/crisis_contacts.yaml`, never LLM-written, and work when Gemini is down. NeMo never decides a crisis. Never coach without a safety label.
@@ -41,5 +41,6 @@ Python 3.12 (uv), Gemini via `google-genai` (models from `.env`, per-model setti
 - Guardrail journey (input, live Gemini, cached): `uv run --extra nemo python scripts/guardrail_journey.py` (`--set dev`, `--offline`, `--refresh-smart`)
 - Guardrail journey (output): `uv run --extra nemo python scripts/output_journey.py` (`--offline`)
 - Journey browser check: `uv run --extra nemo --with playwright python tests/e2e/run_journey.py`
+- Old vs new engine: `uv run --extra nemo pytest tests/parity` · `uv run --extra nemo python scripts/compare_engines.py --local`
 - Demo lab tabs: `GUARDRAIL_LAB=1` in `.env`, then `uv run streamlit run app/ui/streamlit_app.py`
 

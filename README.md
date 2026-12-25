@@ -162,7 +162,7 @@ All numbers come from this repo's eval harness on synthetic, model-annotated gol
 | "Nothing found" detection is weak | 3 of 8 uncovered questions get the honest line; the rest cite a loosely related page |
 | Second event in one message | "Cancelled on a friend" is saved in about 70% of runs. The user can review it in My data |
 | Small, model-annotated gold sets | Numbers are indicative, and a human spot-check is pending |
-| Demo-grade web app | One turn at a time, in-memory sessions, no rate limits or password reset. In Docker, two processes share one Chroma folder |
+| Demo-grade web app | One server process, in-memory sessions, no rate limits or password reset. In Docker, two processes share one Chroma folder |
 
 All of them: [09 Limitations](docs/submission/09_limitations.md).
 
@@ -177,6 +177,7 @@ All of them: [09 Limitations](docs/submission/09_limitations.md).
 
 ```
 app/          pipeline, guardrails, generation, memory, retrieval, ingest
+app/graph/    one chat turn as a LangGraph graph
 app/web/      web app: FastAPI API + static HTML/CSS/JS (port 8000)
 app/ui/       Streamlit developer console (port 8501)
 config/       crisis lexicon, exemplars and contacts; models and prices; document manifest
@@ -192,7 +193,7 @@ data/seed/    synthetic demo users; data/app/ is runtime only (gitignored)
 
 | What | Command |
 |---|---|
-| Unit and integration tests (no key needed) | `uv run pytest` (997 tests) |
+| Unit and integration tests (no key needed) | `uv run pytest` (1068 tests) |
 | Lint | `uv run ruff check .` |
 | Live guardrail probes | `uv run python scripts/run_guardrail_probes.py` |
 | Scenario, command line | `uv run python scripts/run_scenario.py` |

@@ -20,7 +20,7 @@ Every document in `docs/`, what it is for, and whether it describes the system *
 | 7 | [04 Memory](submission/04_memory.md) | 10 min | The three memories, fact history, dates, chats |
 | 8 | [06 Approaches and metrics](submission/06_approaches_metrics.md) | 10 min | What was tried, what won, the numbers |
 | 9 | [09 Limitations](submission/09_limitations.md) | 5 min | Honest weaknesses and next steps |
-| 10 | [DECISIONS](DECISIONS.md) | as needed | Why each choice was made (D1–D62) |
+| 10 | [DECISIONS](DECISIONS.md) | as needed | Why each choice was made (D1–D65) |
 
 ## All documents
 
@@ -30,11 +30,12 @@ Every document in `docs/`, what it is for, and whether it describes the system *
 |---|---|
 | [submission/](submission/README.md) | The submission pack: requirements, architecture, guardrails, memory, indexing, approaches, scenario, evaluation, limitations |
 | [architecture.md](architecture.md) | Deep technical reference: modules, one turn step by step, stores and tables, endpoints, runtime |
+| [LANGGRAPH_MIGRATION.md](LANGGRAPH_MIGRATION.md) | The move to LangGraph: graph, parity, tests, benchmarks, improvements, limits |
 | [NOTES.md](NOTES.md) | Crisp design notes |
 | [IMPROVEMENTS.md](IMPROVEMENTS.md) | Baseline → upgrade log with before and after numbers |
 | [corpus_report.md](corpus_report.md) · [data_inspection.md](data_inspection.md) | The 16 BA documents: audit, licences, pages, chunks (no document text) |
 | [GUARDRAIL_RESULTS.md](GUARDRAIL_RESULTS.md) | 20 live end-to-end guardrail probes, expected vs actual |
-| [DECISIONS.md](DECISIONS.md) | Every decision with the options considered and the reason (D1–D62) |
+| [DECISIONS.md](DECISIONS.md) | Every decision with the options considered and the reason (D1–D65) |
 | [PLAN.md](PLAN.md) | The original plan and its rationale; §9, §10 and §14 updated to the shipped v4 |
 | [WORKLOG.md](WORKLOG.md) | Dated log of every step |
 | [screenshots/](screenshots/) | Web UI scenario screenshots (`web_01`–`web_07`) and developer console screenshots |

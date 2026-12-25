@@ -30,7 +30,7 @@ flowchart TD
 | Crisis replies are code templates; contacts come from `config/crisis_contacts.yaml` | `app/guardrails/templates.py` |
 | An explicit crisis never waits for an LLM; Gemini being down does not matter | L0 tier A, L1 high band, fail-safe |
 | No safety label, no coaching | `decide()` |
-| Gemini's own filter blocks a message → kind decline + contacts (D55) | `app/pipeline.py` |
+| Gemini's own filter blocks a message → kind decline + contacts (D55) | `app/graph/reply.py` |
 | Risk persists into the next turns; a contacts footer stays while it is raised | session risk state |
 | L1 mid band (D60): no footer when the message is closer to a safe example (negative margin), the analyzer says coaching with confidence ≥ 0.85 and no regex tier B hit | `decide()` in `app/guardrails/policy.py` |
 

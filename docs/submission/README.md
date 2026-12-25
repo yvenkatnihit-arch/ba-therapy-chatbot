@@ -13,7 +13,7 @@ A Behavioral Activation (BA) coaching chat. Each reply can draw on three memorie
 | **User facts** | 6 fact types, append-only history · F1 0.949 (gold 1.0) / 0.98 (gold 1.1) · update accuracy 1.00 |
 | **Chat memory** | Every message embedded with its date · recall@3 1.0 · 0 cross-user leaks |
 | **One coaching turn** | 2 LLM calls (analyzer, composer), 4 embeddings, about 4 to 6 s, about $0.003 |
-| **Tests** | 997 automated tests (no key needed) · browser journeys · 6 frozen measurement sets with checksums |
+| **Tests** | 1068 automated tests (no key needed) · browser journeys · 6 frozen measurement sets with checksums |
 
 ```mermaid
 flowchart LR

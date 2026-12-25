@@ -68,12 +68,17 @@ class Backend(Protocol):
 
 
 # --------------------------------------------------------------------------- real backend
+REQUEST_TIMEOUT_S = 30.0          # per attempt; the SDK's default is no limit. Slowest real call so far: 6.3 s
+
+
 class GeminiBackend:
     def __init__(self, api_key: str):
         from google import genai  # imported lazily so tests never need a key
+        from google.genai import types
 
         self._genai = genai
-        self._client = genai.Client(api_key=api_key)
+        self._client = genai.Client(api_key=api_key,
+                                    http_options=types.HttpOptions(timeout=int(REQUEST_TIMEOUT_S * 1000)))
 
     @staticmethod
     def _kind(exc: Exception) -> str:
