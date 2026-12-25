@@ -1,15 +1,14 @@
 """FastAPI server for the web UI (D59). Same Pipeline, auth, sessions and privacy code as the Streamlit app;
 this file only adds HTTP. Run:  uv run uvicorn app.web.server:app --port 8000
 
-One Pipeline is shared by every login. Turns run one at a time under a lock, and the pipeline's clock is set to
-the caller's own app clock for that turn, so one person's test date never leaks into another's turn. (Fine for a
-demo; a real deployment would run one pipeline per worker with a per-turn clock.)
+One Pipeline is shared by every login. Each turn gets the caller's own app clock, so one person's test date never
+leaks into another's turn, and turns of different people run at the same time (D65). One person's turns run one
+after the other, because the next message builds on the reply before it.
 """
 from __future__ import annotations
 
 import json
 import os
-import threading
 import uuid
 from dataclasses import dataclass
 from datetime import date
@@ -30,7 +29,7 @@ from app.memory import sessions as sess
 from app.pipeline import Pipeline
 
 from . import insights, views
-from .sessions import COOKIE, SessionStore, WebSession
+from .sessions import COOKIE, SessionStore, UserLocks, WebSession
 
 STATIC = Path(__file__).parent / "static"
 COUNTRIES = ("IN", "US", "GB", "OTHER")
@@ -45,7 +44,7 @@ class Services:
     db_path: str
     pipeline: Pipeline
     store: SessionStore
-    turn_lock: threading.Lock
+    turn_locks: UserLocks
 
     def conn(self):
         return db.connect(self.db_path)
@@ -90,7 +89,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         seed.seed_demo(conn, llm, "fixture", Clock())
     conn.close()
     svc = Services(s, llm, path, Pipeline(s, llm, Clock(s.app_today_override or None), db_path=path),
-                   SessionStore(s.app_today_override or None), threading.Lock())
+                   SessionStore(s.app_today_override or None), UserLocks())
 
     api = FastAPI(title="BA coaching assistant", docs_url=None, redoc_url=None)
 
@@ -209,13 +208,12 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
             raise HTTPException(400, "Empty message.")
         c = svc.conn()
         try:
-            with svc.turn_lock:
-                svc.pipeline.clock = ws.clock
+            with svc.turn_locks.of(ws.user_id):
                 now = ws.clock.now().isoformat(timespec="seconds")
                 try:
                     turn = svc.pipeline.handle_turn(c, ws.user_id, text, body.client_turn_id or str(uuid.uuid4()),
                                                     force_new_session=ws.force_new,
-                                                    user_confirmed_safe=ws.confirmed_safe)
+                                                    user_confirmed_safe=ws.confirmed_safe, clock=ws.clock)
                     reply = {"role": "assistant", "text": turn.reply_text, "rendered": turn.segments,
                              "created_at": now, "route": turn.route}
                 except Exception as e:      # noqa: BLE001  any failure still shows the crisis contacts
@@ -297,7 +295,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
             raise HTTPException(400, "Type your username to confirm.")
         c = svc.conn()
         try:
-            with svc.turn_lock:              # never while one of this user's turns is being written
+            with svc.turn_locks.of(ws.user_id):              # never while one of this user's turns is being written
                 privacy.delete_user_data(c, ws.user_id, ws.clock, svc.settings.log_hmac_salt)
         finally:
             c.close()

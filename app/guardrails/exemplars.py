@@ -20,6 +20,7 @@ tuned on dev only.
 from __future__ import annotations
 
 import sqlite3
+import threading
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Optional
 
@@ -70,25 +71,30 @@ class ExemplarIndex:
         self.negatives: list[dict] = list(cfg["hard_negatives"])
         self._pos: np.ndarray | None = None
         self._neg: np.ndarray | None = None
+        self._building = threading.Lock()
 
     @property
     def texts(self) -> list[str]:
         return [e["text"] for e in self.positives] + [e["text"] for e in self.negatives]
 
-    def build(self) -> None:
-        """Embed positives and hard negatives together (cached). Called lazily on first use."""
+    def build(self, conn: Optional[sqlite3.Connection] = None) -> None:
+        """Embed positives and hard negatives together (cached). Called lazily on first use. `conn` is the caller's
+        connection: an index that outlives one request must not rely on the connection it was created with."""
         if self._pos is None:
-            m = self.llm.embed(self.texts, task=self.task, conn=self.conn)
-            self._pos, self._neg = m[:len(self.positives)], m[len(self.positives):]
+            with self._building:
+                if self._pos is None:
+                    m = self.llm.embed(self.texts, task=self.task, conn=conn or self.conn)
+                    self._neg = m[len(self.positives):]     # before _pos: other threads test _pos for "ready"
+                    self._pos = m[:len(self.positives)]
 
     def embed_message(self, text: str) -> np.ndarray:
         """Convenience for tests/eval; the pipeline passes the vector it already computed."""
         return self.llm.embed([text], task=self.task, conn=self.conn)[0]
 
     def classify(self, vec: np.ndarray, high_threshold: float | None = None, high_margin: float | None = None,
-                 mid_threshold: float | None = None) -> L1Result:
+                 mid_threshold: float | None = None, conn: Optional[sqlite3.Connection] = None) -> L1Result:
         """Score a message vector. Optional threshold overrides are for tuning sweeps."""
-        self.build()
+        self.build(conn)
         v = np.asarray(vec, dtype=np.float32)
         n = float(np.linalg.norm(v))
         if n == 0 or self._pos is None or self._pos.size == 0:

@@ -228,7 +228,7 @@ def _reply_checker(profile_key, nemo_verdict, sem_result):
             return SimpleNamespace(opinion=nemo_verdict)
 
     class Sem:
-        def assess(self, text):
+        def assess(self, text, conn=None):
             return sem_result
     host = SimpleNamespace(_out_semantic=Sem(), llm=None, _nemo_for=lambda pr, output=False: Nemo())
     ctx = SimpleNamespace(profile=PROFILES[profile_key], conn=None)

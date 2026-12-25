@@ -45,17 +45,18 @@ class SemanticOutputCheck:
     def check(self, reply_text: str) -> OutputCheck:
         return self.assess(reply_text)[0]
 
-    def assess(self, reply_text: str) -> tuple[OutputCheck, float | None, str]:
+    def assess(self, reply_text: str, conn=None) -> tuple[OutputCheck, float | None, str]:
         """(verdict, best margin over the sentences, kind of the closest unsafe exemplar). margin is None when
-        nothing could be scored (no sentence, or the embedding failed: fail open)."""
+        nothing could be scored (no sentence, or the embedding failed: fail open). `conn` is this turn's connection."""
+        conn = conn or self.index.conn
         sents = sentences(reply_text)
         if not sents:
             return OutputCheck(True), None, ""
         try:
-            vecs = self.llm.embed(sents, task=self.index.task, conn=self.index.conn)
+            vecs = self.llm.embed(sents, task=self.index.task, conn=conn)
             best: tuple[float, float, str] | None = None
             for v in vecs:
-                r = self.index.classify(v)
+                r = self.index.classify(v, conn=conn)
                 if r.band == "high":
                     return (OutputCheck(False, f"semantic_{r.kind}:{r.matched_id}", _ROUTE.get(r.kind, "fail_safe")),
                             r.margin, r.kind)

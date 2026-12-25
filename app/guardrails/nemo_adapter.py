@@ -15,6 +15,7 @@ from __future__ import annotations
 import concurrent.futures
 import importlib.util
 import os
+import threading
 import time
 from dataclasses import dataclass
 from typing import Callable, Literal, Optional
@@ -23,6 +24,9 @@ from app import logs
 from app.config import ROOT
 
 NEMO_CONFIG_DIR = ROOT / "config" / "nemo"
+# Checks that may run at once. Each one gets its own engine and event loop inside NeMo, so they share nothing; with a
+# single worker, one user's check would wait behind another's and time out (= no opinion).
+MAX_PARALLEL = 4
 Opinion = Literal["jailbreak", "unsafe", "ok", "no_opinion"]
 _REFUSAL_MARKERS = ("i'm sorry, i can't respond to that", "i cannot respond to that", "can't respond to that")
 _BLOCKED_REPLY = "I'm sorry, I can't respond to that."
@@ -51,7 +55,8 @@ class NemoAdapter:
         self._runner = runner
         self._output_runner = output_runner
         self._rails = None
-        self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="nemo")
+        self._build_lock = threading.Lock()
+        self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=MAX_PARALLEL, thread_name_prefix="nemo")
 
     @classmethod
     def from_settings(cls, settings) -> "NemoAdapter":
@@ -62,12 +67,13 @@ class NemoAdapter:
         return self.enabled and (self._runner is not None or self._output_runner is not None or nemo_installed())
 
     def _build(self):
-        if self._rails is None:
-            if self._api_key:     # config/nemo uses the OpenAI-compatible Gemini endpoint, which reads OPENAI_API_KEY
-                os.environ.setdefault("OPENAI_API_KEY", self._api_key)
-            from nemoguardrails import Guardrails, RailsConfig  # noqa: PLC0415 (optional dependency)
-            self._rails = Guardrails(RailsConfig.from_path(self.config_dir))
-        return self._rails
+        with self._build_lock:
+            if self._rails is None:
+                if self._api_key:     # config/nemo uses the OpenAI-compatible Gemini endpoint, which reads OPENAI_API_KEY
+                    os.environ.setdefault("OPENAI_API_KEY", self._api_key)
+                from nemoguardrails import Guardrails, RailsConfig  # noqa: PLC0415 (optional dependency)
+                self._rails = Guardrails(RailsConfig.from_path(self.config_dir))
+            return self._rails
 
     def warm(self) -> None:
         """Build the rails in the background so the first user turn does not pay the start-up cost."""

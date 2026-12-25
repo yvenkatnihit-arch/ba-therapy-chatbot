@@ -175,6 +175,11 @@ def render_route(route: str, country: str | None = None) -> str:
     return text
 
 
+def has_contacts(route: str) -> bool:
+    """True when this route's template already lists the crisis contacts (no extra footer needed)."""
+    return "{contacts}" in _TEMPLATES[route]
+
+
 TEMPLATE_VARIANTS = ("fail_safe_blocked",)       # extra wordings of a route (D55), not routes of their own
 
 

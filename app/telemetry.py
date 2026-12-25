@@ -14,7 +14,7 @@ def start_run(conn: sqlite3.Connection, run_id: str, user_id: int, session_id: i
     return time.time()
 
 
-def finish_run(conn: sqlite3.Connection, run_id: str, t0: float, *, route: str, degraded: bool = False,
+def finish_run(conn: sqlite3.Connection, run_id: str, t0: float, *, route: str | None, degraded: bool = False,
                error_type: str | None = None, embed_calls: int = 0, prompt_version: str | None = None) -> None:
     agg = conn.execute(
         "SELECT count(*) n, coalesce(sum(tokens_in),0) ti, coalesce(sum(tokens_out),0) tout,"

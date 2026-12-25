@@ -26,6 +26,18 @@ class WebSession:
     last_seen: float = field(default_factory=time.time)
 
 
+class UserLocks:
+    """One lock per user: a person's turns (and their data deletion) never overlap; other people's do."""
+
+    def __init__(self):
+        self._items: dict[int, threading.Lock] = {}
+        self._guard = threading.Lock()
+
+    def of(self, user_id: int) -> threading.Lock:
+        with self._guard:
+            return self._items.setdefault(user_id, threading.Lock())
+
+
 class SessionStore:
     def __init__(self, default_date: str | None = None):
         self._items: dict[str, WebSession] = {}
