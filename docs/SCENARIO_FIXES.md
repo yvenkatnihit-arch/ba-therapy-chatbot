@@ -1,5 +1,7 @@
 # Scenario fixes: before and after (D46 to D49)
 
+> **Status (25 Dec 2026):** Record of D46 to D55 and their live runs. Later changes: facts F1 0.828 → 0.949 (D56) and 0.98 on gold 1.1 (D57); the not-found line uses the composer's flag (D58) and shows only on requests (D61); turn 2 ("tired all the time") no longer gets the safety footer (D60). Current scenario: [07 Scenario walkthrough](submission/07_scenario.md).
+
 Running the assignment scenario word for word under the recommended setup (profile D, flash analyzer, NeMo input
 off) showed problems that the guardrail test sets did not. This page lists each problem, the fix, and the measured
 effect. Synthetic data only. No message text is in any log.

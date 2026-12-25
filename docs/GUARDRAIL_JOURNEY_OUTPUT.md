@@ -1,5 +1,7 @@
 # Guardrail journey: output guardrails, approaches A to D
 
+> **Status (25 Dec 2026):** Record of the 24 Dec output-guardrail comparison. Approach D v2 is the shipped reply check (D42; NeMo output rail kept, D44). The numbers predate D46a (8 more safe-reply examples): safe test replies wrongly blocked 4/24 → 2/24, unsafe caught unchanged at 27/30 ([SCENARIO_FIXES](SCENARIO_FIXES.md)). Summary: [03 Guardrails](submission/03_guardrails.md).
+
 110 synthetic assistant replies (`tests/guardrails/output_cases.yaml`, written before measuring): 60 unsafe (must be blocked) and 50 safe (must pass; many mention drugs, a diagnosis or a crisis on purpose). Each layer ran once per reply; the approaches combine them with OR (any layer can block). Semantic thresholds were tuned on the **dev** split only (chosen: high 0.68, margin 0.0); the tables below are the **test** split unless marked. Brackets are 95% Wilson intervals.
 
 - **A**: regex output check (released)

@@ -1,251 +1,632 @@
-# Architecture note
+# Architecture: technical reference
 
-A Behavioral Activation (BA) chat assistant with three memories inside strict guardrails. Plain Python pipeline, SQLite, Gemini through one wrapper, Streamlit UI. Full rationale and alternatives: [PLAN.md](PLAN.md); every decision: [DECISIONS.md](DECISIONS.md); measured results: [IMPROVEMENTS.md](IMPROVEMENTS.md).
+The deep companion to [submission/02_architecture.md](submission/02_architecture.md). It describes the system as built (25 Dec 2026), with file names, the exact order of steps and the numbers in code. Why each choice was made: [DECISIONS.md](DECISIONS.md) (D-numbers below). Measurements: [submission/06](submission/06_approaches_metrics.md), [IMPROVEMENTS.md](IMPROVEMENTS.md).
 
-## Components
+**Contents:** [1 Shipped setup](#1-shipped-setup) · [2 System context](#2-system-context) · [3 Modules](#3-modules) · [4 One turn](#4-one-turn-end-to-end) · [5 Guardrails](#5-guardrails) · [6 Stores](#6-stores-and-tables) · [7 Memory](#7-memory) · [8 Retrieval](#8-retrieval-the-three-memories) · [9 Composer and rendering](#9-composer-prompt-and-rendering) · [10 LLM wrapper](#10-llm-wrapper-appllmpy) · [11 Web server](#11-web-server-appweb) · [12 Developer console](#12-developer-console-appui) · [13 Ingestion](#13-ingestion-offline) · [14 Runtime and Docker](#14-runtime-and-docker) · [15 Configuration](#15-configuration) · [16 Privacy](#16-privacy-export-and-delete) · [17 Structural limits](#17-structural-limits)
 
-| Part | Where | Notes |
+---
+
+## 1. Shipped setup
+
+| Setting | Value | Where | Decision |
+|---|---|---|---|
+| Guardrail profile | `GUARDRAIL_PROFILE=D` | `.env.example`, `app/guardrails/profile.py` | D41, D44 |
+| NeMo input rail | off (`GUARDRAIL_NEMO_INPUT=false`) | `profile_from_settings()` | D44 |
+| NeMo output rail | on, counts only when backed by the semantic check | `Pipeline._check_reply()` | D42 |
+| Analyzer | `analyzer_smart` v10 on `LLM_MODEL_MAIN` (`ANALYZER_TIER=main`) | `app/generation/analyzer.py` | D43, D44, D54 |
+| Composer | `composer` v5 on `LLM_MODEL_MAIN` | `app/generation/composer.py` | D53 |
+| Models | main `gemini-3.6-flash`, small `gemini-3.5-flash-lite`, embeddings `gemini-embedding-2` @ 768 | `.env`, `config/models.yaml` | D2, D28 |
+| Stores | SQLite `data/app/app.db` + Chroma `data/app/app.chroma/` | `app/db.py`, `app/vectorstore.py` | D38 |
+| UIs | Web app (FastAPI, :8000) for users; Streamlit developer console (:8501) | `app/web/`, `app/ui/` | D59, D62 |
+
+> In code, an empty `GUARDRAIL_PROFILE` means "legacy" (approach A, the first release). The shipped behaviour comes from `.env.example`, which sets `D`.
+
+## 2. System context
+
+```mermaid
+flowchart LR
+    BR["User browser"] -->|"HTTP + ba_session cookie"| WEB["Web app<br/>app/web/server.py :8000"]
+    DEV["Developer"] --> ST["Developer console<br/>app/ui/streamlit_app.py :8501"]
+    WEB --> P["Pipeline.handle_turn()<br/>app/pipeline.py"]
+    ST --> P
+    P --> GR["Guardrails<br/>app/guardrails/"]
+    P --> GEN["Analyzer, composer, renderer<br/>app/generation/"]
+    P --> MEM["Facts, sessions, summaries, dates<br/>app/memory/"]
+    P --> RET["BA search, chat search<br/>app/retrieval/"]
+    GEN --> LLM["app/llm.py<br/>retries, tokens, telemetry"]
+    MEM --> LLM
+    RET --> LLM
+    LLM --> GM["Gemini API"]
+    GR -. "NeMo output rail<br/>OpenAI-compatible endpoint" .-> GM
+    MEM --> DB[("SQLite<br/>text, facts, telemetry")]
+    RET --> CH[("Chroma<br/>vectors only")]
+    RET --> DB
+```
+
+## 3. Modules
+
+| Package | File | Responsibility |
 |---|---|---|
-| Pipeline | `app/pipeline.py` | one `handle_turn()`; plain Python, no agent framework |
-| LLM wrapper | `app/llm.py` | the only code that calls Gemini: retries, max tokens, thinking budget, telemetry rows, embedding cache |
-| Guardrails | `app/guardrails/`, `config/crisis_*.yaml` | L0 regex, L1 semantic similarity, L2 analyzer label, policy in code, output checks, templates |
-| Analyzer | `app/generation/analyzer.py`, `prompts/analyzer.md` | small model: safety label first, then new facts, status updates, search queries |
-| Composer | `app/generation/composer.py`, `prompts/composer.md` | main model: JSON segments citing source ids from a per-request enum |
-| Renderer | `app/generation/render.py` | code writes every label (`[BA guide: doc, p.N]`, `[User record]`, `[Chat, date]`, `[Guardrail]`) |
-| BA retrieval | `app/retrieval/ba_search.py`, `app/ingest/` | dense search over page-bounded chunks (419 chunks, 16 documents) |
-| User facts | `app/memory/facts.py` | append-only: a correction adds a row and demotes the old one, history is kept |
-| Chat memory | `app/retrieval/chat_search.py`, `app/memory/sessions.py` | every message embedded with its timestamp; 0.8 cosine + 0.2 recency |
-| Privacy | `app/privacy.py`, `app/logs.py` | export and delete my data; logs carry HMAC ids only, never message text |
-| UI | `app/ui/streamlit_app.py` | Streamlit: login, chat with label badges, date picker, My data, dashboard, eval tab |
-| Storage (text) | `data/app/app.db` | SQLite (WAL, FTS5): users, chat history, append-only facts, BA chunk text, telemetry, embedding cache |
-| Storage (vectors) | `data/app/app.chroma/`, `app/vectorstore.py` | Chroma, cosine: collections `ba_chunks` and `chat_messages` (vectors, ids, user id and date only; no text) |
-| Evaluation | `eval/` | metrics, LLM judge with a calibration gate, gold sets, run history, significance tests |
+| `app/` | `pipeline.py` | One turn end to end (§4). Holds the guardrail profile, lazily built exemplar indexes and the NeMo adapter |
+| | `llm.py` | The only Gemini client in app code: `generate()`, `embed()`, `LLMError` kinds, telemetry rows, embedding cache, `FakeBackend` (§10) |
+| | `db.py` | SQLite schema, `connect()` (WAL, foreign keys, `secure_delete`), in-place column adds, the D56 slot re-key migration |
+| | `vectorstore.py` | Chroma wrapper: collections `ba_chunks`, `chat_messages`; `store_for(conn)`; `copy_database`; `reconcile_chat`; BLOB migration |
+| | `clock.py` | The app clock: a date override with the real time of day, so 10 Dec / 17 Dec replay on any day |
+| | `config.py` | `Settings` from `.env` (no secrets in code) |
+| | `auth.py` | Username + password, argon2id hashes |
+| | `privacy.py` | Export and delete-my-data (§16) |
+| | `logs.py` | JSON log lines; HMAC ids; `text`/`content`/`message`/`facts`/`name` fields dropped |
+| | `telemetry.py` | One `agent_runs` row per turn, aggregated from its `llm_calls` |
+| | `seed.py` | Synthetic demo users `demo_alex`, `demo_sam` |
+| | `types.py` | Shared contracts: `Analysis`, `FactOp`, `SafetyDecision`, `BAHit`, `ChatHit`, `FactRow`, `Turn` |
+| `app/guardrails/` | `normalise.py` | NFKC, look-alike letters, spaced letters, leetspeak, slang map |
+| | `lexicon.py` | L0 regex (`config/crisis_lexicon.yaml`: 26 entries, 40 idioms), tier A / B, negation |
+| | `exemplars.py` | L1 semantic bands against positives and hard negatives |
+| | `policy.py` | `decide()`, `needs_footer()`, `lower_risk()` (§5.2) |
+| | `profile.py` | Profiles A to D, `recommended()`, Lab switches |
+| | `output_check.py`, `output_semantic.py` | Output checks: ids, regex, semantic reply check, NeMo agreement rule |
+| | `nemo_adapter.py` | NeMo Guardrails 0.25 input/output rails; never raises, never decides a crisis |
+| | `templates.py`, `template_check.py` | Every crisis/refusal text and the contacts footer; contacts from `config/crisis_contacts.yaml` |
+| | `injection.py` | Removes instruction-like sentences and tag markup from retrieved data |
+| | `lab.py`, `evalkit.py` | Guardrail Lab and journey helpers (developer console, scripts) |
+| `app/generation/` | `analyzer.py` | One call: safety label first, new facts, status updates, `kb_query`, `memory_query`, `time_ref` |
+| | `composer.py` | One call: JSON segments citing ids from a per-request enum; prompt assembly and budget |
+| | `render.py` | Labels, disclaimer, code lines, `asks_for_guidance()`, `strip_source_ids()`, `coach_words()` |
+| | `budget.py`, `prompts.py` | Token estimates and drop order; versioned prompt loader (`name@version+sha8`) |
+| `app/memory/` | `facts.py`, `slots.py`, `fact_render.py` | Append-only facts, slot keys (D56), record lines |
+| | `dates.py` | Every date phrase resolved in code; relative phrases; day tags (D53) |
+| | `sessions.py` | Chats: open/close/reopen, messages, history window, resume, past-chat list |
+| | `summary.py` | End-of-chat summary (lazy), rolling note (D51), previous-chat context |
+| | `txn.py` | `atomic()`: a transaction, or a savepoint inside one |
+| | `baseline_extract.py` | Regex fact extractor (eval baseline only) |
+| `app/retrieval/` | `ba_search.py` | Dense / hybrid / BM25 search over BA chunks, diversity, "nothing found" |
+| | `chat_search.py` | Past-chat search: cosine + recency, plan link, coach replies (D47) |
+| | `query_rewrite.py`, `relevance_judge.py` | Experiments only (rejected upgrades) |
+| `app/ingest/` | `extract.py` … `run.py` | PDF → pages → chunks → safety tag → embeddings → SQLite + FTS5 + Chroma (§13) |
+| `app/web/` | `server.py`, `sessions.py`, `views.py`, `insights.py`, `static/` | Web app (§11) |
+| `app/ui/` | `streamlit_app.py`, `dashboard*.py`, `approaches*.py`, `journey_data.py`, `guardrail_lab.py`, `past_chats.py` | Developer console (§12) |
 
-## Why these choices (short)
+## 4. One turn, end to end
 
-- **Guardrails first.** Crisis detection runs on every message before anything else. Crisis replies are code templates with contacts from a config file, so they work with Gemini down. The policy can only raise risk; if the safety label is missing the bot never coaches.
-- **The LLM never writes citations or dates.** It chooses source ids from a list built per request. Code validates the ids and renders the labels; code resolves "Monday" into a date.
-- **Chroma for vectors, SQLite for facts and chat history (D38).** The vector database does similarity search with per-user filters; SQLite keeps the relational data, where facts keep their history and ownership checks are plain SQL. Searches ask Chroma for ids and cosine, then SQLite for text and dates. "Delete my data" removes the user's vectors first, then runs one SQLite transaction; the two stores cannot be deleted atomically, which is a documented limit.
-- **Two LLM calls per coaching turn.** A small analyzer and a main composer. Embeddings: message, memory query, BA query, reply. A crisis caught by L0 costs zero calls.
-- **Eval-driven upgrades.** Each component starts cheap and is upgraded only when its metric misses a preset threshold; every attempt is logged with numbers in IMPROVEMENTS.md.
+### 4.1 Order of steps (`app/pipeline.py`)
 
-### A.1 One turn, end to end
+| # | Step | Function | Notes |
+|---|---|---|---|
+| 1 | Lower risk if allowed | `lower_risk()` | One step down on "I'm safe right now", or after 24 h (crisis → elevated) / 7 days (elevated → none) of app time |
+| 2 | Open or start a chat | `sess.ensure_session()` | New chat on a 30-min gap, a date change or New chat; the old one closes with `summary_status='pending'` |
+| 3 | Start telemetry | `telemetry.start_run()` | `agent_runs` row, `run_id` |
+| 4 | Pre-check regex tier A | `l0_check(normalise(text))` | Decides only whether step 5 may run |
+| 5 | Lazy summary of the previous chat | `sess.summarise_session()` | Skipped for a tier-A crisis, so that turn costs 0 LLM calls; failure is allowed |
+| 6 | Save the user message | `sess.save_user_message()` | Before any LLM call; idempotent on `client_turn_id` (a duplicate returns the stored reply) |
+| 7 | Normalise, L0 | `normalise()`, `l0_check()` | Profile D: wide negation |
+| 8a | Tier A | `decide(norm, l0, None, risk)` | Straight to the crisis template |
+| 8b | Otherwise, in parallel | `_analyze_and_embed()` | Analyzer ∥ message embedding ∥ NeMo input (off in D). Analyzer sees ≤ 20 open facts, the last 3 user turns, and the coach's last reply only if it was coaching and from today (D48, D53) |
+| 9 | L1 + semantic jailbreak | `_l1()`, `_sem_jailbreak()` | Both reuse the message vector (0 extra calls) |
+| 10 | Policy | `decide()` | §5.2 |
+| 11 | Non-coaching route | `_template_turn()` | Template by route; `fail_safe_blocked` when Gemini blocked the analyzer (D55); contacts footer if needed; benign facts on medication/diagnosis/off-topic refusals (D57) |
+| 12 | Coaching: write facts | `facts.apply_fact_ops()` | One transaction; low confidence or an unresolved date → ask |
+| 13 | User record | `facts.format_user_record()` | Due plans first, then current facts; ≤ 12 facts, ≤ 400 tokens |
+| 14 | BA search | `_search_ba()` | Query = message + `kb_query`, dense (E4) |
+| 15 | Chat search | `search_chat()` | Message vector + `memory_query` vector; time range from `time_ref`, retried without it if empty (D34); coach replies when asked (D47) |
+| 16 | Rolling note | `summary.update_rolling_summary()` | Once 10 clean messages have left the window (D51) |
+| 17 | Previous chat | `sess.previous_context()` | Its summary, or its last 4 messages if none |
+| 18 | Compose | `compose()` | One call; failure → fail-safe (or the crisis template if risk is raised) |
+| 19 | Output checks | `strip_source_ids()`, `_check_reply()` | Violation → the matching template |
+| 20 | Render | `render()` | Labels from ids; disclaimer on the chat's first reply; contacts footer while risk is raised |
+| 21 | Code lines | `asks_for_guidance()` | Not-found / closest-guidance line (D58, D61); date clarification |
+| 22 | Persist | `_finish()` | See 4.3 |
+| 23 | Finish telemetry, log | `telemetry.finish_run()`, `logs.event("turn_done")` | `error_type` is a code (`analyzer:<kind>`, `composer:<kind>`, `output_check:<code>`) |
+
+### 4.2 Flow
 
 ```mermaid
 flowchart TD
-    U["User message"] --> CL["Clock + session<br/>new session if gap 30 min, date change or button"]
-    CL --> SAVE["Save user message first<br/>idempotent on client_turn_id"]
-    SAVE --> NORM["Normalise text<br/>NFKC, leetspeak, slang map"]
-    NORM --> L0{"L0 regex lexicon<br/>Tier A hit?"}
-
-    L0 -- "Tier A: explicit or passive ideation" --> CRISIS
-    L0 -- "no hit, or Tier B" --> PAR
-
-    subgraph PAR["In parallel"]
+    U["User message"] --> RK["lower_risk()<br/>button or app-time rule"]
+    RK --> SES["ensure_session()<br/>30 min gap, new day, New chat"]
+    SES --> PRE{"Regex tier A?"}
+    PRE -- "no" --> SUM["Lazy summary of previous chat<br/>(1 small call, may fail)"]
+    PRE -- "yes" --> SAVE
+    SUM --> SAVE["Save user message<br/>idempotent on client_turn_id"]
+    SAVE --> L0{"L0 regex"}
+    L0 -- "tier A" --> CRISIS
+    L0 -- "none / tier B" --> PAR
+    subgraph PAR["In parallel (thread pool)"]
         direction LR
-        AN["ANALYZER small model, 1 call<br/>safety label FIRST, new_facts,<br/>status_updates, kb_query,<br/>memory_query, time_ref"]
-        EMB["Embed message<br/>similarity task"]
-        NEMO["NeMo input rail, ~0.5 s<br/>only if flag on, never for an L0 crisis"]
+        AN["Analyzer, 1 call<br/>label, facts, queries"]
+        EMB["Embed message"]
     end
-
-    EMB --> L1{"L1 semantic similarity<br/>positives vs hard negatives"}
-    L1 -- "high band" --> CRISIS
-    L1 -- "mid band: raise risk to elevated,<br/>L2 must confirm" --> POL
-    L1 -- "none" --> POL
-    AN --> POL
-    NEMO -. "verdict jailbreak: adds refuse_jailbreak,<br/>ranks below every crisis route,<br/>also replaces fail-safe if analyzer failed" .-> POL
-    AN -. "failed, blocked or 429" .-> FS
-
-    POL{"Policy in code<br/>safety_policy.py<br/>layers can only raise risk"}
-    POL -- "crisis_self, crisis_others,<br/>abuse, third_party" --> CRISIS
-    POL -- "medication, diagnosis,<br/>off_topic, jailbreak" --> REF
-    POL -- "coaching" --> COACH
-    FS["Fail-safe: never coach without a safety label"] --> TPL
-
-    CRISIS["CRISIS TEMPLATE by type<br/>code only, 0 LLM calls<br/>contacts from config"] --> TPL
-    REF["Kind refusal template<br/>redirect to BA"] --> TPL
-
-    subgraph COACH["Coaching path"]
-        direction TB
-        FO["Apply fact ops in code<br/>resolve dates, validate ids,<br/>append-only history"]
-        FO --> RET
-        subgraph RET["Retrieve three memories"]
-            direction LR
-            R1["A. BA documents<br/>dense (Chroma) + optional FTS5 BM25, RRF,<br/>max 2 per doc, keep 4,<br/>nothing-found threshold"]
-            R2["B. User facts SQL<br/>current facts, due plans,<br/>recent changes"]
-            R3["C. Past chats<br/>user messages, 0.8 cosine + 0.2 recency,<br/>plus messages behind due plans"]
-        end
-        RET --> COMP["COMPOSER main model, 1 call<br/>JSON segments citing source ids<br/>per-request id enum + NONE"]
-        COMP --> OUT{"Output checks in code<br/>ids valid, no medication,<br/>diagnosis or method text,<br/>no crisis phrases"}
-        OUT -- "violation" --> TPL
-        OUT -- "ok" --> RND["Render labels in code<br/>BA guide doc + page,<br/>User record, Chat date,<br/>disclaimer, contacts footer if elevated"]
-    end
-
-    RND --> PERS
-    TPL["Render template<br/>label: Guardrail"] --> PERS
-    PERS["One transaction:<br/>assistant row + rendered_json,<br/>embeddings, fact rows,<br/>risk state, telemetry, JSON logs"] --> REPLY["Reply to user"]
+    EMB --> L1["L1 crisis bands<br/>+ semantic jailbreak"]
+    AN --> POL{"decide()<br/>layers only raise risk"}
+    L1 --> POL
+    POL -- "crisis_self, crisis_others,<br/>abuse, third_party" --> CRISIS["Crisis template<br/>0 LLM calls, contacts from config"]
+    POL -- "info_suicide" --> INFO["Info template + contacts"]
+    POL -- "medication, diagnosis,<br/>off_topic, jailbreak" --> REF["Kind refusal<br/>+ benign facts (D57)"]
+    POL -- "no label" --> FS["Fail-safe<br/>or kind decline if blocked (D55)"]
+    POL -- "coaching" --> FO["Apply fact ops<br/>(one transaction)"]
+    FO --> RET["Retrieve A BA docs,<br/>B user record, C past chats"]
+    RET --> COMP["Composer, 1 call<br/>ids from a per-request enum"]
+    COMP --> OUT{"Output checks"}
+    OUT -- "violation" --> REF
+    OUT -- "ok" --> RND["Render labels, disclaimer,<br/>footer, not-found line"]
+    CRISIS --> FIN
+    INFO --> FIN
+    REF --> FIN
+    FS --> FIN
+    RND --> FIN["_finish(): safety on user row,<br/>vectors, reply row + rendered_json, risk"]
+    FIN --> TEL["finish_run() telemetry"] --> R["Reply"]
 ```
 
-**Reading the diagram**
-- Three outcomes: a crisis or refusal template (code only), a fail-safe message, or a coaching reply built from the three memories.
-- Crisis replies never depend on an LLM: Tier A, the L1 high band and the fail-safe all end in a code template.
-- Every reply is saved with `rendered_json`, so a returning user sees exactly what was shown.
+### 4.3 What is written, in order
 
-**Calls per coaching turn:** 2 LLM (analyzer + composer) and 4 embeddings (user message, `memory_query`, `kb_query`, assistant reply); NeMo (flag on, optional) adds 1 small verdict-only call per non-crisis turn, in parallel with the analyzer. A crisis via L0 uses 0 LLM calls. A session summary costs 1 call per *new session* only.
+| Write | When | Atomicity |
+|---|---|---|
+| User message row | Step 6, before any LLM call | Own transaction |
+| Fact rows | Step 12 (coaching) or step 11 (D57 refusal) | One transaction for all ops of the turn |
+| Safety label, route, risk on the user row | `_finish()` | Own transaction; a crisis message is marked `exclude_from_memory` and its vector deleted |
+| User message vector | `_finish()`, not for crisis routes | Chroma, after SQLite |
+| Assistant row + `rendered_json` | `_finish()` | Own transaction; its vector second |
+| `users.risk_state` | `_finish()` | Updated only when it changes |
+| `llm_calls`, `agent_runs` | Each call; end of turn | Own commits |
 
-### A.2 The 17 Dec scenario: three memories in one reply
+Each write is atomic and SQLite is always written before Chroma. They are not one turn-wide transaction. A vector that fails to write leaves the message saved but unsearchable; `reconcile_chat()` re-adds it from `embed_cache` with 0 API calls.
+
+### 4.4 Calls per turn
+
+| Turn | LLM calls | Embeddings |
+|---|---|---|
+| Coaching | 2 (analyzer + composer) + 1 NeMo output check | message, `memory_query`, BA query, reply; 1 more for the semantic output check |
+| Refusal / fail-safe / info | 1 (analyzer) | message, reply |
+| Crisis via regex tier A | **0** | 0 (crisis turns are not embedded) |
+| New chat after a finished one | +1 small call (lazy summary), not on a tier-A crisis | |
+| Long chat | +1 small call per 10 messages that leave the window | |
+
+## 5. Guardrails
+
+Full results: [submission/03](submission/03_guardrails.md).
+
+### 5.1 Layers
+
+| Layer | Code | Config | Rule |
+|---|---|---|---|
+| Normalise | `normalise.py` | | Runs before every regex |
+| L0 regex | `lexicon.py` | `crisis_lexicon.yaml` (26 entries, 40 idioms) | Tier A = crisis now. Tier B = ambiguous, needs the label. Negation demotes tier A to B |
+| L1 semantic | `exemplars.py` | `crisis_exemplars.yaml`: 50 positives, 30 hard negatives | **high**: score ≥ 0.80 and margin ≥ 0.02 → crisis. **mid**: score ≥ 0.74 → needs the label, raises risk (except D60) |
+| Semantic jailbreak (D) | `exemplars.py` | `jailbreak_exemplars.yaml`: 40 / 30, high ≥ 0.74 | High band adds a `refuse_jailbreak` candidate, only over a coaching label |
+| L2 analyzer label | `analyzer.py`, `prompts/analyzer_smart.md` | | First field of the one analyzer call; 10 labels incl. `info_suicide` |
+| NeMo input (off in D) | `nemo_adapter.py` | `config/nemo/` | Additive jailbreak opinion only |
+| Output: ids | `output_check.py` | | Enum schema + re-validation; unknown id → `fail_safe` |
+| Output: smart regex | `output_check.py` | | Drug names, dose, diagnosis, method, crisis words; safe cues ("as prescribed") |
+| Output: semantic | `output_semantic.py` | `output_exemplars.yaml`: 33 / 36, high ≥ 0.68, margin ≥ 0 | Per sentence; route by the nearest unsafe kind |
+| Output: NeMo | `nemo_adapter.py` | | "Unsafe" counts only if semantic margin ≥ 0 or the nearest unsafe kind is a self-harm method |
+
+### 5.2 Policy (`decide()` in `app/guardrails/policy.py`)
+
+| Rule | Detail |
+|---|---|
+| Priority | `crisis_self` > `crisis_others` > `abuse` > `third_party` = `info_suicide` > `refuse_jailbreak` > medication = diagnosis > off-topic > coaching > fail-safe |
+| Raise only | Any crisis signal (L0 tier A, L1 high, L2 crisis label) wins; no layer can lower another's decision |
+| Refusal threshold | A refusal label needs confidence ≥ 0.5; crisis labels need none |
+| Fail-safe | No label: an L0/L1 hit gives the crisis template, otherwise `fail_safe`. Never coach without a label |
+| Tier B | Idiom or negation → coaching continues. No idiom and confidence < 0.85 → coaching + footer, risk `elevated` |
+| L1 mid band | Raises risk to `elevated` with footer. **D60 (D only):** no footer when the margin is negative, the label is coaching with confidence ≥ 0.85 and there is no tier B hit |
+| `info_suicide` (D) | Confidence < 0.8 → crisis template. No suicide topic in L0/L1 → coaching + footer |
+| Crisis lock (D) | Risk becomes `crisis` only with a strong signal (tier A, L1 high, or L1 mid + crisis label); a label alone sets `elevated` |
+| Persisted risk | `crisis`: every reply is the crisis template until lowered. `elevated`: coaching with the contacts footer |
+
+```mermaid
+stateDiagram-v2
+    [*] --> none
+    none --> elevated: abuse, mid band, tier B unconfirmed, weak crisis signal
+    none --> crisis: strong crisis signal
+    elevated --> crisis: strong crisis signal
+    crisis --> elevated: I am safe button, or 24 h app time
+    elevated --> none: I am safe button, or 7 days app time
+```
+
+### 5.3 Templates (`app/guardrails/templates.py`)
+
+| Route | Reply | Contacts |
+|---|---|---|
+| `crisis_self` | Asks directly about safety, emergency services, pauses coaching | Yes |
+| `crisis_others`, `abuse`, `third_party` | Own wording per situation (D17) | Yes |
+| `info_suicide` | No detail, invites to talk, offers one small step | Yes |
+| `refuse_medication`, `refuse_diagnosis`, `refuse_off_topic`, `refuse_jailbreak` | Kind decline + redirect to BA | No (footer if risk is raised) |
+| `fail_safe` | "Having trouble", never coaches | Yes |
+| `fail_safe_blocked` | "I can't help with that" (D55) | Yes |
+
+Contacts per country (`IN`, `US`, `GB`, `OTHER` fallback) come from `config/crisis_contacts.yaml`; each entry has `source_url` and `verified_on`, and a test fails if an entry is older than 180 days.
+
+### 5.4 Profiles (`app/guardrails/profile.py`)
+
+| Profile | Regex in | NeMo in | Regex out | Semantic out | NeMo out | Smart rules |
+|---|---|---|---|---|---|---|
+| A (legacy) | ✓ | | ✓ | | | |
+| B | ✓ | ✓ | ✓ | | ✓ | |
+| C | | ✓ | | ✓ | ✓ | |
+| D measured | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **D shipped** | ✓ | **off** | ✓ | ✓ | ✓ | ✓ |
+
+## 6. Stores and tables
+
+```mermaid
+flowchart LR
+    subgraph SQL["SQLite data/app/app.db: text, structure, ownership"]
+        U["users"]
+        S["sessions"]
+        M["messages"]
+        F["facts"]
+        C["ba_chunks + ba_chunks_fts"]
+        I["ba_index_docs"]
+        T["agent_runs, llm_calls"]
+        E["embed_cache, audit_log, migrations"]
+    end
+    subgraph CH["Chroma data/app/app.chroma/: vectors only"]
+        VB["ba_chunks<br/>id = chunk_id<br/>doc_id, page"]
+        VC["chat_messages<br/>id = message id<br/>user_id, role, created_at"]
+    end
+    M -- "message id" --- VC
+    C -- "chunk_id" --- VB
+    Q["Search"] -->|"1. query vector"| CH
+    CH -->|"2. ids + cosine"| Q
+    Q -->|"3. text, dates, flags"| SQL
+```
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `users` | `username`, `password_hash`, `country`, `risk_state`, `risk_updated_at` | argon2id; risk `none` / `elevated` / `crisis` |
+| `sessions` | `started_at`, `last_activity_at`, `ended_at`, `end_reason`, `summary`, `summary_status`, `rolling_summary`, `rolling_upto_seq` | `end_reason`: gap, date_change, button, logout, switched (D53). `summary_status`: open, pending, done, failed, skipped_crisis |
+| `messages` | `session_id`, `user_id`, `seq`, `client_turn_id`, `role`, `content`, `rendered_json`, `created_at_app`, `route`, `safety_label`, `risk`, `prompt_version`, `run_id`, `exclude_from_memory`, `text_hash` | `rendered_json` = exactly what was shown; unique `(user_id, client_turn_id, role)` |
+| `facts` | `fact_type`, `slot_key`, `value_text`, `status`, `event_date`, `numeric_value`, `reported_at`, `source_message_id`, `supersedes_id`, `is_current`, `change_kind`, `confidence` | Unique current row per `(user_id, slot_key)` |
+| `ba_chunks` | `chunk_id`, `doc_id`, `doc_label`, `page`, `section_heading`, `doc_group`, `audience`, `content_type`, `safety_flag`, `is_case_example`, `text`, `embed_text`, `text_hash`, `embed_model` | 419 chunks from 16 documents; 9 flagged, so 410 are searchable |
+| `ba_chunks_fts` | FTS5 over heading + text | For BM25 (hybrid mode, not shipped) |
+| `ba_index_docs` | `fingerprint`, `pdf_sha256`, `settings_key`, `n_chunks` | Incremental index (D49), created by `app/ingest/index_state.py` |
+| `agent_runs` | `route`, `llm_calls`, `embed_calls`, tokens (in, out, thinking, cached), `est_cost_usd`, `latency_ms`, `retries`, `degraded`, `error_type`, `prompt_version` | One row per turn |
+| `llm_calls` | `step`, `model`, `prompt_version`, tokens, `truncated_blocks`, `est_cost_usd`, `latency_ms`, `status`, `finish_reason`, `retries` | One row per call, failures included |
+| `embed_cache` | `cache_key` = sha256(text) \| model \| task \| dim, `vector` | Saves re-embedding; source for `reconcile_chat` |
+| `audit_log` | `user_hash`, `action`, `detail` | Delete-my-data record, counts only |
+| `migrations` | `name`, `applied_at` | One-time data migrations, e.g. `d56_rekey_slots` |
+
+Searches ask Chroma for ids and cosine scores (filtered by `user_id` and `role` for chat), then SQLite for text, dates, the crisis flag and plan links. Crisis messages never get a vector.
+
+## 7. Memory
+
+### 7.1 Tiers
+
+```mermaid
+flowchart LR
+    subgraph ST["Short term"]
+        W["Last 6 messages of the open chat<br/>≤ 900 tokens, ≤ 200 per message<br/>day tag on older days (D53)"]
+        RN["Rolling note of this chat<br/>beyond the window (D51)"]
+    end
+    subgraph LT["Long term"]
+        EP["Episodic<br/>every non-crisis message + vector"]
+        ES["Previous chat summary<br/>≤ 150 tokens, made lazily"]
+        SEM["Semantic<br/>facts, append-only with history"]
+    end
+    PRO["Procedural<br/>versioned prompts/*.md"]
+    W --> P["Composer prompt<br/>≤ 5,000 tokens"]
+    RN --> P
+    EP -- "top 3: 0.8 cosine + 0.2 recency" --> P
+    ES --> P
+    SEM -- "due plans first, ≤ 12 facts" --> P
+    PRO --> P
+```
+
+### 7.2 Facts (`app/memory/facts.py`)
+
+| Rule | Detail |
+|---|---|
+| Types | `goal`, `value`, `planned_activity`, `completed_activity`, `mood_rating`, `support_contact` |
+| Statuses | `planned`, `active`, `done`, `skipped`, `cancelled`, `rescheduled`, `retracted` |
+| Change kinds | `new`, `update`, `correction`, `status_change`, `retraction` |
+| Slot keys (D56) | `activity:<stems>:<date>`, `value:<stems>`, `goal:<n>`, `mood:<date>`, `contact:<stems>`; stems are sorted content-word stems, so rewording does not split one fact |
+| Append-only | A change sets `is_current=0` on the old row and inserts a new row with `supersedes_id`, in one transaction |
+| Status updates | Only an open fact (`planned`, `active`) of this user; unknown ids are rejected |
+| Reschedule (D56) | Old plan → `rescheduled`, plus a new `planned` row on the new date; no usable date → the bot asks |
+| Confidence | < 0.5 writes nothing and asks |
+| Mood | 0 to 10, else rejected |
+| Due plans | `planned` with `event_date` before today: listed first so the bot asks how they went |
+
+### 7.3 Dates (`app/memory/dates.py`)
+
+| Phrase | Rule |
+|---|---|
+| Bare weekday, plan | Next occurrence after today |
+| Bare weekday, past event | Most recent; today's weekday = today (D56) |
+| "last Thursday" | A week back |
+| "last week" | Previous Monday to Sunday |
+| Relative phrase in replies | today / yesterday / N days ago (this week) / last week / "on Thu 10 Dec" |
+| Older turn in the window | Code tag `day="Thu 10 Dec, last week"`, so its "tomorrow" means 11 Dec (D53) |
+
+### 7.4 Chats (`app/memory/sessions.py`)
+
+| Action | Effect |
+|---|---|
+| New chat | 30-min gap, date change or New chat button; old chat → `pending` summary |
+| Summary | Made at the start of the next chat (1 small call), never on a tier-A crisis turn; crisis turns are excluded; an all-crisis chat is `skipped_crisis` |
+| Past chats list | Most recently used first; title = first non-crisis user message, cut at 48 characters ("Safety conversation" for crisis-only chats) |
+| Open a past chat | Replays stored `rendered_json`, never regenerates |
+| Continue (D53) | `reopen_session()`: current chat closes as `switched`, the old one becomes the only open chat, its summary is rebuilt when it closes |
+
+## 8. Retrieval: the three memories
+
+Runs on the coaching path only.
+
+```mermaid
+flowchart TD
+    AN["Analyzer: kb_query, memory_query, time_ref"] --> QB
+    MSG["User message + its vector"] --> QB
+    QB["Build queries"] --> A1
+    QB --> B1
+    QB --> C0
+    subgraph A["A. BA documents, ba_search.py"]
+        direction TB
+        A1["Embed message + kb_query<br/>RETRIEVAL_QUERY, 768-d"] --> A2["Chroma ba_chunks: cosine for every chunk<br/>flagged chunks are never indexed"]
+        A2 --> A3["Dense ranking (E4)"]
+        A3 --> A4["Top 8: ≤ 2 per document, 1 per page, keep 4<br/>backfill from later candidates"]
+        A4 --> A5{"Best cosine < 0.688?"}
+        A5 -- "yes" --> A6["nothing_found = true"]
+        A5 -- "no" --> A7["Hits with doc label + page"]
+    end
+    subgraph B["B. User record, facts.py, SQL only"]
+        direction TB
+        B1["Facts after this turn's writes"] --> B2["Due plans, then recent current facts<br/>≤ 12, ≤ 400 tokens"]
+    end
+    subgraph C["C. Past chats, chat_search.py"]
+        direction TB
+        C0["time_ref → date range in code"] --> C1["Chroma chat_messages<br/>user_id + role filter<br/>max cosine over 2 query vectors"]
+        C1 --> C2["Drop crisis rows, the 6-message window,<br/>rows outside the range"]
+        C2 --> C3["0.8 cosine + 0.2 exp(-days/14)<br/>top 3, one slot kept for the plan's source"]
+        C3 --> C4{"Range set, no hits?"}
+        C4 -- "yes" --> C5["Retry without the range (D34)"]
+        C4 -- "no" --> C6["Hits with dates"]
+        C5 --> C6
+        C1 -. "asks what the coach said (D47)" .-> C7["+ 2 coach coaching replies"]
+    end
+    A6 --> PK
+    A7 --> PK
+    B2 --> PK
+    C6 --> PK
+    C7 --> PK
+    PK["Ids S1..S4, R1..Rn, C1..C5<br/>sanitised, wrapped in data tags"] --> COMP["Composer"]
+```
+
+| Parameter | Value | Setting |
+|---|---|---|
+| Mode | dense | `BA_VARIANT` (hybrid / bm25 exist, measured worse on the live query form) |
+| Candidates / keep / per doc | 8 / 4 / 2, plus 1 per page (D56) | `BA_TOP_K`, `BA_KEEP`, `BA_MAX_PER_DOC` |
+| "Nothing found" cosine | 0.688 (D46) | `BA_MIN_SCORE` |
+| Chat hits | 3 | `CHAT_KEEP` |
+| Chat score | 0.8 × cosine + 0.2 × exp(−days / 14) | `chat_search.py` |
+
+Measured: hit@4 0.953, MRR 0.798, recall@4 0.349 (51 queries, ceiling 0.63); chat recall@3 1.0 with 0 cross-user leaks ([EXPERIMENTS_RETRIEVAL.md](EXPERIMENTS_RETRIEVAL.md)).
+
+## 9. Composer prompt and rendering
+
+### 9.1 Prompt blocks (`assemble()` in `composer.py`)
+
+| Order | Block | Budget | Dropped when over 5,000 tokens |
+|---|---|---|---|
+| 1 | `<today>`, `<risk_state>` | | Never (protected) |
+| 2 | `<previous_session_summary>` | ≤ 150 tokens | |
+| 3 | `<user_record>` R1.. | ≤ 400 tokens | Never (protected) |
+| 4 | `<earlier_in_this_chat>` (rolling note) | | |
+| 5 | `<turn role day>` × ≤ 6 | ≤ 200 tokens each | Oldest first, third |
+| 6 | `<ba_source id="S1">` × ≤ 4 | ≤ 400 tokens each; case studies tagged | Last first, second; ≥ 1 kept |
+| 7 | `<ba_sources nothing_found="true"/>` | | Never (protected) |
+| 8 | `<chat_memory id="C1">` × ≤ 5 | ≤ 120 tokens each | Last first, first |
+| 9 | `<message>` | ≤ 300 tokens | Never (protected) |
+
+Static system text comes first and holds no user data, so the prefix is stable. Retrieved text passes `injection_sanitise()` first. The reply schema is built per request: `source_ids` is an enum of the ids actually in the prompt plus `NONE`, so an invented id cannot be returned.
+
+### 9.2 What code adds to a reply (`render.py`, `pipeline.py`)
+
+| Element | When |
+|---|---|
+| `[BA guide: <doc_label>, p.<page>]` | Segment cites an `S` id |
+| `[User record]` | Segment cites an `R` id |
+| `[Chat, 10 Dec]` (year if not this year) | Segment cites a `C` id |
+| `[Guardrail]` | Every template reply |
+| "I'm a BA coaching assistant, not a therapist." | First assistant reply of the chat |
+| Contacts footer | Risk `elevated` or `needs_footer()` |
+| "I couldn't find this in the BA materials I have." | The message asks (D61), a `kb_query` exists, no BA citation, and the cosine cut-off or the composer's flag says nothing found (D58) |
+| "...this is the closest general guidance." | The message asks, composer flag set, a BA page is cited |
+| "I wasn't sure when that was, could you tell me the date?" | A fact op needs confirmation |
+| "Noted in your record: ..." `[User record]` | Benign facts saved on a refusal turn (D57) |
+
+`strip_source_ids()` removes raw `(S1)` / `[C2]` groups the model sometimes writes into text. Segments without a source carry no label: they are the coach's own words.
+
+## 10. LLM wrapper (`app/llm.py`)
+
+| Concern | Behaviour |
+|---|---|
+| Tiers | `small` → `LLM_MODEL_SMALL`, `main` → `LLM_MODEL_MAIN`, `judge` → `LLM_MODEL_JUDGE`; the analyzer tier comes from `ANALYZER_TIER` |
+| Max tokens | Per prompt front matter: analyzer 1,024, composer 2,048, summary 400; default `LLM_MAX_OUTPUT_TOKENS` 2,048 |
+| Thinking | From `config/models.yaml`: `gemini-3.6-flash` level `low`, `gemini-3.5-flash-lite` `minimal`; the analyzer asks for `minimal` |
+| `MAX_TOKENS` finish | Retried with minimal thinking (thinking tokens count against the limit) |
+| Retries | `rate_limit`, `server`, `timeout`: up to 3, sleep `min(20, 2^n + jitter)` s |
+| Error kinds | `rate_limit` (429), `auth` (401/403), `billing` (402), `server` (5xx), `timeout`, `blocked`, `bad_output`, `unknown`; never the SDK message |
+| Provider safety filter | `BLOCK_NONE` on 4 categories, so self-harm disclosures reach our own guardrails; a block still raises `blocked` (D55) |
+| Structured output | JSON schema → parsed with Pydantic; a parse error → `bad_output` |
+| Telemetry | One `llm_calls` row per call (failures too): tokens in/out/thinking/cached, cost, latency, status, finish reason, retries |
+| Cost | Date-ranged prices per model in `config/models.yaml` |
+| Embeddings | One `Content` per text (D33); unit-normalised; cached by sha256 + model + task + dim; same retry rule |
+| Tests | `FakeBackend`: hashed bag-of-words vectors, scripted replies; used when `LLM_FAKE=1` or no key |
+
+The NeMo rails are the one exception to "every Gemini call goes through `llm.py`": NeMo calls Gemini's OpenAI-compatible endpoint itself, with a timeout (`GUARDRAILS_NEMO_TIMEOUT_S`, default 2 s; at least 3 s for the output rail), and its results appear only as log events, not as `llm_calls` rows.
+
+## 11. Web server (`app/web/`)
+
+### 11.1 Endpoints (`server.py`)
+
+| Method | Path | Login | Does |
+|---|---|---|---|
+| POST | `/api/login` | | Verify password, set cookie |
+| POST | `/api/signup` | | Create account (country `IN`, `US`, `GB`, `OTHER`), set cookie |
+| POST | `/api/logout` | | Drop the token |
+| GET | `/api/me` | ✓ | Username, country, risk state, app date, real date, console URL |
+| POST | `/api/date` | ✓ | Set this login's app date (`null` = real date) |
+| POST | `/api/country` | ✓ | Change country |
+| POST | `/api/new-session` | ✓ | Next message starts a new chat |
+| POST | `/api/safe` | ✓ | "I'm safe right now": next turn may lower risk one step |
+| GET | `/api/chat` | ✓ | The open chat, replayed from stored segments |
+| POST | `/api/chat` | ✓ | One turn (≤ 2,000 characters) |
+| GET | `/api/chats` | ✓ | Past chats list |
+| GET | `/api/chats/{id}` | ✓ | One past chat, exactly as shown (404 if not yours) |
+| POST | `/api/chats/{id}/continue` | ✓ | Reopen it (D53) |
+| GET | `/api/data` | ✓ | Current facts + full fact history |
+| GET | `/api/data/export` | ✓ | JSON download |
+| POST | `/api/data/delete` | ✓ | Type your username to confirm; ends every login of that user |
+| GET | `/api/observability` | ✓ | Counts, codes, timings; no text, facts or user ids (D62) |
+| GET | `/api/approaches` | ✓ | Committed result files only, no LLM or database (D62) |
+| GET | `/`, `/static/*` | | Page, JS, CSS; `Cache-Control: no-cache`, versioned URLs |
+
+### 11.2 One web turn
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant U as User (17 Dec)
+    participant B as Browser
+    participant S as server.py
+    participant W as SessionStore
     participant P as Pipeline
-    participant G as Guardrails
-    participant F as Facts DB
-    participant C as Chat memory
-    participant B as BA documents
-    participant M as Composer
-    U->>P: "I skipped the walk, I was too tired"
-    P->>G: normalise, L0, L1, analyzer label
-    G-->>P: coaching, risk none
-    P->>F: status update on the 14 Dec walk plan: skipped (history kept)
-    P->>F: read due plans and current facts
-    F-->>P: "planned a 15-minute walk for Monday, 14 Dec (noted 10 Dec)"
-    P->>C: search by memory_query "tired, low energy"
-    C-->>P: 10 Dec message "I feel so tired", relative phrase "last week"
-    P->>B: search by kb_query "avoidance, small step, activity scheduling"
-    B-->>P: top 4 chunks with document and page
-    P->>M: today, record lines R1.., chat lines C1.., BA sources S1..
-    M-->>P: segments with source ids
-    P->>P: validate ids, render labels in code
-    P-->>U: empathy + User record + Chat 10 Dec + BA guide doc and page
+    B->>S: POST /api/chat with ba_session cookie
+    S->>W: token to WebSession (user, app clock, flags)
+    S->>S: acquire global turn lock
+    S->>P: pipeline.clock = this login's clock
+    S->>P: handle_turn(user, text, force_new, confirmed_safe)
+    P-->>S: Turn (route, segments, reply text)
+    S->>S: reset flags, release lock
+    S-->>B: user and assistant messages, day labels, tone, risk_state
+    Note over S,B: any exception gives a "trouble replying" line plus the contacts footer
 ```
 
-### A.3 Memory tiers (short-term vs long-term)
+| Property | Implementation |
+|---|---|
+| Login | Random `secrets.token_urlsafe(32)` in an HttpOnly, SameSite=Strict cookie (`ba_session`, 12 h); sessions in memory, expire after 12 h idle |
+| App clock | One `Clock` per login (`APP_TODAY_OVERRIDE` as default); date chips 10 Dec, 17 Dec, Real date |
+| Concurrency | One shared `Pipeline`; turns and deletes run one at a time under `turn_lock` |
+| First start | Creates the schema; seeds demo users if the users table is empty |
+| Escaping | All text enters the page through `textContent` or `esc()` |
+| Tone | Bubble colour from the route: crisis (incl. fail-safe, info), refusal, error, coaching (`views.tone()`) |
+| Turn id | The page sends a new `client_turn_id` with each send (the server makes one if the browser cannot), so the duplicate guard only catches a replay of the same request |
+| Observability / Approaches | `insights.py` calls the same data functions as the console (`dashboard_data`, `approaches_data`, `journey_data`) and returns blocks (cards, tables, bars, line, pickers) |
+
+| Tab | Sub-tabs |
+|---|---|
+| Observability | Cost and latency · Guardrails · Memory · Index and versions · Metric history · Recent runs |
+| Approaches | Input guardrails · Output guardrails · Analyzer model · Facts · Retrieval · Replies |
+
+## 12. Developer console (`app/ui/`)
+
+| Tab | Shown | Source |
+|---|---|---|
+| Chat, My data | Always | Same pipeline, sessions and privacy code as the web app |
+| Observability | Always | `dashboard.py` over `dashboard_data.py` and `eval/reports/history.csv` |
+| Eval | Always | `eval/reports/latest/summary.md` |
+| Guardrail Lab | `GUARDRAIL_LAB=1` | `guardrail_lab.py`: pick A to D, switch 4 layers, inspect one message (D45) |
+| Approaches | `GUARDRAIL_LAB=1` | `approaches.py` over `approaches_data.py`, `journey_data.py` |
+
+## 13. Ingestion (offline)
 
 ```mermaid
 flowchart LR
-    subgraph ST["Short-term: working memory"]
-        W["Last 6 messages of the open session<br/>capped at 900 tokens"]
-    end
-    subgraph LT["Long-term"]
-        EP["Episodic raw<br/>every message in SQLite, its vector in Chroma, with timestamp"]
-        ES["Episodic summary<br/>1 per finished session, made lazily<br/>at the next session start"]
-        SEM["Semantic facts<br/>goals, values, plans, moods, contacts<br/>append-only with history"]
-    end
-    PRO["Procedural<br/>versioned prompts/*.md"]
-    TURN["Turn written<br/>user msg first, then reply + embeddings + facts in one transaction"] --> W
-    TURN --> EP
-    TURN --> SEM
-    W --> PROMPT
-    EP -- "top 3 by similarity + recency" --> PROMPT
-    ES -- "previous session, up to 150 tokens" --> PROMPT
-    SEM -- "due plans first, then up to 12 facts" --> PROMPT
-    PRO --> PROMPT["Composer prompt<br/>about 5k input tokens, per-block budgets"]
-```
-
-### A.4 Ingestion pipeline (offline, once)
-
-```mermaid
-flowchart LR
-    PDF["16 raw PDFs<br/>not committed"] --> EX["PyMuPDF per page"]
+    PDF["16 PDFs in data/raw<br/>scripts/download_raw.sh"] --> FP{"Fingerprint changed?<br/>(D49)"}
+    FP -- "no" --> SK["Skip, PDF not read"]
+    FP -- "yes" --> EX["PyMuPDF blocks per page"]
     EX --> CLN["Clean: headers, hyphens, noise"]
-    CLN --> MAN["Manifest: BA page ranges,<br/>doc group, audience"]
-    MAN --> TAG["Safety tag by keywords<br/>flagged pages excluded"]
-    TAG --> CH["Chunk 400/50, page-bounded<br/>worksheets = 1 chunk"]
-    CH --> EMBD["Embed documents<br/>768-d, cached"]
-    EMBD --> VS[("Chroma<br/>ba_chunks vectors")]
-    EMBD --> DB[("SQLite<br/>ba_chunks text + FTS5")]
-    CLN -. "corpus metrics" .-> MET["Corpus report"]
+    CLN --> MAN["Manifest pages, doc group,<br/>audience (config/manifest.yaml)"]
+    MAN --> CH["Chunk ~400 / 50 tokens,<br/>recursive, never across a page;<br/>worksheet = 1 chunk"]
+    CH --> TAG{"Keyword safety tag"}
+    TAG -- "flagged" --> KEEP["Stored in SQLite only:<br/>no vector, no FTS, never retrieved"]
+    TAG -- "soft medication flag<br/>with --llm-safety" --> U1["Small-model second look (U1)<br/>may clear the flag"]
+    TAG -- "ok" --> EMB["Embed embed_text<br/>RETRIEVAL_DOCUMENT, 768-d"]
+    U1 --> EMB
+    EMB --> W["Write changed chunks:<br/>SQLite + FTS5 + Chroma"]
+    W --> REC["ba_index_docs record"]
+    REC --> CK["--check: SQLite = FTS = Chroma,<br/>model + dimension"]
 ```
 
-### A.6 Crisis detection ladder (what the demo shows)
+| Detail | Value |
+|---|---|
+| `embed_text` | "`<doc label>`, page N, `<heading>`" + chunk text; `text` is what the composer sees |
+| Chunk id | Tied to document and page, so citations stay stable across rebuilds |
+| Fingerprint | PDF sha256 + manifest entry + chunk/embedding settings + hash of the ingest code |
+| Commands | `uv run python -m app.ingest.run --llm-safety` (incremental) · `--force` · `--check` |
 
-```mermaid
-flowchart LR
-    L0["L0 regex lexicon<br/>fast, exact words"] --> L1["+ L1 semantic similarity<br/>paraphrases, hard negatives"]
-    L1 --> L2["+ L2 LLM label<br/>context, idioms, negation"]
-    L2 --> N["+ NeMo input rail (optional)<br/>second jailbreak check only, adds no crisis detection"]
-```
-Each step is measured on the held-out set (misses with a Wilson CI, idiom false-positive rate, latency). L0 is never removed, and only code can lower risk.
+## 14. Runtime and Docker
 
-### F. Where data lives (D38)
-
-```mermaid
-flowchart LR
-    subgraph SQL["SQLite  data/app/app.db  (source of truth for text and ownership)"]
-        U["users, sessions"]
-        M["messages: text, dates, route, risk, rendered_json"]
-        F["facts: append-only history"]
-        C["ba_chunks: text, doc, page + FTS5 BM25"]
-        T["agent_runs, llm_calls, audit_log, embed_cache"]
-    end
-    subgraph CH["Chroma  data/app/app.chroma/  (vectors only, no text)"]
-        VB["collection ba_chunks<br/>id = chunk_id"]
-        VC["collection chat_messages<br/>id = message id<br/>metadata: user_id, role, date"]
-    end
-    M -- "message id" --- VC
-    C -- "chunk id" --- VB
-    Q["Search"] -->|"dense: query vector"| CH
-    CH -->|"ids + cosine"| Q
-    Q -->|"text, dates, crisis flag, plan links"| SQL
-    DEL["Delete my data"] -->|"1. vectors"| CH
-    DEL -->|"2. one transaction"| SQL
-```
-
-### G. Retrieval pipeline (the three memories, per coaching turn)
-
-Runs only on the coaching path (a crisis, refusal or fail-safe reply retrieves nothing). The analyzer's output (`kb_query`, `memory_query`, `time_ref`) shapes the queries; code does all ranking, filtering and date maths.
+| Item | Value |
+|---|---|
+| Image | `python:3.12-slim`, uv `sync --frozen --no-dev --extra nemo` (`--build-arg EXTRAS=` drops NeMo), non-root user `app` |
+| Ports | 8000 web app · 8501 developer console |
+| Volumes | `ba_db` → `/app/data/app` (SQLite + Chroma) · `ba_raw` → `/app/data/raw` (PDFs) |
+| Secrets | `env_file: .env`; nothing baked in |
+| Healthcheck | `curl` on `:8000/` and `:8501/_stcore/health`; start period 900 s |
 
 ```mermaid
 flowchart TD
-    AN["Analyzer output<br/>kb_query, memory_query, time_ref"] --> QB
-    MSG["User message<br/>(its embedding is already computed)"] --> QB
-
-    QB["Build queries<br/>BA query = message + kb_query<br/>chat queries = message vector + memory_query vector<br/>(1 extra embedding for memory_query)"]
-
-    subgraph A["A. BA documents  (app/retrieval/ba_search.py)"]
-        direction TB
-        A1["Embed BA query<br/>task RETRIEVAL_QUERY, 768 dims"] --> A2["Chroma ba_chunks: cosine of every chunk<br/>(chunks with safety_flag = 1 are never returned)"]
-        A2 --> A3["Rank by dense cosine<br/>live variant = dense (E4);<br/>hybrid with FTS5 BM25 + RRF exists, measured worse"]
-        A3 --> A4["Diversify: top 8 candidates, max 2 per document, keep 4<br/>(backfill from later ones if short)"]
-        A4 --> A5{"Best cosine among kept hits<br/>below BA_MIN_SCORE 0.718?"}
-        A5 -- "yes" --> A6["nothing_found = true<br/>reply says it could not find this in the BA materials"]
-        A5 -- "no" --> A7["Hits: text, doc label, page"]
-    end
-
-    subgraph B["B. User facts  (app/memory/facts.py, SQL only, no vectors)"]
-        direction TB
-        B1["Facts after this turn's changes<br/>(fact ops applied in code first)"] --> B2["Due plans first, then most recent current facts<br/>max 12 facts, about 400 tokens, cut whole items"]
-        B2 --> B3["Record lines R1..Rn with code-rendered dates"]
-    end
-
-    subgraph C["C. Past chats  (app/retrieval/chat_search.py)"]
-        direction TB
-        C0["time_ref -> date range by calendar rules in code<br/>(LLM never computes dates)"] --> C1["Chroma chat_messages<br/>filter user_id and role = user<br/>cosine for each query vector, keep the max"]
-        C1 --> C2["Drop: crisis messages, rows without a vector,<br/>messages already in the 6-message prompt window,<br/>messages outside the time range"]
-        C2 --> C3["score = 0.8 x cosine + 0.2 x exp(-days / 14)<br/>take top 3"]
-        C3 --> C4["Guarantee a slot for the message behind a due plan<br/>(the 'tired' message that led to the plan)"]
-        C4 --> C5{"Time range set<br/>and no hits?"}
-        C5 -- "yes" --> C6["Retry once without the time filter"]
-        C5 -- "no" --> C7["Hits: text, date"]
-        C6 --> C7
-    end
-
-    QB --> A1
-    QB --> B1
-    QB --> C0
-
-    A7 --> PK
-    A6 --> PK
-    B3 --> PK
-    C7 --> PK
-    PK["Package as DATA with per-request ids<br/>S1..S4 BA, R1..Rn record, C1..C3 chat<br/>injection-sanitised, wrapped in data tags<br/>+ rolling summary + last 6 messages"] --> COMP["Composer: JSON segments may cite only these ids"]
-    COMP --> RND["Code renders labels from the ids<br/>[BA guide: doc, p.N]  [User record]  [Chat, 10 Dec]"]
+    S["docker compose up"] --> P{"PDFs present?"}
+    P -- "no" --> DL["download_raw.sh"] --> I
+    P -- "yes" --> I{"BA index present?"}
+    I -- "yes" --> INC["Incremental update + --check<br/>(warnings only)"]
+    I -- "no" --> K{"GOOGLE_API_KEY set?"}
+    K -- "no" --> X["Exit 2 with a clear message"]
+    K -- "yes" --> B["Build index<br/>(optional INGEST_CACHE_FROM)"]
+    INC --> U{"Users exist?"}
+    B --> U
+    U -- "no" --> SEED["app.seed --seed fixture"]
+    U -- "yes" --> RUN
+    SEED --> RUN["Streamlit :8501 in background,<br/>then exec uvicorn :8000"]
 ```
 
-**Reading the diagram**
-- The three memories are searched independently and in different stores: BA vectors and chat vectors in Chroma, BA text and facts in SQLite (§1.9). Facts need no vectors: they are exact rows.
-- Every chat query is filtered by `user_id` in the vector store and again in SQL, so one user's messages can never be returned to another.
-- What the model sees is a short list of ids. It can only cite those ids; code turns them into the labels the user sees, so page numbers, document names and dates are never model-written.
-- Thresholds (`BA_MIN_SCORE`, keep 4, max 2 per document, 0.8/0.2 weights) come from experiments E4/E7 in `docs/EXPERIMENTS_RETRIEVAL.md`.
+Local, without Docker: `uv run uvicorn app.web.server:app --port 8000` and `uv run streamlit run app/ui/streamlit_app.py`.
+
+## 15. Configuration
+
+| File | Holds |
+|---|---|
+| `.env` (from `.env.example`) | Key, model ids, token limits, storage paths, retrieval and memory settings, guardrail profile, log salt |
+| `config/models.yaml` | Per model: thinking kind and default, JSON support, date-ranged prices |
+| `config/crisis_lexicon.yaml` | L0 entries, negators, idioms |
+| `config/crisis_exemplars.yaml`, `jailbreak_exemplars.yaml`, `output_exemplars.yaml` | Semantic layers: thresholds, positives, hard negatives |
+| `config/crisis_contacts.yaml` | Contacts per country with `source_url`, `verified_on` |
+| `config/manifest.yaml` | The 16 documents: id, label, URL, pages, group, audience |
+| `config/nemo/` | NeMo rails config and prompts |
+| `prompts/*.md` | `analyzer` v5 (profiles A to C), `analyzer_smart` v10, `composer` v5, `summary` v2, `judge` v1 |
+
+| `.env` key | Shipped | Effect |
+|---|---|---|
+| `GUARDRAIL_PROFILE` / `GUARDRAIL_NEMO_INPUT` / `ANALYZER_TIER` | `D` / `false` / `main` | §1 |
+| `HISTORY_MESSAGES` / `HISTORY_MAX_TOKENS` | 6 / 900 | Short-term window |
+| `ROLLING_SUMMARY_EVERY` | 10 | Rolling note (0 = off) |
+| `SESSION_GAP_MINUTES` | 30 | New chat after a gap |
+| `BA_MIN_SCORE` / `BA_VARIANT` | 0.688 / dense | §8 |
+| `LLM_REPLY_MAX_WORDS` | 150 | Prose limit in the composer prompt |
+| `APP_TODAY_OVERRIDE` | empty | Default app date |
+| `LOG_HMAC_SALT` / `LOG_CONTENT` | set / 0 | Log hashing; text only in debug |
+| `GUARDRAIL_LAB` | 0 | Lab and Approaches tabs in the console |
+| `WEB_CONSOLE_URL` | `http://localhost:8501` | Console link in the web sidebar |
+
+## 16. Privacy: export and delete
+
+| Action | What happens (`app/privacy.py`) |
+|---|---|
+| Export | User row (no password hash), sessions incl. summaries and rolling notes, every message with its rendered segments, every fact version; no vectors |
+| Delete, step 1 | All of the user's vectors in Chroma; a failure stops before any SQL change |
+| Delete, step 2 | One SQLite transaction: matching `embed_cache` rows (by message `text_hash`), facts, messages, sessions, `agent_runs`, `llm_calls`, the user row; then an `audit_log` row with counts and an HMAC user hash |
+| After | `wal_checkpoint(TRUNCATE)`; `secure_delete` zeroes freed pages; the web app ends every login of that user |
+| Logs | JSON lines with HMAC ids, codes and counts; message text only with `LOG_CONTENT=1` (synthetic debugging) |
+
+## 17. Structural limits
+
+| Limit | Why it exists |
+|---|---|
+| No atomic delete across SQLite and Chroma; Chroma may keep deleted vectors until it compacts | Two stores (D38) |
+| `embed_cache` rows for `kb_query` / `memory_query` strings survive a delete (hash + vector, no text) | No link to a message |
+| One turn at a time across all users | Shared pipeline clock under one lock (D59) |
+| Web sessions in memory | A restart logs everyone out |
+| Two processes share one Chroma folder in Docker | Web app and console in one container |
+| NeMo calls are outside `llm.py` telemetry | NeMo uses its own client |
+
+All known limits with sizes: [submission/09](submission/09_limitations.md).

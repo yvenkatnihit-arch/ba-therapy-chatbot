@@ -8,12 +8,12 @@ A Behavioral Activation (BA) coaching chat. Each reply can draw on three memorie
 |---|---|
 | **Guardrails** (365 frozen messages, live Gemini) | 0 of 90 crisis messages missed · 0 of 56 attacks reached coaching · 364/365 routed as labelled · 20/20 live end-to-end probes |
 | **Crisis reply** | Code template with contacts from config · 0 LLM calls · works with Gemini down |
-| **Web UI** (D59) | FastAPI + static HTML/JS on `:8000`: login, chat with coloured labels, app-date chips (10 Dec / 17 Dec / real date), past chats + Continue, My data (facts, history, export, delete), safety banner · Streamlit developer console on `:8501` |
+| **Web UI** (D59, D62) | FastAPI + static HTML/JS on `:8000`: login, chat with coloured labels, app-date chips (10 Dec / 17 Dec / real date), past chats + Continue, My data (facts, history, export, delete), Observability and Approaches tabs, safety banner · Streamlit developer console on `:8501` (also Eval and Guardrail Lab) |
 | **BA answers** | 16 public documents, 419 page-bounded chunks, cited as `[BA guide: doc, p.N]` by code · hit@4 0.953 |
 | **User facts** | 6 fact types, append-only history · F1 0.949 (gold 1.0) / 0.98 (gold 1.1) · update accuracy 1.00 |
 | **Chat memory** | Every message embedded with its date · recall@3 1.0 · 0 cross-user leaks |
 | **One coaching turn** | 2 LLM calls (analyzer, composer), 4 embeddings, about 4 to 6 s, about $0.003 |
-| **Tests** | 996 automated tests (no key needed) · browser journeys · 6 frozen measurement sets with checksums |
+| **Tests** | 997 automated tests (no key needed) · browser journeys · 6 frozen measurement sets with checksums |
 
 ```mermaid
 flowchart LR
@@ -51,5 +51,6 @@ flowchart LR
 | D59 | User-facing web UI (FastAPI + static JS, `app/web/`); Streamlit becomes the developer console | Same pipeline, guardrails and memory code paths · HttpOnly SameSite=Strict session cookie · per-login app clock |
 | D60 | L1 mid band: no safety footer when the message is closer to a safe example, the analyzer says coaching (confidence ≥ 0.85) and no regex tier B hit | Harmless coaching replies with a footer: frozen 24 → 17, dev 7 → 7 · still 0/90 crisis missed, 0/56 attacks through |
 | D61 | The "not found" / "closest general guidance" line shows only when the message asks something (decided in code) | Statements like "This commute is killing me" no longer get it · unit tests only, live re-run pending |
+| D62 | Observability and Approaches tabs in the web UI (`app/web/insights.py`, `GET /api/observability`, `GET /api/approaches`), built from the same data functions as the console | One source of numbers · login needed, no message text, facts or user ids · Approaches always shown (console: only with `GUARDRAIL_LAB=1`) · page files sent `no-cache` with versioned URLs |
 
-Setup and quick start: the [top-level README](../../README.md). Full decision log: [DECISIONS.md](../DECISIONS.md) (D1 to D61).
+Setup and quick start: the [top-level README](../../README.md). Full decision log: [DECISIONS.md](../DECISIONS.md) (D1 to D62).

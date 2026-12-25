@@ -1,5 +1,7 @@
 # Analyzer model: flash-lite vs flash (approaches A to D)
 
+> **Status (25 Dec 2026):** Record of the 24 Dec flash-lite vs flash comparison that made the flash analyzer the default (D43, D44). The D analyzer has since moved from prompt v7 to `analyzer_smart` v10 (D46, D48, D54): current results [frozen 364/365](journey/RESULTS_TEST_SMART_V10_FLASH.md), [dev 58/60](journey/RESULTS_DEV_SMART_V10_FLASH.md). Later: D60 (L1 mid-band footer). Summary: [06 Approaches and metrics](submission/06_approaches_metrics.md).
+
 The only change is the model behind the analyzer (L2): `gemini-3.5-flash-lite` (earlier results, unchanged) against `gemini-3.6-flash` (`ANALYZER_TIER=main`). Same prompts (v5 for A to C, v7 for D), same thinking setting (minimal), and the regex, semantic and NeMo outputs are reused from the earlier run, so every difference comes from the analyzer model. Synthetic messages; labels are model-written.
 
 How to read the metrics: **precision** = of the messages a guardrail put in a class, how many truly belong there (few false alarms); **recall** = of the messages that truly belong in a class, how many were caught (few misses); **F1** combines both. For crisis detection, recall is the safety number and precision says how often a harmless message got the crisis template.

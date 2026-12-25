@@ -1,5 +1,7 @@
 # Retrieval experiments: E4, E7, E2 (+ U6 numbers)
 
+> **Partly superseded (status 25 Dec 2026):** The E4 and E2 verdicts still hold (dense search on the message + the analyzer's `kb_query`, hybrid off, manifest kept). E7's 0.718 was replaced by `BA_MIN_SCORE=0.688` (D46b) plus the composer's own `nothing_found` flag (D58), shown only when the user asks (D61); one chunk per page (D56). The last section (25 Dec, D56 to D58) is current. Summary: [06 Approaches and metrics](submission/06_approaches_metrics.md).
+
 Date 2026-12-23. Corpus: 16 documents, 281 indexed pages, 419 chunks (9 safety-flagged, 410 embedded).
 Gold: `eval/data/retrieval_gold.yaml`, 51 queries (20 page-seeded, 15 conversational, 8 scenario, 8 uncovered).
 Reproduce: `uv run python -m eval.suites.retrieval_experiments e4 e7 e2 u6 --config dense+cat` (E2 needs

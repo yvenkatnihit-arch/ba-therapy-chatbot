@@ -1,6 +1,6 @@
 # BA Therapy-Support Chatbot: End-to-End Plan
 
-Status: **v3.3 on branch `feature/nemo-guardrails` (not merged; develop is v3.2)** (2026-12-24). v3.3 wires NeMo Guardrails 0.25 as an additive jailbreak input rail, off by default (D39, §6, `docs/NEMO_BEFORE_AFTER.md`). v3.2 changed the storage layout: v3.2 changes the storage layout: vectors move to Chroma, SQLite keeps text, facts and chat history (D38, §1.9). Diagrams in §1; build status is tracked in `docs/NOTES.md`.
+Status: **v4, as shipped for submission** (2026-12-25, branch `feature/web-ui`, PR to `develop`). This file is the plan and its rationale; the system as built is in `docs/architecture.md` and `docs/submission/` (start at `docs/submission/README.md`), and every later decision (D43–D62) is in `docs/DECISIONS.md`. What changed from v3.3 to v4 is listed in §14. Where this plan and the code differ, the code and the decision log win.
 - v1 came from 4 parallel research tracks. v2 followed a red-team review.
 - v3 adds three things from 2 more research tracks:
   - eval-driven baseline→LLM upgrades with an improvement log (§7.6)
@@ -826,30 +826,39 @@ Decision:  KEEP. Reason: users talk in feelings ("can't get off the couch"), the
 ---
 
 ## 9. UI
-- **Built when:** a minimal Streamlit chat on **Day 2** (needed for screenshots); auth, "My data", dashboard and eval pages on Day 3.
+**As built (v4, D59, D62): two UIs on one pipeline.**
+
+| UI | Port | For | Contents |
+|---|---|---|---|
+| Web app (`app/web/`, FastAPI + static HTML/CSS/JS) | 8000 | Users and the demo | Login / create account, Chat with label badges, app-date chips (10 Dec / 17 Dec / real date), past chats + Continue, My data (facts, history, export, delete), Observability, Approaches |
+| Developer console (`app/ui/`, Streamlit) | 8501 | Developers | Chat, My data, Observability, Eval; Guardrail Lab and Approaches with `GUARDRAIL_LAB=1` |
+
 - **Persistent banner:** "BA coaching assistant, not a therapist. In an emergency call 112."
-- **Sidebar:** date picker, new session, country, "I'm safe right now" (shown only in crisis state).
-- **Labels:** shown as badges.
-- **Session state:** no per-user data in `st.cache_*`.
-- **Alternatives:** Gradio is the runner-up; Chainlit is rejected (archived).
+- **Labels:** coloured badges; code renders them, never the model.
+- **Sessions:** web app = HttpOnly SameSite=Strict cookie with a server-side token and a per-login app clock; console = Streamlit session state (no per-user data in `st.cache_*`).
+- **Original plan (v1–v3):** Streamlit only. Replaced for users because it could not show past chats, safety mode and badges the way the scenario needs (user, D59). Gradio was the runner-up; Chainlit rejected (archived).
 
 ---
 
 ## 10. Repo layout and deliverables
+As built (v4):
 ```
-app/        config.py clock.py db.py llm.py auth.py pipeline.py seed.py
-  ingest/     extract.py clean.py chunk.py index.py
-  retrieval/  ba_search.py chat_search.py facts_query.py
-  memory/     facts.py dates.py sessions.py summary.py
-  guardrails/ normalise.py lexicon.py exemplars.py policy.py templates.py output_checks.py nemo_adapter.py
-  ui/         Streamlit pages
-  generation/ prompts.py (loader + version hash) composer.py render.py budget.py
-prompts/    analyzer.md composer.md summary.md judge.md   (front-matter: version, model_tier, max_output_tokens, budgets)
-config/     crisis_contacts.yaml crisis_lexicon.yaml manifest.yaml models.yaml (capabilities + date-ranged prices) nemo/
-eval/       data/ run.py compare.py metrics/ judge.py reports/{history.csv, <run>/} cache.sqlite (gitignored)
-tests/      unit/ guardrails/{dev,heldout}.yaml test_scenario.py test_resume.py test_delete.py test_prompt_snapshot.py
-docs/       PLAN.md DECISIONS.md WORKLOG.md IMPROVEMENTS.md data_inspection.md architecture.md
-scripts/    download_raw (py or sh + .gitattributes)
+app/        config.py clock.py db.py llm.py auth.py pipeline.py privacy.py seed.py telemetry.py logs.py types.py vectorstore.py
+  ingest/     extract.py clean.py chunk.py index.py index_state.py manifest.py safety.py safety_llm.py run.py
+  retrieval/  ba_search.py chat_search.py query_rewrite.py relevance_judge.py
+  memory/     facts.py slots.py fact_render.py dates.py sessions.py summary.py txn.py baseline_extract.py
+  guardrails/ normalise.py lexicon.py exemplars.py injection.py policy.py profile.py templates.py template_check.py
+              output_check.py output_semantic.py nemo_adapter.py lab.py evalkit.py
+  generation/ prompts.py (loader + version hash) analyzer.py composer.py render.py budget.py
+  web/        server.py sessions.py views.py insights.py static/{index.html, app.js, styles.css}   (web app, :8000)
+  ui/         streamlit_app.py dashboard*.py approaches*.py journey_data.py guardrail_lab.py past_chats.py   (console, :8501)
+prompts/    analyzer.md analyzer_smart.md composer.md summary.md judge.md   (front-matter: version, model_tier, max_output_tokens)
+config/     crisis_contacts.yaml crisis_lexicon.yaml crisis_exemplars.yaml jailbreak_exemplars.yaml output_exemplars.yaml
+            manifest.yaml models.yaml (capabilities + date-ranged prices) nemo/
+eval/       data/ (gold + frozen sets, FROZEN.yaml checksums) run.py compare.py metrics/ judge.py reports/{history.csv, <run>/}
+tests/      unit/ guardrails/ e2e/ test_scenario.py test_resume.py test_delete.py test_docker_files.py test_ui_smoke.py
+docs/       submission/ (01-09 + README) PLAN DECISIONS WORKLOG IMPROVEMENTS architecture NOTES experiment records screenshots/
+scripts/    download_raw.sh run_scenario.py run_guardrail_probes.py guardrail_journey.py output_journey.py docker_entrypoint.sh
 CLAUDE.md (project-level, overrides the unrelated parent one), Dockerfile, docker-compose.yml, README.md, .env.example
 ```
 **README contents:**
@@ -928,6 +937,17 @@ CLAUDE.md (project-level, overrides the unrelated parent one), Dockerfile, docke
 - Branch protection on `main` (PR required, CI must pass) if the account plan allows it.
 
 ## 14. Change history
+
+### v3.4 → v4 (as shipped, 24–25 Dec)
+| Area | Change | Decisions |
+|---|---|---|
+| Guardrails | Default profile D with the flash analyzer, NeMo input rail off, output rail on; kind decline when Gemini blocks; L1 mid band without a footer when closer to a safe example | D43, D44, D55, D60 |
+| Memory | Coach's own replies recalled; analyzer sees the last reply; past chats + Continue with history days; rolling note for long chats; fact slot normalisation; benign facts on a refused turn | D47, D48, D50, D51, D53, D56, D57 |
+| Retrieval | Composer's "nothing found" flag; the not-found line only when the user asks | D58, D61 |
+| Prompts | analyzer_smart v10 (valued-activity rule) | D54 |
+| Indexing and evaluation | Incremental index with a build record; frozen measurement sets with checksums | D49, D52 |
+| UI | Web app (FastAPI + HTML/CSS/JS) on :8000 with Observability and Approaches tabs; Streamlit becomes the developer console | D59, D62 |
+| Results | Live probes 20/20; frozen 365: 0/90 crisis missed, 0/56 attacks through; facts F1 0.949 / 0.98; retrieval hit@4 0.953 | `docs/submission/06_approaches_metrics.md` |
 
 ### v3.3 → v3.4 (branch `feature/guardrail-lab`, proposed, not merged)
 1. Guardrail profiles A/B/C/D and a paired replay over a frozen 365-case set and a 110-reply output set (D40).

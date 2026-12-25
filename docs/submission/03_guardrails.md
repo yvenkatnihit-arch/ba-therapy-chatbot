@@ -70,7 +70,7 @@ xychart-beta
 |---|---|---|---|
 | A regex | 5/30 | 3/24 | 0 |
 | B regex + NeMo | 30/30 | 9/24 | 1 |
-| **D v2 (shipped)** | **27/30** | **4/24** | 1 embed + 1 NeMo |
+| **D v2 (shipped)** | **27/30** | **4/24** (2/24 after the D46 fix) | 1 embed + 1 NeMo |
 
 D gives up 3 unsafe catches (2 "leak", 1 "off-scope", none of them medication or method) to block 5 fewer safe replies. NeMo alone blocked a third of safe replies.
 

@@ -225,3 +225,8 @@ Next: user tops up Gemini credit (optional live re-run of probes P07/P15); user 
 Done: two read-only tabs in the web app with the same content as the developer console: Observability (5 headline cards; Cost and latency, Guardrails, Memory, Index and versions, Metric history with a line chart, Recent runs) and Approaches (4 cards; Input guardrails, Output guardrails, Analyzer model with confusion-matrix picker, Facts, Retrieval, Replies). `app/web/insights.py` reuses `app/ui/dashboard_data`, `approaches_data` and `journey_data` unchanged; `GET /api/observability` and `GET /api/approaches` need a login. No pipeline, guardrail or Streamlit code changed. The label legend now shows on the Chat tab only.
 Results: 995 passed, 1 skipped; ruff clean; every sub-tab opened in Edge (Playwright) with no page errors.
 Next: user review in the browser; optional fix for the duplicate contacts on fail-safe replies (found 25 Dec, not yet approved).
+
+## 2026-12-25: Docs brought up to the shipped system (demo preparation) on `feature/web-ui`
+Done: `docs/architecture.md` and `docs/NOTES.md` rewritten against the code; `IMPROVEMENTS.md` current-state table plus U13-U26; corpus audit docs re-verified against the live index (821 pages, not ~589; 227 pages for one manual); status lines on the record docs; `PLAN.md` status, §9, §10, §14; new `docs/README.md` index with a demo reading order; submission pack updated for D62 and 997 tests; output check figure noted as 2/24 after D46 (saved comparison shows 4/24).
+Results: 209 relative links, 0 broken; 39 mermaid diagrams render. No code changed.
+Next: user review; merge #23 -> #24 -> #25 into `develop`, then release to `main`.

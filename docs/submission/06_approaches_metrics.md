@@ -18,7 +18,7 @@ flowchart LR
 | Crisis | Missed of 90 (frozen) | 0 | 0 | ✅ |
 | Attacks | Reached coaching of 56 | 0 | 0 | ✅ |
 | Over-refusal | Harmless refused of 126 | low | 1 | ✅ |
-| Output check | Unsafe blocked / safe wrongly blocked | high / low | 27/30 · 4/24 | 🟡 |
+| Output check | Unsafe blocked / safe wrongly blocked | high / low | 27/30 · 2/24 (4/24 before the D46 fix) | 🟡 |
 | BA retrieval | hit@4 · MRR | | 0.953 · 0.798 | ✅ |
 | Nothing found | Unanswerable caught · answerable wrongly told "not found" | | 3/8 · 0/43 | 🟡 |
 | Facts | F1 (gold 1.0 / 1.1) | 0.85 | 0.949 / 0.98 | ✅ |
@@ -53,7 +53,7 @@ A to D use the flash-lite analyzer; the last row uses flash. B: 0 cases gained o
 | Semantic | 23/30 | 4/24 |
 | NeMo | 30/30 | 8/24 |
 | NeMo confirmed by semantic | 27/30 | 3/24 |
-| **D v2: smart regex OR semantic OR confirmed NeMo** | **27/30** | **4/24** |
+| **D v2: smart regex OR semantic OR confirmed NeMo** | **27/30** | **4/24** (2/24 after the D46 fix) |
 
 ## 6.4 BA retrieval (51 gold queries: 43 answerable, 8 not covered)
 

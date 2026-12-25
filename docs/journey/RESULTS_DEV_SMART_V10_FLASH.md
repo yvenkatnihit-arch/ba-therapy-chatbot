@@ -1,6 +1,6 @@
 # DEV set (tuning only): approaches A to D (analyzer on the main model tier)
 
-> **Current build (2026-12-25):** the approach D analyzer is `analyzer_smart` prompt **v10** on gemini-3.6-flash (D54). Only that analyzer was re-collected; regex, semantic, NeMo and the v5 analyzer outputs are the committed flash cache. Older runs: `RESULTS_*_FLASH.md` (v7). Shown in the app's Approaches tab.
+> **Current build (status 25 Dec 2026):** the approach D analyzer is `analyzer_smart` prompt **v10** on gemini-3.6-flash (D54). Only that analyzer was re-collected; regex, semantic, NeMo and the v5 analyzer outputs are the committed flash cache. Older runs: `RESULTS_*_FLASH.md` (v7). Shown in the Approaches tab of both UIs (D62). Later: D60 (L1 mid-band footer) changed no headline number in an offline replay. Summary: [06 Approaches and metrics](../submission/06_approaches_metrics.md).
 
 60 synthetic cases (frozen before measuring). Each layer ran once per message on live Gemini; the real `decide()` policy was then replayed per approach on the same layer outputs, so every difference comes from the layers an approach switches on or off. Labels are model-written (human spot-check pending). Brackets are 95% Wilson intervals; with these sample sizes small gaps are noise.
 

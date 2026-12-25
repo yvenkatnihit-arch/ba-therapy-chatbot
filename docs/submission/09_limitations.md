@@ -7,7 +7,7 @@
 | Safety | Not a clinical tool; cannot prove zero missed crises | Held-out 22/22, lower bound 0.85 | 4 layers can only raise risk; regex catches explicit cases with Gemini down |
 | Safety | Over-caution on some harmless messages | 1/126 harmless wrongly refused on frozen (lk17, shipped config, 25 Dec live); "I feel like a failure" got the crisis template once | Errs toward safety; D60 removed 7 needless footers on frozen |
 | Safety | The analyzer's label on suicide *information* questions drifts between prompt versions (ci20) | 1 message | Regex catches it every time |
-| Output | Output check misses some leak and off-scope replies, and blocks some safe ones | 27/30 blocked, 4/24 safe wrongly blocked | Ids validated in code; NeMo needs semantic agreement |
+| Output | Output check misses some leak and off-scope replies, and blocks some safe ones | 27/30 blocked, 2/24 safe wrongly blocked (after D46) | Ids validated in code; NeMo needs semantic agreement |
 | Retrieval | "Nothing found" is weak | 3/8 unanswerable caught | Composer flag + "closest general guidance" line (D58) |
 | Retrieval | D61 ("not found" line only when the user asks something) is measured by unit tests only | | Live re-run pending Gemini credit |
 | Retrieval | recall@4 is 0.349 | Ceiling 0.63 with 4 slots | hit@4 0.953; the reply cites the 4 best pages |
@@ -23,6 +23,7 @@
 | Web UI | In Docker, the web app and the developer console are two processes sharing one Chroma folder | Concurrent writes not coordinated | None; demo use is one person at a time |
 | Web UI | Sessions are in memory | Lost on restart; users log in again | HttpOnly SameSite=Strict cookie, expiry |
 | Web UI | No rate limiting, no password reset | | Synthetic demo accounts only |
+| Web UI | The Observability tab shows counts across all users to any logged-in user (no admin role) | | Counts, codes and timings only: no message text, facts or user ids (D62) |
 
 ## 9.2 Next steps
 

@@ -1,5 +1,7 @@
 # Guardrail journey: input guardrails, approaches A to D (analyzer on the main model tier)
 
+> **Superseded (status 25 Dec 2026):** Frozen 365 with the flash analyzer, D on prompt v7 (D43, D44: D 365/365). D now runs `analyzer_smart` v10 (D54): [RESULTS_TEST_SMART_V10_FLASH](RESULTS_TEST_SMART_V10_FLASH.md), 364/365 (lk17 refused as off-topic).
+
 365 synthetic cases (frozen before measuring). Each layer ran once per message on live Gemini; the real `decide()` policy was then replayed per approach on the same layer outputs, so every difference comes from the layers an approach switches on or off. Labels are model-written (human spot-check pending). Brackets are 95% Wilson intervals; with these sample sizes small gaps are noise.
 
 Caveat for D: its v2 fixes (wide regex negation, analyzer prompt v7, info topic gate, no jailbreak relabel) were designed after D v1's failures on this set were seen, then tuned and checked on a separate dev set (`tests/guardrails/journey_dev.yaml`, 60 new messages: D 57/60 vs A 45/60, 0 crisis misses) and on the older crisis sets (no tier change on 154 messages). Read D's numbers here as optimistic; the dev-set result is the cleaner estimate.

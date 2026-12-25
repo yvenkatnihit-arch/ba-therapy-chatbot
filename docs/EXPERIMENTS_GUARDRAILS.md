@@ -1,5 +1,7 @@
 # Guardrail experiments (E8 / U9)
 
+> **Partly superseded (status 25 Dec 2026):** E8 on the 23 Dec crisis sets (154 cases). Still current: the L0 / L1 / L2 layer design, the L1 bands (high 0.80 / margin 0.02, mid 0.74) and the crisis-contacts check. Since then the main guardrail measurement is the frozen 365-message journey (D40, D41, D44); profile D widened the regex negation (D41) and adds no mid-band footer when the message is closer to a safe example (D60). The Setup line "L2 does not exist yet" predates the analyzer. Current: [03 Guardrails](submission/03_guardrails.md).
+
 Question: how much crisis detection does each layer add, and what does each layer wrongly flag?
 Story for the demo: **L0 regex -> + L1 semantic similarity -> + L2 LLM label**, with the policy in code deciding.
 

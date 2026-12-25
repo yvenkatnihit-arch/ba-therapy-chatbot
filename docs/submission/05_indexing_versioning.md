@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-    D["download_raw.sh<br/>16 public PDFs"] --> MF["config manifest<br/>doc id, title, licence"]
+    D["download_raw.sh<br/>16 public PDFs"] --> MF["config manifest<br/>doc id, label, source URL, pages"]
     MF --> FP{"Fingerprint changed?<br/>PDF sha256 + manifest entry +<br/>chunk/embedding settings + ingest code hash"}
     FP -- "no" --> SK["Skip (PDF not read)"]
     FP -- "yes" --> EX["Extract + clean pages"]

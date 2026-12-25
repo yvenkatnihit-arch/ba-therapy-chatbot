@@ -27,6 +27,7 @@ A **Behavioral Activation (BA)** coaching assistant. Each reply can draw on thre
 | Document | What it covers |
 |---|---|
 | 📦 [Submission pack (start here)](docs/submission/README.md) | One-page summary and index |
+| 🗺️ [Docs index](docs/README.md) | Every doc, current or record, and a reading order for a demo |
 | ✅ [Requirements checklist](docs/submission/01_requirements.md) | Every assignment requirement, with where it is met and the evidence |
 | 🏗️ [Architecture](docs/submission/02_architecture.md) | Components, one turn end to end, where data lives, models and cost |
 | 🛡️ [Guardrails](docs/submission/03_guardrails.md) | Layers, policy, input and output results |
@@ -191,7 +192,7 @@ data/seed/    synthetic demo users; data/app/ is runtime only (gitignored)
 
 | What | Command |
 |---|---|
-| Unit and integration tests (no key needed) | `uv run pytest` (996 tests) |
+| Unit and integration tests (no key needed) | `uv run pytest` (997 tests) |
 | Lint | `uv run ruff check .` |
 | Live guardrail probes | `uv run python scripts/run_guardrail_probes.py` |
 | Scenario, command line | `uv run python scripts/run_scenario.py` |
