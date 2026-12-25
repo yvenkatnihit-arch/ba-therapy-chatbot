@@ -144,7 +144,56 @@ details.card[open] summary { margin-bottom: 10px; }
 .status.done { background: var(--rec-soft); color: var(--rec); }
 .status.planned { background: var(--ba-soft); color: var(--ba); }
 
+/* ------------------------------------------------------------ observability, approaches */
+.insight-body { overflow-y: auto; max-width: 1180px; width: 100%; margin: 0 auto; }
+.insight-head { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.insight-head h2 { font-size: 22px; }
+.blk { margin-top: 14px; }
+.blk-title { font-size: 15px; margin-bottom: 8px; }
+.blk-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.metric { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+.m-label { color: var(--muted); font-size: 12px; }
+.m-value { font-size: 22px; font-weight: 650; margin-top: 4px; letter-spacing: -.01em; }
+.m-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.subtabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 18px; border-bottom: 1px solid var(--line); }
+.subtabs button { border: 0; background: transparent; padding: 9px 14px; cursor: pointer; color: var(--muted); font-weight: 500;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.subtabs button.active { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }
+.subtab-body { padding-bottom: 24px; }
+.subtab-body > .blk-table, .subtab-body > .blk-bars, .subtab-body > .blk-line, .subtab-body > .blk-text,
+.subtab-body > .blk-picker, .subtab-body > .blk-details { background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+.table-wrap { overflow-x: auto; }
+.table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table td.yes { color: var(--rec); font-weight: 600; } .table td.no { color: var(--guard); font-weight: 600; }
+.note { border-radius: 10px; padding: 10px 12px; font-size: 13.5px; background: var(--ba-soft); color: #1e3a8a; }
+.note.ok { background: var(--rec-soft); color: var(--rec); }
+.note.warn { background: var(--guard-soft); color: var(--guard); }
+.prose { font-size: 14px; line-height: 1.6; }
+code { background: #eef1ed; border-radius: 5px; padding: 1px 5px; font-size: 12.5px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.cols > div > .blk { margin-top: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 14px 16px; box-shadow: var(--shadow); height: 100%; }
+.blk-details details summary { cursor: pointer; font-weight: 600; font-size: 14.5px; }
+.blk-details details[open] summary { margin-bottom: 4px; }
+.picker { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+.picker select { width: auto; min-width: 180px; margin: 0; }
+.blk-picker .blk-picker { border: 0; padding: 0; box-shadow: none; }
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar-group { display: grid; grid-template-columns: 190px 1fr; gap: 10px; align-items: center; }
+.bar-label { font-size: 13px; color: var(--ink); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-stack { display: flex; flex-direction: column; gap: 3px; }
+.bar-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 14px; border-radius: 4px; min-width: 2px; }
+.series-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+.series-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.line-chart { width: 100%; height: auto; max-height: 280px; }
+.line-chart .grid { stroke: var(--line); }
+.line-chart .axis { fill: var(--muted); font-size: 11px; }
+
 @media (max-width: 860px) {
+  .cols { grid-template-columns: 1fr; }
+  .bar-group { grid-template-columns: 110px 1fr; }
   .app { grid-template-columns: 1fr; }
   .sidebar { display: none; }
   .bubble { max-width: 92%; }

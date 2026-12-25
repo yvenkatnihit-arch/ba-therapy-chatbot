@@ -71,6 +71,8 @@
         <nav class="tabs">
           <button class="tab active" data-tab="chat">Chat</button>
           <button class="tab" data-tab="data">My data</button>
+          <button class="tab" data-tab="obs">Observability</button>
+          <button class="tab" data-tab="appr">Approaches</button>
         </nav>
         <div class="legend">
           <span class="badge ba">BA guide</span><span class="badge rec">User record</span>
@@ -118,6 +120,10 @@
           </form>
         </div>
       </div>
+
+      <!-- observability and approaches tabs (drawn from /api/observability and /api/approaches) -->
+      <div id="tab-obs" class="tab-body insight-body hidden"></div>
+      <div id="tab-appr" class="tab-body insight-body hidden"></div>
     </section>
   </div>
 

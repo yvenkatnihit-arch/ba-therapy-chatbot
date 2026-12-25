@@ -29,7 +29,7 @@ from app.memory import facts as facts_mod
 from app.memory import sessions as sess
 from app.pipeline import Pipeline
 
-from . import views
+from . import insights, views
 from .sessions import COOKIE, SessionStore, WebSession
 
 STATIC = Path(__file__).parent / "static"
@@ -296,6 +296,19 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         svc.store.drop_user(ws.user_id)
         resp.delete_cookie(COOKIE)
         return {"ok": True}
+
+    # ---------------------------------------------------------------------------- observability, approaches
+    @api.get("/api/observability")
+    def observability(ws: WebSession = Depends(current)):
+        c = svc.conn()                       # counts, codes and timings only (no text, facts or user ids)
+        try:
+            return insights.observability(c)
+        finally:
+            c.close()
+
+    @api.get("/api/approaches")
+    def approaches(ws: WebSession = Depends(current)):
+        return insights.approaches()         # committed result files only (no LLM, no database)
 
     # ---------------------------------------------------------------------------- page
     @api.get("/")

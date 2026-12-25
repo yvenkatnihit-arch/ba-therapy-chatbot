@@ -165,3 +165,32 @@ def test_country_other_is_kept(client):
     _login(client)
     assert client.post("/api/country", json={"country": "OTHER"}).status_code == 200
     assert client.get("/api/me").json()["country"] == "OTHER"
+
+
+def test_observability_and_approaches_tabs(client):
+    for path in ("/api/observability", "/api/approaches"):
+        assert client.get(path).status_code == 401, path
+    _login(client)
+    secret = "Sometimes I think everyone would be better off without me."
+    client.post("/api/chat", json={"text": secret})                  # crisis path: code template, no LLM
+    r = client.get("/api/observability")
+    assert r.status_code == 200
+    obs = r.json()
+    assert [t["name"] for t in obs["tabs"]] == ["Cost and latency", "Guardrails", "Memory", "Index and versions",
+                                               "Metric history", "Recent runs"]
+    assert obs["cards"]["items"][0] == {"label": "Turns", "value": 1, "sub": ""}
+    assert secret not in r.text and "demo_alex" not in r.text and "user_id" not in r.text   # counts only
+    appr = client.get("/api/approaches").json()
+    assert [t["name"] for t in appr["tabs"]] == ["Input guardrails", "Output guardrails", "Analyzer model", "Facts",
+                                                "Retrieval", "Replies"]
+    assert appr["cards"]["items"][1]["label"] == "Crisis messages missed"
+
+
+def test_insight_blocks_are_json_safe():
+    import pandas as pd
+
+    from app.web import insights
+    b = insights.table(pd.DataFrame({"a": [1, None], "b": [0.5, float("nan")]}))
+    assert b["rows"] == [{"a": 1.0, "b": 0.5}, {"a": None, "b": None}]
+    assert insights.table([], "t", empty="Nothing.")["kind"] == "note"
+    assert insights.bars("x", ["s"], {"v": [float("nan")]})["series"] == {"v": [None]}

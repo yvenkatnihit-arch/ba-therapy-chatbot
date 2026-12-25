@@ -18,7 +18,7 @@ A plain Python pipeline (no agent framework) around one function, `Pipeline.hand
 | User facts | `app/memory/facts.py`, `app/memory/slots.py`, `app/memory/dates.py` | Append-only facts with history; slot keys that ignore wording (D56); dates resolved by code |
 | Chat memory | `app/retrieval/chat_search.py`, `app/memory/sessions.py`, `app/memory/summary.py` | Every message embedded with its timestamp; sessions, summaries, past chats, continue a chat |
 | Privacy | `app/privacy.py`, `app/logs.py` | Export and delete my data; logs carry HMAC ids only |
-| Web UI (D59) | `app/web/` (`server.py`, `sessions.py`, `views.py`, `static/`) | FastAPI + static HTML/CSS/JS on port 8000, no build step: login, chat with coloured label badges, app-date chips (10 Dec / 17 Dec / real date), past chats + Continue, My data (facts, history, export, delete), safety banner with "I'm safe right now". HttpOnly SameSite=Strict session cookie; each login has its own app clock |
+| Web UI (D59) | `app/web/` (`server.py`, `sessions.py`, `views.py`, `insights.py`, `static/`) | FastAPI + static HTML/CSS/JS on port 8000, no build step: login, chat with coloured label badges, app-date chips (10 Dec / 17 Dec / real date), past chats + Continue, My data (facts, history, export, delete), Observability and Approaches tabs (D62), safety banner with "I'm safe right now". HttpOnly SameSite=Strict session cookie; each login has its own app clock |
 | Developer console (Streamlit, port 8501) | `app/ui/` | Observability, Eval and (with `GUARDRAIL_LAB=1`) Guardrail Lab and Approaches tabs; also the older chat and My data tabs |
 | Evaluation | `eval/`, `tests/guardrails/`, `scripts/` | Suites, gold sets, frozen checksums, run history, journeys |
 

@@ -50,7 +50,7 @@ docker compose up --build
 
 | Open | What it is |
 |---|---|
-| **http://localhost:8000** | **Web app**: chat, app-date picker, past chats, My data (export and delete) |
+| **http://localhost:8000** | **Web app**: chat, app-date picker, past chats, My data (export and delete), Observability, Approaches |
 | http://localhost:8501 | **Developer console** (Streamlit): Observability; Guardrail Lab and Approaches tabs with `GUARDRAIL_LAB=1` |
 
 The first run takes about 5–10 minutes. It downloads the 16 BA PDFs, builds the index (about 400 embedding calls) and seeds the demo users. Later runs skip these steps. `docker compose down -v` resets everything.
@@ -191,7 +191,7 @@ data/seed/    synthetic demo users; data/app/ is runtime only (gitignored)
 
 | What | Command |
 |---|---|
-| Unit and integration tests (no key needed) | `uv run pytest` (994 tests) |
+| Unit and integration tests (no key needed) | `uv run pytest` (996 tests) |
 | Lint | `uv run ruff check .` |
 | Live guardrail probes | `uv run python scripts/run_guardrail_probes.py` |
 | Scenario, command line | `uv run python scripts/run_scenario.py` |

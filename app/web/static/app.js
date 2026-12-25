@@ -178,9 +178,145 @@ async function viewChat(c) {
 
 function switchTab(name) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
-  $("tab-chat").classList.toggle("hidden", name !== "chat");
-  $("tab-data").classList.toggle("hidden", name !== "data");
+  for (const t of ["chat", "data", "obs", "appr"]) $(`tab-${t}`).classList.toggle("hidden", name !== t);
+  document.querySelector(".legend").classList.toggle("hidden", name !== "chat");   // labels only matter in chat
   if (name === "data") loadData();
+  if (name === "obs") loadInsight("obs", "/api/observability");
+  if (name === "appr") loadInsight("appr", "/api/approaches");
+}
+
+// ------------------------------------------------------------------ observability and approaches
+// The server sends blocks (cards, table, bars, line, note, text, picker, cols, details); every value is escaped.
+const SERIES_COLORS = ["#2f7d5b", "#2563eb", "#c2410c", "#7c3aed", "#b45309", "#0e7490", "#be185d", "#4d7c0f"];
+const insightTab = {};                  // remembers the open sub-tab per page
+
+function fmt(v) {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "boolean") return v ? "✓" : "✗";
+  if (typeof v === "number") {
+    if (Number.isInteger(v)) return v.toLocaleString("en");
+    const a = Math.abs(v);
+    return a >= 100 ? v.toFixed(0) : a >= 1 ? v.toFixed(2) : a >= 0.01 ? v.toFixed(3) : v.toPrecision(2);
+  }
+  return String(v);
+}
+
+function richText(s) {                  // escaped text with **bold**, *italic* and `code`
+  return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\n/g, "<br>");
+}
+
+function heading(b) { return b.title ? `<h3 class="blk-title">${esc(b.title)}</h3>` : ""; }
+function caption(b) { return b.caption ? `<p class="hint">${richText(b.caption)}</p>` : ""; }
+
+function tableHtml(b) {
+  if (!b.rows.length) return `${heading(b)}<p class="hint">No rows.</p>`;
+  const cols = Object.keys(b.rows[0]);
+  const head = cols.map((c) => `<th>${esc(c)}</th>`).join("");
+  const body = b.rows.map((r) => `<tr>${cols.map((c) => {
+    const v = r[c];
+    const cls = typeof v === "number" ? ' class="num"' : typeof v === "boolean" ? ` class="${v ? "yes" : "no"}"` : "";
+    return `<td${cls}>${esc(fmt(v))}</td>`;
+  }).join("")}</tr>`).join("");
+  return `${heading(b)}<div class="table-wrap"><table class="table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${caption(b)}`;
+}
+
+function legend(names) {
+  return `<div class="series-legend">${names.map((n, i) =>
+    `<span><i style="background:${SERIES_COLORS[i % SERIES_COLORS.length]}"></i>${esc(n)}</span>`).join("")}</div>`;
+}
+
+function barsHtml(b) {
+  const names = Object.keys(b.series);
+  const all = names.flatMap((n) => b.series[n]).filter((v) => v !== null);
+  const max = Math.max(...all, 0) || 1;
+  const groups = b.labels.map((lab, i) => `<div class="bar-group"><div class="bar-label">${esc(lab)}</div><div class="bar-stack">${
+    names.map((n, j) => {
+      const v = b.series[n][i];
+      const w = v === null ? 0 : Math.max(0.5, (100 * v) / max);
+      return `<div class="bar-row"><div class="bar" style="width:${w}%;background:${SERIES_COLORS[j % SERIES_COLORS.length]}"></div><span>${esc(fmt(v))}</span></div>`;
+    }).join("")}</div></div>`).join("");
+  return `${heading(b)}${names.length > 1 ? legend(names) : ""}<div class="bars">${groups}</div>${caption(b)}`;
+}
+
+function lineHtml(b) {
+  const names = Object.keys(b.series), n = b.x.length;
+  const vals = names.flatMap((k) => b.series[k]).filter((v) => v !== null);
+  if (!vals.length) return `${heading(b)}<p class="hint">No values.</p>`;
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (lo === hi) { lo -= 0.5; hi += 0.5; }
+  const W = 720, H = 230, L = 52, R = 12, T = 12, B = 34;
+  const x = (i) => L + (n === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (n - 1));
+  const y = (v) => T + ((hi - v) * (H - T - B)) / (hi - lo);
+  let svg = "";
+  for (let k = 0; k <= 4; k++) {
+    const v = lo + ((hi - lo) * k) / 4;
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" class="axis" text-anchor="end">${esc(fmt(v))}</text>`;
+  }
+  [0, n - 1].filter((i, j, a) => a.indexOf(i) === j).forEach((i) => {
+    svg += `<text x="${x(i)}" y="${H - 10}" class="axis" text-anchor="${i === 0 && n > 1 ? "start" : "end"}">${esc(b.x[i].slice(0, 10))}</text>`;
+  });
+  names.forEach((k, j) => {
+    const c = SERIES_COLORS[j % SERIES_COLORS.length];
+    const pts = b.series[k].map((v, i) => (v === null ? null : [x(i), y(v), v, b.x[i]])).filter(Boolean);
+    if (pts.length > 1) svg += `<polyline fill="none" stroke="${c}" stroke-width="2" points="${pts.map((p) => `${p[0]},${p[1]}`).join(" ")}"/>`;
+    svg += pts.map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${c}"><title>${esc(k)} · ${esc(p[3])} · ${esc(fmt(p[2]))}</title></circle>`).join("");
+  });
+  return `${heading(b)}${legend(names)}<svg class="line-chart" viewBox="0 0 ${W} ${H}" role="img">${svg}</svg>`;
+}
+
+function renderBlocks(container, blocks) {
+  for (const b of blocks) {
+    const el = document.createElement("div");
+    el.className = `blk blk-${b.kind}`;
+    if (b.kind === "cards") {
+      el.innerHTML = b.items.map((c) => `<div class="metric"><div class="m-label">${esc(c.label)}</div>
+        <div class="m-value">${esc(fmt(c.value))}</div>${c.sub ? `<div class="m-sub">${esc(c.sub)}</div>` : ""}</div>`).join("");
+    } else if (b.kind === "table") el.innerHTML = tableHtml(b);
+    else if (b.kind === "bars") el.innerHTML = barsHtml(b);
+    else if (b.kind === "line") el.innerHTML = lineHtml(b);
+    else if (b.kind === "note") el.innerHTML = `${heading(b)}<div class="note ${esc(b.tone)}">${richText(b.body)}</div>`;
+    else if (b.kind === "text") el.innerHTML = `${heading(b)}<div class="prose">${richText(b.body)}</div>`;
+    else if (b.kind === "cols") { el.className += " cols"; b.items.forEach((it) => { const c = document.createElement("div"); renderBlocks(c, [it]); el.appendChild(c); }); }
+    else if (b.kind === "details") {
+      const det = document.createElement("details");
+      det.innerHTML = `<summary>${esc(b.title)}</summary>`;
+      const inner = document.createElement("div"); renderBlocks(inner, b.blocks); det.appendChild(inner);
+      el.appendChild(det);
+    } else if (b.kind === "picker") {
+      const names = Object.keys(b.options);
+      el.innerHTML = `<label class="picker">${esc(b.title)} <select>${names.map((n) =>
+        `<option ${n === b.default ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
+      const body = document.createElement("div");
+      const show = (n) => { body.innerHTML = ""; renderBlocks(body, b.options[n] || []); };
+      el.querySelector("select").addEventListener("change", (e) => show(e.target.value));
+      el.appendChild(body);
+      show(b.default || names[0]);
+    }
+    container.appendChild(el);
+  }
+}
+
+async function loadInsight(key, path) {
+  const box = $(`tab-${key}`);
+  if (!box.dataset.loaded) box.innerHTML = `<p class="hint">Loading…</p>`;
+  let page;
+  try { page = await api(path); } catch (e) { box.innerHTML = `<div class="note warn">${esc(e.message)}</div>`; return; }
+  box.dataset.loaded = "1";
+  box.innerHTML = `<div class="insight-head"><h2>${esc(page.title)}</h2><button class="btn small ghost" data-refresh>Refresh</button></div>
+    <p class="hint">${richText(page.caption)}</p>`;
+  box.querySelector("[data-refresh]").addEventListener("click", () => loadInsight(key, path));
+  renderBlocks(box, [page.cards]);
+  const nav = document.createElement("nav"); nav.className = "subtabs";
+  const body = document.createElement("div"); body.className = "subtab-body";
+  const open = (i) => {
+    insightTab[key] = i;
+    nav.querySelectorAll("button").forEach((x, j) => x.classList.toggle("active", j === i));
+    body.innerHTML = ""; renderBlocks(body, page.tabs[i].blocks);
+  };
+  page.tabs.forEach((t, i) => { const btn = document.createElement("button"); btn.textContent = t.name; btn.onclick = () => open(i); nav.appendChild(btn); });
+  box.append(nav, body);
+  open(Math.min(insightTab[key] || 0, page.tabs.length - 1));
 }
 
 async function loadData() {
