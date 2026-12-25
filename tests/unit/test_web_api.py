@@ -194,3 +194,9 @@ def test_insight_blocks_are_json_safe():
     assert b["rows"] == [{"a": 1.0, "b": 0.5}, {"a": None, "b": None}]
     assert insights.table([], "t", empty="Nothing.")["kind"] == "note"
     assert insights.bars("x", ["s"], {"v": [float("nan")]})["series"] == {"v": [None]}
+
+
+def test_page_files_are_never_served_stale(client):
+    for path in ("/", "/static/app.js", "/static/styles.css"):
+        assert client.get(path).headers.get("cache-control") == "no-cache", path
+    assert "/static/app.js?v=" in client.get("/").text

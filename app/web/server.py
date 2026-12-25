@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -93,6 +93,14 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
                    SessionStore(s.app_today_override or None), threading.Lock())
 
     api = FastAPI(title="BA coaching assistant", docs_url=None, redoc_url=None)
+
+    @api.middleware("http")
+    async def no_stale_page(request: Request, call_next):
+        """The page and its files are always re-checked (ETag keeps it cheap), so an update never runs old JS."""
+        resp = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            resp.headers["Cache-Control"] = "no-cache"
+        return resp
 
     def current(ba_session: str | None = Cookie(default=None)) -> WebSession:
         ws = svc.store.get(ba_session)
