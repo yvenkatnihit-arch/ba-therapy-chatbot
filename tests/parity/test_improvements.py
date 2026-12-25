@@ -2,6 +2,8 @@
 reader can see what changed and that nothing else did."""
 from __future__ import annotations
 
+import subprocess
+import sys
 import threading
 import time
 
@@ -9,9 +11,10 @@ import pytest
 
 from app import db
 from app.clock import Clock
-from app.config import Settings
+from app.config import ROOT, Settings
 from app.guardrails import CRISIS_ROUTES
 from app.guardrails import templates as T
+from app.guardrails.nemo_adapter import nemo_installed
 from app.llm import LLM
 from app.pipeline import Pipeline
 from app.types import BASearchResult
@@ -191,6 +194,37 @@ def test_nemo_checks_do_not_queue_behind_each_other():
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert got == ["ok"] * 4                                                # one worker: three of them time out
+
+
+_RACE = """
+import threading
+from app.guardrails import NemoAdapter
+class Rails:
+    def check(self, messages, rail_types=None):
+        from nemoguardrails.rails.llm.options import RailStatus
+        return type("R", (), {"status": RailStatus.PASSED})()
+import app.guardrails.nemo_adapter as N
+ads = [NemoAdapter(enabled=True, timeout_s=60, api_key="x") for _ in range(2)]
+for a in ads:
+    a.warm()
+    build = a._build
+    a._build = lambda build=build: build() and Rails()        # the real import and build, no network check
+got = []
+def ask(a, out):
+    got.append((a._default_output_runner if out else a._default_runner)("hello there"))
+ts = [threading.Thread(target=ask, args=(a, o)) for a in ads for o in (True, False)]
+[t.start() for t in ts]; [t.join() for t in ts]
+print("RESULT", got, flush=True)
+import os; os._exit(0)
+"""
+
+
+@pytest.mark.skipif(not nemo_installed(), reason="nemoguardrails not installed (uv sync --extra nemo)")
+def test_a_message_during_the_nemo_warm_up_does_not_break_nemo():
+    """Two threads importing NeMo at once left it half loaded, and its rail then failed open on every message until a
+    restart. Needs a fresh process, because the import happens once."""
+    r = subprocess.run([sys.executable, "-c", _RACE], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert "RESULT ['ok', 'ok', 'ok', 'ok']" in r.stdout, r.stderr[-800:]
 
 
 def test_the_clock_argument_is_optional(tmp_path):

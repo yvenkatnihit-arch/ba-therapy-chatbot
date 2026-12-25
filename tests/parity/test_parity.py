@@ -30,8 +30,8 @@ CHATS: dict[str, list[Say]] = {
         Say("I skipped the walk, I felt too tired again.", day="2026-12-17", analysis={"skip_first_open_fact": True}),
         Say("What did you suggest last time?", day="2026-12-17", minutes_later=2, analysis={"kb_query": ""})],
     "due plan brings back its message": [       # shares no word with later messages: only the plan's link finds it
-        Say("Zebra umbrella quartz.", analysis=WALK), *[Say(f"Office commute chatter number {n}.", minutes_later=n)
-                                                        for n in range(1, 6)],
+        Say("Zebra umbrella quartz.", analysis=WALK),
+        *[Say(f"Office commute chatter number {n}.", day="2026-12-11", minutes_later=n) for n in range(1, 6)],
         Say("Office commute chatter again.", day="2026-12-17", analysis={"memory_query": "office commute chatter"})],
     "wrong time filter": [Say("I'm so tired today, no energy.", analysis=WALK),
                           Say("Still tired, what now?", day="2026-12-17", analysis={"time_ref": "on Monday"}),

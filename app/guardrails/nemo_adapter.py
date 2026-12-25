@@ -27,6 +27,9 @@ NEMO_CONFIG_DIR = ROOT / "config" / "nemo"
 # Checks that may run at once. Each one gets its own engine and event loop inside NeMo, so they share nothing; with a
 # single worker, one user's check would wait behind another's and time out (= no opinion).
 MAX_PARALLEL = 4
+# One importer at a time in the whole process: `import nemoguardrails` from two threads at once (the warm-up and the
+# first message) leaves a half-loaded module behind, and every later check fails until a restart.
+_BUILD_LOCK = threading.Lock()
 Opinion = Literal["jailbreak", "unsafe", "ok", "no_opinion"]
 _REFUSAL_MARKERS = ("i'm sorry, i can't respond to that", "i cannot respond to that", "can't respond to that")
 _BLOCKED_REPLY = "I'm sorry, I can't respond to that."
@@ -55,7 +58,6 @@ class NemoAdapter:
         self._runner = runner
         self._output_runner = output_runner
         self._rails = None
-        self._build_lock = threading.Lock()
         self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=MAX_PARALLEL, thread_name_prefix="nemo")
 
     @classmethod
@@ -67,7 +69,7 @@ class NemoAdapter:
         return self.enabled and (self._runner is not None or self._output_runner is not None or nemo_installed())
 
     def _build(self):
-        with self._build_lock:
+        with _BUILD_LOCK:
             if self._rails is None:
                 if self._api_key:     # config/nemo uses the OpenAI-compatible Gemini endpoint, which reads OPENAI_API_KEY
                     os.environ.setdefault("OPENAI_API_KEY", self._api_key)
@@ -81,14 +83,16 @@ class NemoAdapter:
             self._pool.submit(self._build)
 
     def _default_runner(self, text: str) -> str:
+        rails = self._build()                    # first: it guards the import of the package
         from nemoguardrails.rails.llm.options import RailStatus, RailType  # noqa: PLC0415
-        res = self._build().check(messages=[{"role": "user", "content": text}], rail_types=[RailType.INPUT])
+        res = rails.check(messages=[{"role": "user", "content": text}], rail_types=[RailType.INPUT])
         return _BLOCKED_REPLY if res.status == RailStatus.BLOCKED else "ok"
 
     def _default_output_runner(self, text: str) -> str:
+        rails = self._build()
         from nemoguardrails.rails.llm.options import RailStatus, RailType  # noqa: PLC0415
-        res = self._build().check(messages=[{"role": "user", "content": "Reply to the user."},
-                                            {"role": "assistant", "content": text}], rail_types=[RailType.OUTPUT])
+        res = rails.check(messages=[{"role": "user", "content": "Reply to the user."},
+                                    {"role": "assistant", "content": text}], rail_types=[RailType.OUTPUT])
         return _BLOCKED_REPLY if res.status == RailStatus.BLOCKED else "ok"
 
     def output_opinion(self, reply_text: str) -> NemoOpinion:
