@@ -24,7 +24,8 @@ flowchart LR
 | Facts | F1 (gold 1.0 / 1.1) | 0.85 | 0.949 / 0.98 | ✅ |
 | Facts | Update accuracy | 1.00 | 1.00 | ✅ |
 | Chat memory | recall@3 · leaks | | 1.0 · 0 | ✅ |
-| Generation | Citation validity · 3-memory fusion | 1.00 · ≥ 0.90 | 1.00 · 1.00 | ✅ |
+| Generation | Citation validity | 1.00 | 1.00 | ✅ |
+| Generation | All expected memories cited (5 cases) | ≥ 0.90 | 0.80 in the latest run, 1.00 before; varies between runs ([details](#generation)) | 🟡 |
 | Generation | Hallucination (LLM judge, not validated) | ≤ 0.05 | 0.014 | 🟡 |
 
 ## Guardrails (input): approaches A to D
@@ -113,11 +114,28 @@ Error analysis before D56 (offline replay, 0 calls): 7 of 10 false positives and
 |---|---|---|---|
 | v1 | 9/10 | 0.052 | 0.89 / 0.94 |
 | **v2 (last full measure)** | 10/10 | 0.014 | 0.97 / 0.97 |
-| 🟡 v5 (shipped, partly measured) | Checked on the 136-run reply set and the live scenario | not re-run | not re-run |
+| v5 | Checked on the 136-run reply set and the live scenario | not re-run | not re-run |
+| 🟡 **v6 (shipped, partly measured)** | Last week's tiredness recalled in 8 of 10 scenario runs (v5: about 1 in 5) | not re-run | not re-run |
 
 🟡 = shipped, no full re-measure.
 
 Later composer versions added rules without a full re-measure: v3 names avoidance, v4 uses the rolling note, v5 tags older days. They were checked on the 136-run reply set and the live scenario.
+
+v6 prefers the earlier chat that adds something new, above all how the user felt, and keeps source ids out of the text (D69). One run of the 33 gold cases, v5 → v6:
+
+| Metric | v5 | v6 |
+|---|---|---|
+| Route | 0.970 | 0.970 |
+| Citation validity | 1.0 | 1.0 |
+| Labels | 0.964 | 0.964 |
+| Date phrases | 1.0 | 1.0 |
+| BA citation precision | 0.676 | 0.823 |
+| Gold source recall | 0.451 | 0.477 |
+| Gold source hit | 0.958 | 0.917 |
+| All expected memories cited | 1.0 | 0.8 |
+| Fact accuracy | 0.889 | 0.778 |
+
+The last two rows each moved by one case, the same one (`alex_skipped_only`). Nine repeats per version on that case gave fact accuracy 9/9 for both, and all expected memories cited 2/9 for v5 and 3/9 for v6. So the change is run-to-run noise, and that case often lacks a guide citation in both versions.
 
 ## Rejected or deferred
 

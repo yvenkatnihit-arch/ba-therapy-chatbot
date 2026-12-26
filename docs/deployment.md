@@ -1,6 +1,6 @@
 # Deployment on Render
 
-The app runs on [Render](https://render.com) as one Docker web service with a small disk. Everything is described in [`render.yaml`](../render.yaml).
+The app is **not deployed yet**. It is prepared for [Render](https://render.com) as one Docker web service with a small disk, described in [`render.yaml`](../render.yaml). The setup was tested in Docker with the same limits (512 MB, 0.5 CPU).
 
 ```mermaid
 flowchart LR

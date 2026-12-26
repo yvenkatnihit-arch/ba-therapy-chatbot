@@ -133,7 +133,7 @@ def _replies(rep: pd.DataFrame) -> None:
         return
     _table(rep)
     st.caption("Same cases, same retrieval; only the composer prompt changed. v2 halved the hallucination rate and "
-               "raised citation recall. The app now runs composer v5 (history days, D53); its checks are in the "
+               "raised citation recall. The app now runs composer v6 (D69); its checks are in the "
                "scenario runs (docs/scenario.md).")
 
 

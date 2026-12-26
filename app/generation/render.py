@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from datetime import date
 
 from ..types import BAHit
@@ -48,10 +49,24 @@ def ba_label(h: BAHit) -> str:
 _ID_GROUP = re.compile(r"\s*[(\[]\s*(?:ids?:?\s*)?[SRC]\d{1,2}(?:\s*(?:,|and|&)\s*[SRC]\d{1,2})*\s*[)\]]", re.I)
 
 
-def strip_source_ids(text: str) -> str:
-    """Remove raw source ids the composer sometimes writes into the text ("(C2)", "(R2, C1)", "[S1]"). Ids belong
-    in source_ids; the user sees only the labels code renders. Only bracketed id groups are touched."""
-    out = _ID_GROUP.sub("", text)
+_NAMED_ID = re.compile(r"\b(?:the\s+)?(?:ba[_ ])?(?:source|excerpt|block)\s+([SRC])\d{1,2}\b", re.I)
+_ID_WORDS = {"S": "the guide", "R": "your record", "C": "our earlier chat"}
+
+
+def _id_in_words(m: re.Match) -> str:
+    words = _ID_WORDS[m[1].upper()]
+    return words[0].upper() + words[1:] if m[0][0].isupper() else words
+
+
+def strip_source_ids(text: str, cited: Iterable[str] = ()) -> str:
+    """Remove raw source ids the composer sometimes writes into the text: "(C2)", "(R2, C1)" and "[S1]" are dropped,
+    "Source S4 reminds us" becomes "The guide reminds us" (D69). Ids belong in source_ids; the user sees only the
+    labels code renders. A bare id is dropped only at the end of the text and only if this segment cites it ("on
+    Monday, C1"); any other bare "S12" can be a room or a bus."""
+    out = _NAMED_ID.sub(_id_in_words, _ID_GROUP.sub("", text))
+    ids = "|".join(re.escape(i) for i in cited if i != "NONE")
+    if ids:
+        out = re.sub(rf"(?:[\s,;]+(?:and\s+|&\s+)?(?:{ids}))+(\s*[.!?]?)\s*$", r"\1", out)
     return re.sub(r"\s+([.,;:!?])", r"\1", re.sub(r"[ \t]{2,}", " ", out)).strip()
 
 

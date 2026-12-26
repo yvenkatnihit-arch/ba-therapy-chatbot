@@ -68,7 +68,7 @@ The chunk id is tied to its page, so citations stay stable across rebuilds. The 
 | Thing | Version now | Where the version lives | Guard |
 |---|---|---|---|
 | Analyzer prompt (shipped) | `analyzer_smart` v10 | Front matter of `prompts/*.md`; the version and a hash of the text are logged on each call | Tests: the hash follows the text, no user data in the prompt |
-| Composer prompt | v5 | same | same |
+| Composer prompt | v6 | same | same |
 | Summary prompt | v2 | same | same |
 | Judge prompt | v1 | same | same |
 | Measurement sets | journey 1.1 · output 1.0 · retrieval 1.0 · generation 1.0 · facts 1.1 · memory 1.0 | `eval/data/FROZEN.yaml` (sha256 + change note) | `test_frozen_sets.py` fails on any unrecorded edit |

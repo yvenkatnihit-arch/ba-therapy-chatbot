@@ -123,7 +123,7 @@ def compose(state: TurnState, runtime: Runtime[TurnContext]) -> dict:
         logs.event("composer_failed", level="WARNING", run_id=c.run_id, error_type=e.kind)
         return {"failure": f"composer:{e.kind}"}
     for s in reply.segments:
-        s.text = strip_source_ids(s.text)
+        s.text = strip_source_ids(s.text, [str(getattr(i, "value", i)) for i in s.source_ids])
     ids = [str(getattr(i, "value", i)) for s in reply.segments for i in s.source_ids]
     return {"reply": reply, "allowed_ids": allowed, "cited_ids": [i for i in ids if i != "NONE"],
             "composer_version": version}
