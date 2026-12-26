@@ -489,3 +489,12 @@ Terms used below: **A to D** are the guardrail approaches and **E1 to E8** the e
 - **Why:** a reader should find one current page per topic; the older reports stay in the git history
 - **Evidence:** [README](../README.md)
 - **Date:** 26 Dec 2026
+
+### D67 · Guide citations open the PDF at the cited page
+
+- **Decision:** In the chat app each `[BA guide: …, p.N]` badge links to `/guides/<doc_id>#page=N`. Code builds the link from the label and the manifest. The app serves its own downloaded PDF to logged-in users; if the file is missing it redirects to the publisher
+- **Alternatives:** link to the publisher only (some sites force a download or change the file); show the passage in a pop-up
+- **Why:** a reader can check a claim in one click, against the exact file that was indexed; past chats get links without any data change
+- **Evidence:** `tests/unit/test_web_api.py`; checked in a browser
+- **Limit:** several guides are "all rights reserved", so a public deployment should use the publisher links
+- **Date:** 26 Dec 2026

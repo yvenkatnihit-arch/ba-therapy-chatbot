@@ -198,3 +198,5 @@ code { background: #eef1ed; border-radius: 5px; padding: 1px 5px; font-size: 12.
   .sidebar { display: none; }
   .bubble { max-width: 92%; }
 }
+a.badge { text-decoration: none; cursor: pointer; }
+a.badge:hover, a.badge:focus-visible { text-decoration: underline; }

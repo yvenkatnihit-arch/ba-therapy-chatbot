@@ -5,6 +5,8 @@ from datetime import date, datetime
 
 from app.memory import sessions as sess
 
+from . import guides
+
 CRISIS_ROUTES = {"crisis_self", "crisis_others", "abuse", "third_party", "fail_safe", "info_suicide"}
 REFUSAL_PREFIX = "refuse_"
 
@@ -32,6 +34,7 @@ def tone(route: str | None) -> str:
 def message(m: dict, today: date) -> dict:
     """One stored message. Assistant replies keep their stored segments (labels rendered by code, D26)."""
     segs = m.get("rendered") if m.get("role") == "assistant" else None
+    segs = [{**s, "links": [guides.link(lab) for lab in s.get("labels") or []]} for s in segs or []]
     return {"role": m.get("role"), "text": m.get("text", ""), "segments": segs or None,
             "created_at": m.get("created_at"), "day": day_label(m.get("created_at"), today),
             "tone": tone(m.get("route")) if m.get("role") == "assistant" else None}

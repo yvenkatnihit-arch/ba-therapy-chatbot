@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.clock import Clock
 from app.llm import LLM, FakeBackend
-from app.web import views
+from app.web import guides, views
 from app.web.server import create_app
 from app.web.sessions import COOKIE, SessionStore
 
@@ -200,3 +200,37 @@ def test_page_files_are_never_served_stale(client):
     for path in ("/", "/static/app.js", "/static/styles.css"):
         assert client.get(path).headers.get("cache-control") == "no-cache", path
     assert "/static/app.js?v=" in client.get("/").text
+
+
+# ------------------------------------------------------------------------------------------------ citation links
+def test_every_guide_label_links_to_its_cited_page():
+    for spec in guides._specs():
+        page = spec.included_pages()[0]
+        assert guides.link(f"[BA guide: {spec.label}, p.{page}]") == f"/guides/{spec.doc_id}#page={page}"
+
+
+def test_other_labels_and_unknown_pages_get_no_link():
+    for label in ("[User record]", "[Chat, 10 Dec]", "[Guardrail]", "[BA guide: Unknown, p.1]",
+                  "[BA guide: ELFT NHS Behavioural Activation Guide, p.999]"):
+        assert guides.link(label) is None, label
+
+
+def test_a_stored_reply_gets_links_next_to_its_labels():
+    m = {"role": "assistant", "text": "x", "route": "coaching", "created_at": "2026-12-17T10:00:00", "rendered": [
+        {"text": "x", "labels": ["[User record]", "[BA guide: ELFT NHS Behavioural Activation Guide, p.3]"]}]}
+    assert views.message(m, date(2026, 12, 17))["segments"][0]["links"] == [None, "/guides/elft_ba#page=3"]
+
+
+def test_guide_opens_inline_for_logged_in_users_only(tmp_path, settings):
+    (tmp_path / "raw").mkdir()
+    (tmp_path / "raw" / guides.by_id("elft_ba").file).write_bytes(b"%PDF-1.4 test")
+    s = dataclasses.replace(settings, sqlite_path=str(tmp_path / "web.db"), raw_docs_dir=str(tmp_path / "raw"))
+    with TestClient(create_app(s, LLM(s, backend=FakeBackend(), clock=Clock("2026-12-17")))) as c:
+        assert c.get("/guides/elft_ba").status_code == 401
+        _login(c)
+        r = c.get("/guides/elft_ba")
+        assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+        assert r.headers["content-disposition"].startswith("inline")
+        assert c.get("/guides/..%2f..%2f.env").status_code == 404 and c.get("/guides/nope").status_code == 404
+        r = c.get("/guides/ubc_tips", follow_redirects=False)            # file missing: the publisher's copy
+        assert r.status_code == 307 and r.headers["location"] == guides.by_id("ubc_tips").source_url

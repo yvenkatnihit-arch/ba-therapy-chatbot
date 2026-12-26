@@ -53,8 +53,13 @@ function badgeClass(label) {
   return "";
 }
 
-function badges(labels) {
-  return (labels || []).map((lab) => `<span class="badge ${badgeClass(lab)}">${esc(lab.replace(/^\[|\]$/g, ""))}</span>`).join("");
+function badges(labels, links) {
+  return (labels || []).map((lab, i) => {
+    const text = esc(lab.replace(/^\[|\]$/g, "")), url = (links || [])[i];     // a BA guide opens at the cited page
+    return url
+      ? `<a class="badge ${badgeClass(lab)}" href="${esc(url)}" target="_blank" rel="noopener" title="Open this page of the guide">${text} ↗</a>`
+      : `<span class="badge ${badgeClass(lab)}">${text}</span>`;
+  }).join("");
 }
 
 function messageEl(m) {
@@ -68,7 +73,7 @@ function messageEl(m) {
     row.appendChild(av);
     const segs = m.segments && m.segments.length ? m.segments : [{ text: m.text, labels: [] }];
     bubble.innerHTML = segs.filter((s) => (s.text || "").trim() || (s.labels || []).length)
-      .map((s) => `<p class="seg-p${s.code ? " code" : ""}">${textToHtml(s.text || "")} ${badges(s.labels)}</p>`).join("");
+      .map((s) => `<p class="seg-p${s.code ? " code" : ""}">${textToHtml(s.text || "")} ${badges(s.labels, s.links)}</p>`).join("");
   } else {
     bubble.textContent = m.text;
   }

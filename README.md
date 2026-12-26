@@ -22,7 +22,7 @@ A chat assistant that coaches people with **Behavioral Activation (BA)**: small,
 
 - **Safety first.** Every message is checked for crisis. Crisis replies are fixed templates with helplines, never written by the LLM, and they work even when the LLM is down.
 - **Stays in scope.** It refuses diagnosis, medication advice, off-topic requests and jailbreak attempts.
-- **Real citations only.** The LLM picks source ids from a given list. Code checks them and writes the document name, page and date.
+- **Real citations only.** The LLM picks source ids from a given list. Code checks them and writes the document name, page and date. **Click a guide citation to open the PDF at that page.**
 - **The user owns the data.** Users can view, export and delete everything stored about them. Logs never contain message text.
 
 ## How it works

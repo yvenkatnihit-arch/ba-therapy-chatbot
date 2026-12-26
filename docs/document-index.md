@@ -35,6 +35,7 @@
 | Example stories | 92 chunks about fictional people, shown as "an example from the guide, not you" |
 | Embedded text | Document name, page and section heading, then the chunk text |
 | Page number cited | The 1-based PDF page, which can differ from the printed number |
+| Citation link | In the chat app, a guide citation opens the PDF at the cited page (`app/web/guides.py`) |
 
 **Safety filter.** Clinician passages on suicide risk or dosage are stored but never searched. With `--llm-safety`, 9 chunks are held back and 410 are searchable. The Docker first run uses only the keyword filter, which is stricter: 17 held back, 402 searchable.
 

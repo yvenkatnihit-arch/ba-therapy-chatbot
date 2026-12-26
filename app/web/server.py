@@ -15,7 +15,7 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -28,7 +28,7 @@ from app.memory import facts as facts_mod
 from app.memory import sessions as sess
 from app.pipeline import Pipeline
 
-from . import insights, views
+from . import guides, insights, views
 from .sessions import COOKIE, SessionStore, UserLocks, WebSession
 
 STATIC = Path(__file__).parent / "static"
@@ -315,6 +315,20 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
     @api.get("/api/approaches")
     def approaches(ws: WebSession = Depends(current)):
         return insights.approaches()         # committed result files only (no LLM, no database)
+
+    # ---------------------------------------------------------------------------- the cited guide
+    @api.get("/guides/{doc_id}")
+    def guide(doc_id: str, ws: WebSession = Depends(current)):
+        """The PDF the index was built from, so "#page=12" is the page that was cited. If the file is not on this
+        machine, the publisher's copy opens instead."""
+        spec = guides.by_id(doc_id)
+        if spec is None:
+            raise HTTPException(404, "Guide not found.")
+        pdf = s.path(s.raw_docs_dir) / spec.file
+        if pdf.is_file():
+            return FileResponse(pdf, media_type="application/pdf", filename=spec.file,
+                                content_disposition_type="inline")
+        return RedirectResponse(spec.source_url)
 
     # ---------------------------------------------------------------------------- page
     @api.get("/")
