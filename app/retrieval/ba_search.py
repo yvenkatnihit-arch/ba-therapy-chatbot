@@ -1,4 +1,4 @@
-"""Hybrid retrieval over the BA chunks (PLAN 3): FTS5 BM25 + dense cosine, fused with RRF.
+"""Hybrid retrieval over the BA chunks: FTS5 BM25 + dense cosine, fused with RRF.
 
     search(conn, llm, kb_query, settings, variant="hybrid") -> BASearchResult
 

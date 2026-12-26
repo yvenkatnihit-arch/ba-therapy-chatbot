@@ -1,4 +1,4 @@
-"""Corpus manifest: which PDF pages are indexed, and with what metadata (PLAN 2).
+"""Corpus manifest: which PDF pages are indexed, and with what metadata.
 
 `config/manifest.yaml` is the single source of truth for page selection (baseline of upgrade U2).
 """

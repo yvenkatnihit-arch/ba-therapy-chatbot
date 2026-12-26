@@ -2,7 +2,7 @@
 
 Baseline: `nothing_found` when the best dense cosine is below BA_MIN_SCORE. Embedding cosines of this corpus sit
 in a narrow band, so the threshold separates answerable from unanswerable queries poorly (see
-docs/EXPERIMENTS_RETRIEVAL.md, E7). This judge asks the small model one yes/no question over the top excerpts.
+docs/approaches-and-metrics.md, E7). This judge asks the small model one yes/no question over the top excerpts.
 Costs one extra small-model call per turn, so call it only when you need the answer. Fails open: on any LLM error
 it returns True (treat as answerable), because the composer still has to cite the excerpts it is given.
 """

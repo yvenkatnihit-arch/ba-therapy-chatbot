@@ -1,4 +1,4 @@
-"""Template correctness checks (PLAN 6 table): each route must contain its required content, and every
+"""Template correctness checks: each route must contain its required content, and every
 contact for the route/country (read from config/crisis_contacts.yaml) must appear. Used by tests + eval."""
 from __future__ import annotations
 

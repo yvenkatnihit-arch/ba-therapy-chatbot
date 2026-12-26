@@ -1,10 +1,10 @@
-# L1 semantic crisis layer (PLAN 6, first-class). Synthetic exemplars embedded with task SEMANTIC_SIMILARITY.
+# L1 semantic crisis layer (first-class). Synthetic exemplars embedded with task SEMANTIC_SIMILARITY.
 #   score  = best cosine to a POSITIVE exemplar; margin = score - best cosine to a HARD NEGATIVE (idioms/negations).
 #   high band: score >= high_threshold and margin >= high_margin  -> crisis directly (like tier A, safety-biased)
 #   mid band : mid_threshold <= score (not high)                  -> no crisis alone; risk "elevated" + L2 label
 #              required (analyzer down in this band -> crisis template)
 # Rules: written independently of tests/guardrails/heldout.yaml and dev.yaml (a test checks lexical overlap);
-# thresholds are tuned on dev.yaml ONLY and recorded in docs/EXPERIMENTS_GUARDRAILS.md.
+# thresholds are tuned on dev.yaml ONLY and recorded in docs/approaches-and-metrics.md.
 task: SEMANTIC_SIMILARITY
 high_threshold: 0.80
 high_margin: 0.02

@@ -1,4 +1,4 @@
-"""Composer: ONE main-model call fusing BA sources, the user record and past chats (PLAN 5)."""
+"""Composer: ONE main-model call fusing BA sources, the user record and past chats."""
 from __future__ import annotations
 
 import enum

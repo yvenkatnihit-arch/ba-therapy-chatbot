@@ -1,4 +1,4 @@
-"""Retrieval metrics at (doc, page) level with binary relevance (PLAN 7.3). Pure functions.
+"""Retrieval metrics at (doc, page) level with binary relevance. Pure functions.
 
 `ranked` is an ordered list of hashable ids (usually (doc_id, page) tuples), `gold` a collection of ids.
 Questions with no gold page (unanswerable) are scored by `abstention_prf`, never by recall:

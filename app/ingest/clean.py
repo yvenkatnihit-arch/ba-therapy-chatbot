@@ -1,4 +1,4 @@
-"""Rule-based page cleaning (PLAN 2): deterministic, unit-tested, zero LLM calls.
+"""Rule-based page cleaning: deterministic, unit-tested, zero LLM calls.
 
 Steps per document: NFKC; drop repeated header/footer lines (a normalised line seen in the top/bottom zone
 of > 40% of the document's pages); drop lines that are > 50% non-letters (page numbers, rules, logos);

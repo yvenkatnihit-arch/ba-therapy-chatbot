@@ -1,4 +1,4 @@
-"""Deterministic generation metrics G-1, G-4, G-5, G-6 + helpers for the judge-based G-2/G-3 (PLAN 7.3).
+"""Deterministic generation metrics G-1, G-4, G-5, G-6 + helpers for the judge-based G-2/G-3.
 
 Shapes (the pipeline contract, see eval/suites/generation.py):
   segments: [{"text": str, "source_ids": [str], "labels": [str]}]

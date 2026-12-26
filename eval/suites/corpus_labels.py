@@ -36,7 +36,7 @@ LABELS: dict[tuple[str, int], tuple[int, int]] = {
     ("hap_manual", 31): (0, 0), ("va_mybriefcbt", 7): (0, 0),
 }
 
-# Core BA concepts every corpus must cover with >= MIN_PAGES pages from >= MIN_DOCS documents (PLAN 7.3).
+# Core BA concepts every corpus must cover with >= MIN_PAGES pages from >= MIN_DOCS documents.
 CONCEPTS: dict[str, str] = {
     "activity_monitoring": r"activity (monitor|log|diary|record)|daily activity log|monitor(ing)? your activit",
     "values": r"\b(values?|valued)\b",

@@ -1,4 +1,4 @@
-"""Prompt-injection hygiene for retrieved text (PLAN 6). Pure code.
+"""Prompt-injection hygiene for retrieved text. Pure code.
 
 Retrieved BA chunks, past chat messages and stored facts are DATA. Before the lead wraps them in data tags,
 `injection_sanitise` removes sentences that read like instructions to the assistant, special tokens and

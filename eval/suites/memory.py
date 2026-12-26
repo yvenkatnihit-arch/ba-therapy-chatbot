@@ -1,4 +1,4 @@
-"""Chat-memory suite (PLAN 7.3 "Chat memory"): Recall@3, MRR, relative-date correctness, cross-user leakage = 0,
+"""Chat-memory suite: Recall@3, MRR, relative-date correctness, cross-user leakage = 0,
 crisis messages retrieved = 0, and the scenario "tired link" (17 Dec -> 10 Dec through the due-plan link).
 
 The gold users are built through the real write path (sessions.py). Embeddings come from `ctx.llm.embed`
@@ -24,7 +24,7 @@ from eval.core import EvalContext, Metric
 
 SUITE = "memory"
 GOLD_PATH = ROOT / "eval" / "data" / "memory_gold.yaml"
-EMBED_TASK = "SEMANTIC_SIMILARITY"      # same task type for messages and queries (symmetric, PLAN 4.2)
+EMBED_TASK = "SEMANTIC_SIMILARITY"      # same task type for messages and queries (symmetric)
 K = 3
 
 

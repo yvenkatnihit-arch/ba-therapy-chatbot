@@ -1,4 +1,4 @@
-"""Exact resume (PLAN 4.5): the reloaded chat equals what the user saw; replies are never regenerated."""
+"""Exact resume: the reloaded chat equals what the user saw; replies are never regenerated."""
 import json
 
 import pytest

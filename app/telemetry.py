@@ -1,4 +1,4 @@
-"""agent_runs: one row per user turn, aggregated from its llm_calls (PLAN 8)."""
+"""agent_runs: one row per user turn, aggregated from its llm_calls."""
 from __future__ import annotations
 
 import sqlite3

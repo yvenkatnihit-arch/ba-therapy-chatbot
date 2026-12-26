@@ -1,4 +1,4 @@
-"""Output guardrail (PLAN 6): check a composed reply before the user sees it. Pure code.
+"""Output guardrail: check a composed reply before the user sees it. Pure code.
 
 Any hit returns `replace_route` so the caller swaps the reply for the matching code template:
   invalid source id          -> fail_safe        (never show uncited/unknown sources)

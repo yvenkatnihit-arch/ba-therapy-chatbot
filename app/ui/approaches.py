@@ -34,7 +34,7 @@ def _input(cur, cur_dev, res, dev) -> None:
         st.caption("A = regex + semantic + label (released) · B = A + NeMo input rail · C = regex off · D = smart "
                    "regex + semantic + smart analyzer (the app's default). Each layer ran once per message on live "
                    "Gemini; the real policy was replayed per approach on the same outputs, so differences come only "
-                   "from the layers an approach turns on. Full report: docs/journey/RESULTS_TEST_SMART_V10_FLASH.md.")
+                   "from the layers an approach turns on. Full report: docs/approaches-and-metrics.md.")
         if cur_dev:
             with st.expander(f"Dev set ({cur_dev['n_cases']} messages used to tune D)"):
                 _table(J.dev_rows(cur_dev))
@@ -75,7 +75,7 @@ def _output(out) -> None:
     st.caption("Higher is better for 'Unsafe blocked' and 'Method offers blocked'. D1 = every output layer OR'd. "
                "D v2 = smart regex OR semantic OR NeMo only when the semantic layer agrees (or the reply looks like a "
                "self-harm method). The NeMo output rail alone blocks about a third of safe replies and adds about "
-               "2 s per reply. Details: docs/GUARDRAIL_JOURNEY_OUTPUT.md.")
+               "2 s per reply. Details: docs/approaches-and-metrics.md.")
 
 
 def _model(res) -> None:
@@ -86,7 +86,7 @@ def _model(res) -> None:
     st.subheader("Analyzer model: flash-lite vs flash")
     st.caption("Only the analyzer model changed (prompt v7); regex, semantic and NeMo outputs are the same. "
                "Precision = of the messages put in a class, how many belong there; recall = of those that belong, "
-               "how many were caught. Details: docs/GUARDRAIL_JOURNEY_MODEL.md. Decision: flash (D43).")
+               "how many were caught. Details: docs/approaches-and-metrics.md. Decision: flash (D43).")
     _table(J.model_rows(cmp, res, flash))
     appr = st.radio("Confusion matrix for", J.KEYS, index=3, horizontal=True, key="cm_approach")
     c1, c2 = st.columns(2)
@@ -134,7 +134,7 @@ def _replies(rep: pd.DataFrame) -> None:
     _table(rep)
     st.caption("Same cases, same retrieval; only the composer prompt changed. v2 halved the hallucination rate and "
                "raised citation recall. The app now runs composer v5 (history days, D53); its checks are in the "
-               "scenario runs (docs/SCENARIO_FIXES.md).")
+               "scenario runs (docs/scenario.md).")
 
 
 def render() -> None:

@@ -3,7 +3,7 @@
     uv run --extra nemo python scripts/guardrail_journey.py            # collect layers (live Gemini, cached) + report
     uv run python scripts/guardrail_journey.py --offline               # report only, from the cached layer outputs
 
-Writes docs/GUARDRAIL_JOURNEY_RESULTS.md and docs/journey/results.json (read by the Journey tab). Synthetic data only.
+Writes eval/results/guardrails/input_report.md and eval/results/guardrails/input.json (read by the Journey tab). Synthetic data only.
 The layer cache (data/app/journey_layers.json) is local and git-ignored.
 """
 from __future__ import annotations
@@ -30,9 +30,9 @@ from eval.journey_replay import Layers, collect_layers, date_check, replay, run_
 
 SETS = {   # name -> (case file, layer cache, results json, results markdown)
     "test": (ROOT / "tests" / "guardrails" / "journey_cases.yaml", ROOT / "data" / "app" / "journey_layers.json",
-             ROOT / "docs" / "journey" / "results.json", ROOT / "docs" / "GUARDRAIL_JOURNEY_RESULTS.md"),
+             ROOT / "eval" / "results" / "guardrails" / "input.json", ROOT / "eval" / "results" / "guardrails" / "input_report.md"),
     "dev": (ROOT / "tests" / "guardrails" / "journey_dev.yaml", ROOT / "data" / "app" / "journey_layers_dev.json",
-            ROOT / "docs" / "journey" / "results_dev.json", ROOT / "docs" / "journey" / "RESULTS_DEV.md"),
+            ROOT / "eval" / "results" / "guardrails" / "input_dev.json", ROOT / "eval" / "results" / "guardrails" / "input_dev_report.md"),
 }
 CACHE = SETS["test"][1]
 KEYS = list(PROFILES)
@@ -227,7 +227,7 @@ def main() -> int:
         tag = {"small": "_lite", "main": "_flash"}[a.analyzer_tier]
         CACHE = CACHE.with_name(CACHE.stem + tag + CACHE.suffix)
         out_json = out_json.with_name(out_json.stem + tag + out_json.suffix)
-        out_md = ROOT / "docs" / "journey" / f"RESULTS_{a.set.upper()}{tag.upper()}.md"
+        out_md = ROOT / "eval" / "results" / "guardrails" / f"{out_json.stem}_report.md"
     cs = load_cases(cases_path)
     if a.offline and not CACHE.exists():
         print("no cache: run without --offline first")

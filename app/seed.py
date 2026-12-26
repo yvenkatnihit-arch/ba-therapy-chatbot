@@ -1,4 +1,4 @@
-"""Seeded demo data (PLAN 4.3, T3). Synthetic users and history only.
+"""Seeded demo data (T3). Synthetic users and history only.
 
 fixture  inserts everything WITH precomputed vectors from data/seed/vectors.json, so it needs no API key (CI).
 replay   inserts users and every session except those marked "replay": those user messages are returned so the

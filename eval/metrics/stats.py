@@ -1,4 +1,4 @@
-"""Small-sample statistics for the eval harness (PLAN 7.1). Pure functions, seeded, no I/O."""
+"""Small-sample statistics for the eval harness. Pure functions, seeded, no I/O."""
 from __future__ import annotations
 
 import math

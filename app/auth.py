@@ -1,4 +1,4 @@
-"""Username + password auth (PLAN 4.4). argon2id hashes; no plaintext, no hashes in logs or exports."""
+"""Username + password auth. argon2id hashes; no plaintext, no hashes in logs or exports."""
 from __future__ import annotations
 
 import re

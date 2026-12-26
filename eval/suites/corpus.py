@@ -1,4 +1,4 @@
-"""Corpus-quality suite (PLAN 7.3 "Corpus"). Deterministic, no LLM calls.
+"""Corpus-quality suite. Deterministic, no LLM calls.
 
 DB metrics (from ba_chunks): empty pages, chunk-size percentiles, flagged chunks that are retrievable (must be 0),
 near-duplicate rate, concept coverage. PDF metrics (need RAW_DOCS_DIR, skipped with a note otherwise): noise ratio

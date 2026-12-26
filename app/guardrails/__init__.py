@@ -1,4 +1,4 @@
-"""Guardrails module (PLAN 6): code decides; the LLM label is one input; NeMo is an optional second opinion.
+"""Guardrails module: code decides; the LLM label is one input; NeMo is an optional second opinion.
 
 Typical wiring in the pipeline (the lead owns it):
 

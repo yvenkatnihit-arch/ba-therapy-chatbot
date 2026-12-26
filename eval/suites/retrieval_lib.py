@@ -1,4 +1,4 @@
-"""BA-document retrieval suite (PLAN 7.3 "Retrieval"). Gold: eval/data/retrieval_gold.yaml (model-annotated, needs a
+"""BA-document retrieval suite. Gold: eval/data/retrieval_gold.yaml (model-annotated, needs a
 human spot-check). Hits are deduplicated to (doc, page) before scoring, so two chunks of one page count once.
 
 Metrics over the answerable queries: recall@4 (primary), hit@4, mrr, precision@4, recall@20 (the pre-diversity
@@ -30,7 +30,7 @@ GOLD_PATH = ROOT / "eval" / "data" / "retrieval_gold.yaml"
 DEFAULT_VARIANT = "hybrid+kb"
 K = 4
 K_WIDE = 20
-CLEAR_NET_WINS = 6          # a difference counts as clear only with at least this many net per-query wins (PLAN 7.4)
+CLEAR_NET_WINS = 6          # a difference counts as clear only with at least this many net per-query wins
 QTYPES = ("page_seeded", "conversational", "scenario")
 
 

@@ -1,4 +1,4 @@
-"""Pure data functions behind the Observability tab (testable without Streamlit). PLAN 8.
+"""Pure data functions behind the Observability tab (testable without Streamlit).
 
 Every query returns counts, codes, versions and timings only: no message text, facts or user ids.
 """

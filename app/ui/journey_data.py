@@ -6,11 +6,11 @@ from pathlib import Path
 
 from app.config import ROOT
 
-RESULTS = ROOT / "docs" / "journey" / "results.json"
-RESULTS_DEV = ROOT / "docs" / "journey" / "results_dev.json"
-OUTPUT = ROOT / "docs" / "journey" / "output_results.json"
-RESULTS_FLASH = ROOT / "docs" / "journey" / "results_flash.json"
-MODEL_COMPARE = ROOT / "docs" / "journey" / "model_compare.json"
+RESULTS = ROOT / "eval" / "results" / "guardrails" / "input.json"
+RESULTS_DEV = ROOT / "eval" / "results" / "guardrails" / "input_dev.json"
+OUTPUT = ROOT / "eval" / "results" / "guardrails" / "output.json"
+RESULTS_FLASH = ROOT / "eval" / "results" / "guardrails" / "input_flash.json"
+MODEL_COMPARE = ROOT / "eval" / "results" / "guardrails" / "model_compare.json"
 KEYS = ["A", "B", "C", "D"]
 
 STORY = [

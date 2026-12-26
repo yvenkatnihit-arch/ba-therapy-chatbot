@@ -1,4 +1,4 @@
-"""Build chunk records from PDFs and write them (with embeddings) to ba_chunks + ba_chunks_fts (PLAN 2).
+"""Build chunk records from PDFs and write them (with embeddings) to ba_chunks + ba_chunks_fts.
 
 Pipeline per document: extract all pages -> clean (needs every page for header/footer detection) -> keep the
 manifest's pages -> chunk -> keyword safety tag. Flagged chunks are stored but not embedded and not in FTS.

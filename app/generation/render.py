@@ -1,4 +1,4 @@
-"""Code renders labels, citations and the disclaimer. The LLM never writes them (PLAN 5)."""
+"""Code renders labels, citations and the disclaimer. The LLM never writes them."""
 from __future__ import annotations
 
 import re

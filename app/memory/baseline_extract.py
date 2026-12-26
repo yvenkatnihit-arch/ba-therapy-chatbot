@@ -1,4 +1,4 @@
-"""Timeboxed regex baseline fact extractor (PLAN 4.1, U7). Used only in eval, to show how much the analyzer's
+"""Timeboxed regex baseline fact extractor (U7). Used only in eval, to show how much the analyzer's
 structured `fact_ops` improves slot F1 and update accuracy.
 
 Covers exactly three things: mood ratings ("mood 4/10"), plans with a day ("I will ... on Monday") and

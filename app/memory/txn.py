@@ -1,4 +1,4 @@
-"""Atomic write blocks that work standalone or inside a caller's transaction (PLAN 4.5: one transaction/turn)."""
+"""Atomic write blocks that work standalone or inside a caller's transaction (one transaction/turn)."""
 from __future__ import annotations
 
 import sqlite3

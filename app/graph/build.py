@@ -1,6 +1,6 @@
 """The turn graph: which node runs after which. Nodes are in intake, safety, coaching and reply; nothing here does work.
 
-    print(diagram())      # the Mermaid picture in docs/LANGGRAPH_MIGRATION.md is this output
+    print(diagram())      # the Mermaid picture in docs/architecture.md is this output
 """
 from __future__ import annotations
 

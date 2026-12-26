@@ -1,4 +1,4 @@
-# Per-model capabilities and date-ranged prices (USD per 1M tokens). PLAN section 5, 5.1.
+# Per-model capabilities and date-ranged prices (USD per 1M tokens).
 # thinking: "level" (Gemini 3.x: thinking_level) or "budget" (2.5: thinking_budget).
 models:
   gemini-3.6-flash:

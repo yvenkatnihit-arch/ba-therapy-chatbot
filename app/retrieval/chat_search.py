@@ -1,4 +1,4 @@
-"""Chat-memory RAG (PLAN 4.2): which of THIS user's past messages relate to the new one?
+"""Chat-memory RAG: which of THIS user's past messages relate to the new one?
 
 - Vectors live in Chroma (`app/vectorstore.py`); text, dates and the crisis flag live in SQLite (D38).
 - User-role messages by default; crisis / exclude_from_memory rows never come back; every query filters by user_id.

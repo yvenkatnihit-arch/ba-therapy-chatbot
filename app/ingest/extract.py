@@ -1,6 +1,6 @@
-"""PDF text extraction with PyMuPDF, one record per page (PLAN 2).
+"""PDF text extraction with PyMuPDF, one record per page.
 
-Deviation from the plan (docs/corpus_report.md): `sort=True` is NOT used. On this corpus it silently drops
+Deviation from the plan (docs/document-index.md): `sort=True` is NOT used. On this corpus it silently drops
 glyphs that sit in ligature fonts ("positive" -> "positve", "difficult" -> "difcult") and, on the two-column
 ABCT sheet, pads lines with hundreds of spaces. Stream order (`sort=False`) kept every word and read the
 main column before the sidebar. A document can opt in with `sort: true` in the manifest if ever needed.

@@ -10,9 +10,9 @@ import pandas as pd
 from app.config import ROOT
 from app.ui import journey_data as J
 
-CURRENT = ROOT / "docs" / "journey" / "results_smart_v10_flash.json"        # analyzer_smart v10 on flash (D54)
-CURRENT_DEV = ROOT / "docs" / "journey" / "results_dev_smart_v10_flash.json"
-RETRIEVAL = ROOT / "docs" / "journey" / "retrieval_results.json"
+CURRENT = ROOT / "eval" / "results" / "guardrails" / "input_smart_v10_flash.json"        # analyzer_smart v10 on flash (D54)
+CURRENT_DEV = ROOT / "eval" / "results" / "guardrails" / "input_dev_smart_v10_flash.json"
+RETRIEVAL = ROOT / "eval" / "results" / "retrieval" / "bakeoff.json"
 HISTORY = ROOT / "eval" / "reports" / "history.csv"
 
 FACT_METRICS = [("slot_precision_strict", "precision"), ("slot_recall_strict", "recall"), ("slot_f1_strict", "F1"),

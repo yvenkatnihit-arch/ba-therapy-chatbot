@@ -1,6 +1,6 @@
 """Turn a user's message into technique-language search terms for the BA library (experiment E4).
 
-In the live pipeline this job is done by the analyzer's `kb_query` field at no extra cost (PLAN 3). This module
+In the live pipeline this job is done by the analyzer's `kb_query` field at no extra cost. This module
 is the stand-alone version used by the retrieval evals: one small-model call per message, cached on disk so a
 rerun costs nothing. If the call fails the raw message is used, so retrieval never breaks on the rewrite.
 """

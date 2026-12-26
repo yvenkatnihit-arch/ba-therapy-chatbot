@@ -1,4 +1,4 @@
-"""Eval harness entry point (PLAN 7.5).
+"""Eval harness entry point.
 
     python -m eval.run --suite corpus|retrieval|facts|memory|generation|guardrails|all [--offline] [--variant NAME]
                        [--pipeline package.module:function] [--judge-unvalidated]

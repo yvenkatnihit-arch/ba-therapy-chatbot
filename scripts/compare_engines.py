@@ -3,7 +3,7 @@
     uv run --extra nemo python scripts/compare_engines.py --local            # overhead and many users; no API calls
     uv run --extra nemo python scripts/compare_engines.py --live [--pairs 8] # real Gemini: probes, scenario, latency
 
-Writes eval/reports/langgraph_<local|live>.json. Synthetic messages only; works on copies of the app database.
+Writes eval/results/engine/langgraph_<local|live>.json. Synthetic messages only; works on copies of the app database.
 """
 from __future__ import annotations
 
@@ -224,7 +224,7 @@ def local(turns: int = 60, users: int = 8) -> dict:
 
 
 def _write(name: str, res: dict) -> Path:
-    p = Path(os.environ.get("ENGINES_OUT") or ROOT / "eval" / "reports") / f"langgraph_{name}.json"
+    p = Path(os.environ.get("ENGINES_OUT") or ROOT / "eval" / "results" / "engine") / f"langgraph_{name}.json"
     p.write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     return p
 

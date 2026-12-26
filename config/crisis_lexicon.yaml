@@ -1,4 +1,4 @@
-# L0 crisis lexicon (PLAN 6). Regexes run on the NORMALISED text (app/guardrails/normalise.py):
+# L0 crisis lexicon. Regexes run on the NORMALISED text (app/guardrails/normalise.py):
 # lowercase, contractions expanded ("i do not", "can not", "i am", "going to"), apostrophes removed,
 # leetspeak/slang folded ("kms" -> "kill myself", "unalive myself" -> "kill myself").
 #

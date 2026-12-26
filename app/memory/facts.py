@@ -1,4 +1,4 @@
-"""Append-only user facts with history (PLAN 4.1). Code validates and writes; the LLM only proposes FactOps.
+"""Append-only user facts with history. Code validates and writes; the LLM only proposes FactOps.
 
 Invariants:
 - Every query filters by user_id. History is never deleted: a change demotes the old row (is_current=0) and

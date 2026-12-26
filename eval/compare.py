@@ -1,4 +1,4 @@
-"""Per-query comparison of two eval runs (PLAN 7.1, 7.5) and improvement-log entries (docs/IMPROVEMENTS.md).
+"""Per-query comparison of two eval runs and improvement-log entries (eval/results/improvement_log.md).
 
     python -m eval.compare RUN_A RUN_B [--metric NAME] [--suite S] [--variant-a X --variant-b Y]
                            [--log-entry U4 --title "Query formulation: raw -> kb_query"]
@@ -22,7 +22,7 @@ from eval import report
 from eval.metrics import stats
 
 REPORTS_DIR = ROOT / "eval" / "reports"
-IMPROVEMENTS = ROOT / "docs" / "IMPROVEMENTS.md"
+IMPROVEMENTS = ROOT / "eval" / "results" / "improvement_log.md"
 MIN_NET_WINS = 6
 
 
@@ -188,7 +188,7 @@ def build_log_entry(uid: str, title: str, comps: list[Comparison], a: Run, b: Ru
     n = head.n or 1
     suggest = "KEEP" if head.clear and head.diff > 0 else "REJECT"
     return (f"## {uid} {title}   ({date}, runs {a.meta.get('run_id', '?')} -> {b.meta.get('run_id', '?')}, prompt {prompt})\n"
-            f"Trigger:   <metric = value, threshold from PLAN 7.6: fill in>\n"
+            f"Trigger:   <metric = value, target threshold: fill in>\n"
             f"Change:    <what changed, behind which flag: fill in>\n"
             f"Result:    {res}{also}\n"
             f"Cost:      {calls / n:+.2f} LLM calls/turn, {tok / n:+.0f} tokens/turn, {tel['latency_ms'] / n:+.0f} ms/turn\n"
@@ -210,7 +210,7 @@ def append_log_entry(path: Path, uid: str, title: str, entry: str, comps: list[C
         end = next((i for i, ln in enumerate(lines) if ln.startswith("## Entry template")), len(lines))
         last = max((i for i, ln in enumerate(lines[:end]) if ln.startswith("|")), default=None)
         if last is None:
-            raise ValueError("no summary table found in IMPROVEMENTS.md")
+            raise ValueError("no summary table found in the improvement log")
         lines.insert(last + 1, row)
     text = "\n".join(lines)
     marker = "## Entry template"
@@ -246,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
     tel = telemetry_delta(a, b, args.suite)
     print("Cost delta:", format_telemetry(tel, comps[0].n))
     entry = build_log_entry(args.log_entry or "Ux", args.title, comps, a, b, tel)
-    print("\nImprovement-log entry (paste into docs/IMPROVEMENTS.md):\n")
+    print("\nImprovement-log entry (paste into eval/results/improvement_log.md):\n")
     print(entry)
     if args.log_entry:
         if not re.fullmatch(r"U\d+", args.log_entry):

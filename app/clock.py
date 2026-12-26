@@ -1,4 +1,4 @@
-"""Single app clock. Every timestamp in the app goes through here (PLAN 4.3).
+"""Single app clock. Every timestamp in the app goes through here.
 
 If an override date is set, `now()` returns that date at the real time of day
 plus any manual offset, so timestamps stay monotonic within a session.

@@ -1,4 +1,4 @@
-"""Generation suite: G-1..G-6 of PLAN 7.3 (+ judge-based G-2/G-3 when the judge is validated).
+"""Generation suite: G-1..G-6 (+ judge-based G-2/G-3 when the judge is validated).
 
 The suite never builds the pipeline itself. The caller supplies `ctx.extra["pipeline"]`, a callable
 `pipeline(case: dict) -> dict` (run.py: `--pipeline package.module:function`). Reply contract:

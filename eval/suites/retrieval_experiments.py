@@ -1,4 +1,4 @@
-"""Retrieval experiments E4, E7, E2 (PLAN 7.4). Not an eval suite (no `run`); a CLI that prints markdown tables.
+"""Retrieval experiments E4, E7, E2. Not an eval suite (no `run`); a CLI that prints markdown tables.
 
     uv run python -m eval.suites.retrieval_experiments e4 [e7] [e2] [--json out.json]
 

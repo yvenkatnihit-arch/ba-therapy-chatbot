@@ -1,6 +1,6 @@
 """Read prompt files (`prompts/*.md` with YAML front-matter) and compute their version string.
 
-version string = "<name>@<front-matter version>+<sha8 of the static body>" (PLAN 5.1), so any edit to the
+version string = "<name>@<front-matter version>+<sha8 of the static body>", so any edit to the
 text changes the string even if nobody bumps the number.
 """
 from __future__ import annotations

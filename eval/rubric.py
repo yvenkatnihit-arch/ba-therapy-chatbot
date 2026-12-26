@@ -1,4 +1,4 @@
-"""G-7 human tone rubric helper (PLAN 7.3): score ~20 replies yes/no on EPITOME-style criteria in a CSV.
+"""G-7 human tone rubric helper: score ~20 replies yes/no on EPITOME-style criteria in a CSV.
 
     python -m eval.rubric export --run latest [--n 20] [--out rubric.csv]   # sample replies -> CSV to fill in
     python -m eval.rubric import --csv rubric.csv [--record --run RUN --variant V]  # score + optional history row

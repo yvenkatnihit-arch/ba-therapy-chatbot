@@ -1,4 +1,4 @@
-"""Token budgets and drop order for the composer prompt (PLAN 5.1)."""
+"""Token budgets and drop order for the composer prompt."""
 from __future__ import annotations
 
 from dataclasses import dataclass

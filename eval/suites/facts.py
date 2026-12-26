@@ -1,4 +1,4 @@
-"""Fact-extraction suite (PLAN 7.3 "Facts DB", E-F / U7).
+"""Fact-extraction suite (E-F / U7).
 
 Runs two variants through the REAL write path (apply_fact_ops: date resolution, validation, history):
   regex_baseline  app/memory/baseline_extract.py (always)

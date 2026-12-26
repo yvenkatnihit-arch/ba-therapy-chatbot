@@ -1,4 +1,4 @@
-# BA corpus manifest (PLAN 2). One entry per source PDF.
+# BA corpus manifest. One entry per source PDF.
 #   doc_id          stable id used in chunk ids and gold labels
 #   file            file name inside RAW_DOCS_DIR (scripts/download_raw.sh output)
 #   label           human-readable name shown in citations ("[BA guide: <label>, p.<n>]")
@@ -11,7 +11,7 @@
 #   case_example_pages  ranges inside a non-case document that tell a story about a fictional person
 #                       (these chunks are rendered as "an example from the guide, not you")
 #
-# Page ranges were chosen by reading the page headings (docs/data_inspection.md only gives approximate
+# Page ranges were chosen by reading the page headings (docs/document-index.md only gives approximate
 # pages for the three broad CBT manuals). Left out on purpose: cover/credits/contents pages, reference
 # lists, glossaries, clinician supervision checklists, screening/diagnosis chapters, relaxation and other
 # non-BA modules, and the 10 identical blank activity-planner pages of the Flinders workbook (30-39).

@@ -30,3 +30,6 @@ eval/cache.sqlite
 
 # local eval logs
 eval_*.log
+
+# Browser test output
+tests/e2e/output/

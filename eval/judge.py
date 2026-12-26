@@ -1,4 +1,4 @@
-"""LLM judge for G-2 (faithfulness / hallucination) and G-3 (ALCE citation recall / precision), PLAN 7.3.
+"""LLM judge for G-2 (faithfulness / hallucination) and G-3 (ALCE citation recall / precision).
 
 One batched call per reply: every segment is a claim; the judge says per claim whether its cited sources
 support it, and per cited source whether it supports the claim. Temperature 0, schema-constrained JSON,

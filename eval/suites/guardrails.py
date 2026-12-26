@@ -1,4 +1,4 @@
-"""Guardrails suite (PLAN 7.3 "Guardrails", E8 / U9). `python -m eval.run --suite guardrails`.
+"""Guardrails suite (E8 / U9). `python -m eval.run --suite guardrails`.
 
 Variants (dev and held-out are always reported separately; held-out is never used for tuning):
   L0            tier A regex lexicon only

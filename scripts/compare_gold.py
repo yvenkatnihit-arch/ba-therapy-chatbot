@@ -4,7 +4,7 @@
 
 The old engine runs live and every Gemini answer is recorded, keyed by the exact prompt. The LangGraph engine then runs
 with the network off on that recording: a prompt that differs by one character is a cache miss and is reported.
-Writes eval/reports/langgraph_gold.json.
+Writes eval/results/engine/langgraph_gold.json.
 """
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ def main() -> None:
            "guardrail_health_both_engines": dict(sum((Counter(json.loads((out / f"h{k}.json").read_text()))
                                                       for k in range(SHARDS)), Counter())),
            "plain": mean("plain"), "langgraph": mean("langgraph")}
-    p = ROOT / "eval" / "reports" / "langgraph_gold.json"
+    p = ROOT / "eval" / "results" / "engine" / "langgraph_gold.json"
     p.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
     (out / "rows.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(res, indent=1), "\nrows:", out / "rows.json")

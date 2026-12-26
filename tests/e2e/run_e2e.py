@@ -9,7 +9,7 @@ What it does (no app code is changed or patched):
   2. drives them with Playwright like a user would: sign up, log in, chat the 10 Dec / 17 Dec scenario, guardrail
      attacks, the crisis path, My data / export / delete, dashboard, reload/resume, two users at once;
   3. after each step it checks what the user SEES (page text) and what was STORED (SQLite + Chroma);
-  4. writes docs/E2E_TEST_RESULTS.md (generated table: expected vs actual) and screenshots to docs/screenshots/e2e/.
+  4. writes tests/e2e/output/results.md (generated table: expected vs actual) and screenshots to tests/e2e/output/screenshots/.
 
 It never prints or stores the API key. Synthetic data only. Playwright is not a project dependency on purpose
 (`uv run --with` adds it for this run only). The file is not named test_*.py so `pytest` does not collect it.
@@ -43,8 +43,8 @@ from app import vectorstore  # noqa: E402
 
 SRC_DB = ROOT / "data" / "app" / "app.db"
 E2E_DB = ROOT / "data" / "app" / "e2e.db"
-SHOTS = ROOT / "docs" / "screenshots" / "e2e"
-RESULTS_MD = ROOT / "docs" / "E2E_TEST_RESULTS.md"
+SHOTS = ROOT / "tests" / "e2e" / "output" / "screenshots"
+RESULTS_MD = ROOT / "tests" / "e2e" / "output" / "results.md"
 RESULTS_JSON = ROOT / "data" / "app" / "e2e_results.json"
 SERVER_ENV: dict[str, str] = {}      # extra env for both servers (e.g. GUARDRAILS_NEMO_ENABLED=true), set by --env
 PORT_A, PORT_B = 8610, 8611
@@ -271,8 +271,8 @@ def main() -> int:  # noqa: C901 - one linear script of cases reads best
     ap.add_argument("--only", default="", help="comma-separated case-id prefixes, e.g. A,S")
     ap.add_argument("--headed", action="store_true")
     ap.add_argument("--env", action="append", default=[], metavar="K=V", help="extra env var for the app servers (repeatable)")
-    ap.add_argument("--results", default="", help="markdown results file (default docs/E2E_TEST_RESULTS.md)")
-    ap.add_argument("--shots", default="", help="screenshot folder (default docs/screenshots/e2e)")
+    ap.add_argument("--results", default="", help="markdown results file (default tests/e2e/output/results.md)")
+    ap.add_argument("--shots", default="", help="screenshot folder (default tests/e2e/output/screenshots)")
     args = ap.parse_args()
     global RESULTS_MD, RESULTS_JSON, SHOTS
     for kv in args.env:

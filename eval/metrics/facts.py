@@ -1,4 +1,4 @@
-"""Facts-DB metrics (PLAN 7.3): slot P/R/F1 (strict + lenient), temporal, update and target accuracy.
+"""Facts-DB metrics: slot P/R/F1 (strict + lenient), temporal, update and target accuracy.
 
 A fact is a dict with fact_type, value_text (or value) and event_date (or date); dates are ISO strings.
 """

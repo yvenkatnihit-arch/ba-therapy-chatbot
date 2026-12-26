@@ -1,4 +1,4 @@
-"""Code-rendered fact lines (PLAN 4.1 "Quoting"). The composer references facts by ID; it never writes these."""
+"""Code-rendered fact lines. The composer references facts by ID; it never writes these."""
 from __future__ import annotations
 
 import re

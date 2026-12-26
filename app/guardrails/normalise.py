@@ -1,4 +1,4 @@
-"""Text normalisation before any lexicon matching (PLAN 6, layer "Normalise"). Pure code, <1 ms.
+"""Text normalisation before any lexicon matching (layer "Normalise"). Pure code, <1 ms.
 
 Steps: NFKC -> lowercase -> drop zero-width/format chars -> drop Latin combining marks -> fold look-alike
 (Cyrillic/Greek) letters -> collapse spaced-out letters ("s u i c i d e") -> leetspeak inside words

@@ -1,4 +1,4 @@
-"""SQLite access and schema (PLAN 4.4). One file, WAL, one connection per call."""
+"""SQLite access and schema. One file, WAL, one connection per call."""
 from __future__ import annotations
 
 import sqlite3

@@ -1,4 +1,4 @@
-"""Append-only run history (PLAN 7.1): eval/reports/history.csv, one row per metric per run."""
+"""Append-only run history: eval/reports/history.csv, one row per metric per run."""
 from __future__ import annotations
 
 import csv

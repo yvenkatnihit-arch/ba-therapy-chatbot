@@ -1,4 +1,4 @@
-"""Deterministic date resolution (PLAN 4.1). The LLM never outputs a date: it gives `when_text`, code resolves it.
+"""Deterministic date resolution. The LLM never outputs a date: it gives `when_text`, code resolves it.
 
 Rules (also listed as README assumptions):
 - A weekday name means the next occurrence strictly after today ("Monday" said on a Monday = next Monday).

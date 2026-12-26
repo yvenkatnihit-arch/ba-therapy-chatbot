@@ -1,4 +1,4 @@
-"""Keyword safety tagging for BA chunks (PLAN 2, baseline of upgrade U1).
+"""Keyword safety tagging for BA chunks (baseline of upgrade U1).
 
 A flagged chunk is stored in ba_chunks (safety_flag=1) but is never embedded, never put in the FTS index and
 never returned by retrieval, so suicide-risk assessment text and medication/dosage text from the clinician

@@ -135,10 +135,10 @@ def test_an_in_memory_database_works_without_parallel_nodes(clock):
 
 
 def test_the_diagram_in_the_docs_is_the_real_graph():
-    doc = (ROOT / "docs" / "LANGGRAPH_MIGRATION.md").read_text(encoding="utf-8")
+    doc = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
     for line in diagram().splitlines():
         if "-->" in line or "-.->" in line:
-            assert line.strip() in doc, f"docs/LANGGRAPH_MIGRATION.md is out of date: {line.strip()}"
+            assert line.strip() in doc, f"docs/architecture.md is out of date: {line.strip()}"
 
 
 def test_a_gemini_call_that_never_answers_ends_as_a_timeout(monkeypatch):

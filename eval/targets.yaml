@@ -1,4 +1,4 @@
-# Targets from PLAN 7.3, checked by eval/report.py (PASS / FAIL / INFO).
+# Metric targets, checked by eval/report.py (PASS / FAIL / INFO).
 # Format:  <suite>: {<metric name or fnmatch pattern>: {op: ">=|<=|==|>|<", value: <number>, note: "..."}}
 # A metric without an entry is INFO. Suites own their metric names; if a suite names a metric differently
 # from the keys below, rename the key here (one place) rather than renaming the metric.

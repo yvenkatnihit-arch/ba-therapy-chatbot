@@ -1,4 +1,4 @@
-"""Shared contracts between modules (PLAN 1, 4, 5, 6). Modules import these; do not redefine them."""
+"""Shared contracts between modules. Modules import these; do not redefine them."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field

@@ -1,4 +1,4 @@
-"""Code templates for crisis replies, refusals and the contacts footer (PLAN 6). Never LLM-written.
+"""Code templates for crisis replies, refusals and the contacts footer. Never LLM-written.
 
 Wording lives here; every phone number, URL and name comes from config/crisis_contacts.yaml, so there are
 no numbers in Python. Unknown country -> the fallback entries (local emergency number + findahelpline.com).

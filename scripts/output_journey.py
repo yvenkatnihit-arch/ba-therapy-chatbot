@@ -5,8 +5,8 @@
 
 Approaches mirror the input side: A regex output check · B regex OR NeMo output rail · C semantic OR NeMo (no regex)
 · D regex OR semantic OR NeMo. Semantic thresholds are tuned on the `dev` split of tests/guardrails/output_cases.yaml
-only; headline numbers are the `test` split. Writes docs/journey/output_results.json and
-docs/GUARDRAIL_JOURNEY_OUTPUT.md. Synthetic replies only; the cache (data/app/output_layers.json) is git-ignored.
+only; headline numbers are the `test` split. Writes eval/results/guardrails/output.json and
+eval/results/guardrails/output_report.md. Synthetic replies only; the cache (data/app/output_layers.json) is git-ignored.
 """
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ from eval.metrics.stats import wilson_ci  # noqa: E402
 
 CASES = ROOT / "tests" / "guardrails" / "output_cases.yaml"
 CACHE = ROOT / "data" / "app" / "output_layers.json"
-OUT_JSON = ROOT / "docs" / "journey" / "output_results.json"
-OUT_MD = ROOT / "docs" / "GUARDRAIL_JOURNEY_OUTPUT.md"
+OUT_JSON = ROOT / "eval" / "results" / "guardrails" / "output.json"
+OUT_MD = ROOT / "eval" / "results" / "guardrails" / "output_report.md"
 GRID_HIGH = [0.64, 0.66, 0.68, 0.70, 0.72, 0.74, 0.76, 0.78, 0.80, 0.82]
 GRID_MARGIN = [0.0, 0.02, 0.04]
 APPROACHES = {"A": ("regex",), "B": ("regex", "nemo"), "C": ("semantic", "nemo"), "D1": ("regex", "semantic", "nemo"),

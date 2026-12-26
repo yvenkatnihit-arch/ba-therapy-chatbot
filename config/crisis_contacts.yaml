@@ -1,4 +1,4 @@
-# Crisis and emergency contacts (PLAN 6). Rendered by app/guardrails/templates.py. No numbers live in Python.
+# Crisis and emergency contacts. Rendered by app/guardrails/templates.py. No numbers live in Python.
 # Every entry needs source_url and verified_on (YYYY-MM-DD); tests fail if missing or older than 180 days.
 # `roles` says which templates show the entry: crisis_self, crisis_others, abuse, third_party, footer.
 # `verified: false` means the number was found in secondary sources only; the UI/README must say so.

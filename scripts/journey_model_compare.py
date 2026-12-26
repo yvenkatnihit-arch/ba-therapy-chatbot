@@ -2,10 +2,10 @@
 
     uv run python scripts/journey_model_compare.py
 
-Reads only committed results JSON (no LLM calls): docs/journey/results.json (flash-lite) and results_flash.json,
-plus the dev-set pair and, if present, a flash-lite RE-RUN of the dev set (results_dev_lite.json) used as a
-run-to-run noise yardstick and for analyzer latency. Writes docs/GUARDRAIL_JOURNEY_MODEL.md and
-docs/journey/model_compare.json (read by the Journey tab).
+Reads only committed results JSON (no LLM calls): eval/results/guardrails/input.json and input_flash.json,
+plus the dev-set pair and, if present, a flash-lite RE-RUN of the dev set (input_dev_lite.json) used as a
+run-to-run noise yardstick and for analyzer latency. Writes eval/results/guardrails/model_compare.md and
+eval/results/guardrails/model_compare.json (read by the Journey tab).
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 from eval.journey_classify import CLASSES, ROWS, fmt, summary  # noqa: E402
 from eval.metrics.stats import mcnemar_exact  # noqa: E402
 
-J = ROOT / "docs" / "journey"
+J = ROOT / "eval" / "results" / "guardrails"
 KEYS = ["A", "B", "C", "D"]
 MODELS = ("lite", "flash")
 LABEL = {"lite": "flash-lite", "flash": "flash"}
@@ -121,11 +121,11 @@ def section(lite: dict, flash: dict, title: str, full: bool) -> tuple[list[str],
 
 
 def main() -> int:
-    lite, flash = load("results.json"), load("results_flash.json")
+    lite, flash = load("input.json"), load("input_flash.json")
     if not (lite and flash):
         print("missing results: run scripts/guardrail_journey.py --analyzer-tier main first")
         return 2
-    dev, dev_flash, dev_rerun = load("results_dev.json"), load("results_dev_flash.json"), load("results_dev_lite.json")
+    dev, dev_flash, dev_rerun = load("input_dev.json"), load("input_dev_flash.json"), load("input_dev_lite.json")
     prices = yaml.safe_load((ROOT / "config" / "models.yaml").read_text(encoding="utf-8"))["models"]
     p_lite, p_flash = prices["gemini-3.5-flash-lite"]["prices"][0], prices["gemini-3.6-flash"]["prices"][0]
     L = ["# Analyzer model: flash-lite vs flash (approaches A to D)", "",
@@ -160,7 +160,7 @@ def main() -> int:
             f"flash in {p_flash['input']} / out {p_flash['output']} USD, i.e. about "
             f"{p_flash['input'] / p_lite['input']:.1f}x on input. The analyzer runs on every non-crisis message.", ""]
     L += lat
-    (ROOT / "docs" / "GUARDRAIL_JOURNEY_MODEL.md").write_text("\n".join(L), encoding="utf-8")
+    (ROOT / "eval" / "results" / "guardrails" / "model_compare.md").write_text("\n".join(L), encoding="utf-8")
     (J / "model_compare.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
     for k in KEYS:
         print(k, "pass lite", kn(lite["headline"][k]["pass"]), "flash", kn(flash["headline"][k]["pass"]),

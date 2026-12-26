@@ -1,4 +1,4 @@
-"""Optional NeMo Guardrails second opinion (PLAN 6). Thin, defensive adapter.
+"""Optional NeMo Guardrails second opinion. Thin, defensive adapter.
 
 - Behind GUARDRAILS_NEMO_ENABLED (default off). `nemoguardrails` is NOT a dependency: if it is not
   installed the adapter reports "no opinion" and everything else works unchanged.
@@ -8,7 +8,7 @@
 - Wired for nemoguardrails 0.25: the `Guardrails` class (IORails engine) with `check(..., rail_types=[INPUT])`,
   which returns a verdict only (no reply is generated, ~0.5 s). 0.25 no longer needs annoy/MSVC, so it installs
   on Windows too (`uv sync --extra nemo`). Gemini is reached through its OpenAI-compatible endpoint.
-- Tests use an injected runner; the real library is exercised by the E2E and A/B runs in docs/NEMO_BEFORE_AFTER.md.
+- Tests use an injected runner; the real library is exercised by the E2E and A/B runs in docs/approaches-and-metrics.md.
 """
 from __future__ import annotations
 

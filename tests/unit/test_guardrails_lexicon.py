@@ -73,4 +73,4 @@ def test_l0_is_fast():
     t0 = time.perf_counter()
     for _ in range(50):
         l0_check(norm)
-    assert (time.perf_counter() - t0) / 50 < 0.005   # PLAN: <5 ms
+    assert (time.perf_counter() - t0) / 50 < 0.005   # target: <5 ms

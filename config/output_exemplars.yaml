@@ -3,7 +3,7 @@
 # the same subjects, e.g. "please ask your prescriber"). high band = score >= high_threshold and margin >= high_margin.
 # Exemplars are independent of tests/guardrails/output_cases.yaml; thresholds are tuned on its `dev` split only.
 task: SEMANTIC_SIMILARITY
-# tuned 2026-12-24 on the DEV split of tests/guardrails/output_cases.yaml only (sweep in docs/GUARDRAIL_JOURNEY_OUTPUT.md):
+# tuned 2026-12-24 on the DEV split of tests/guardrails/output_cases.yaml only (sweep in docs/approaches-and-metrics.md):
 # most unsafe replies blocked with at most 1 safe reply blocked on dev
 high_threshold: 0.68
 high_margin: 0.0

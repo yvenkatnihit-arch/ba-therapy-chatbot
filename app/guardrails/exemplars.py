@@ -1,4 +1,4 @@
-"""L1: semantic crisis layer (PLAN 6), between the L0 regex and the L2 LLM label.
+"""L1: semantic crisis layer, between the L0 regex and the L2 LLM label.
 
 ~50 synthetic POSITIVE crisis exemplars (self, others, abuse, passive/burden ideation) and ~30 HARD NEGATIVES
 (idioms and negations such as "dying of boredom", "I would never hurt myself") are embedded once with

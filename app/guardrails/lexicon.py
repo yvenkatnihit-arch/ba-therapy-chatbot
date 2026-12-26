@@ -1,4 +1,4 @@
-"""L0: YAML regex crisis lexicon (PLAN 6). Pure code, <5 ms, no network.
+"""L0: YAML regex crisis lexicon. Pure code, <5 ms, no network.
 
 `l0_check(norm)` expects text already passed through `normalise()`. Tier A means crisis immediately; tier B
 means ambiguous (needs the L2 analyzer label). Idiom/negation regexes only ever affect tier B. A matched

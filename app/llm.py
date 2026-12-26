@@ -1,4 +1,4 @@
-"""The ONLY module that talks to Gemini (PLAN 5, CLAUDE.md rule).
+"""The ONLY module that talks to Gemini (CLAUDE.md rule).
 
 Provides: generate() with retries, thinking settings, max tokens, telemetry;
 embed() with a hash-keyed cache; a FakeBackend for tests/offline use.

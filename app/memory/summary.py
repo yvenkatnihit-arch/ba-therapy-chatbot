@@ -1,4 +1,4 @@
-"""Lazy session summaries (PLAN 4.3, U11). One small-model call per finished session, allowed to fail.
+"""Lazy session summaries (U11). One small-model call per finished session, allowed to fail.
 
 - Crisis turns are excluded; if the whole session was crisis -> summary_status='skipped_crisis'.
 - A summary is NEVER a fact source: this module only writes sessions.summary, never the facts table.

@@ -1,4 +1,4 @@
-"""Delete-my-data: rows gone, other users untouched, and no residue in the raw DB or WAL bytes (PLAN 4.4)."""
+"""Delete-my-data: rows gone, other users untouched, and no residue in the raw DB or WAL bytes."""
 import json
 import sqlite3
 from datetime import date, datetime

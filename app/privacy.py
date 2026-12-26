@@ -1,4 +1,4 @@
-"""Privacy: export and delete a user's data (PLAN 4.4, G4).
+"""Privacy: export and delete a user's data (G4).
 
 Delete (D38): first the user's vectors in the Chroma store (a failure here raises before any SQL change, so the
 user can simply retry), then ONE SQLite transaction: messages, facts, sessions, agent_runs, llm_calls, the user's embed_cache rows

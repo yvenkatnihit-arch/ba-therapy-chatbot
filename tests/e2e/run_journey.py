@@ -63,9 +63,9 @@ def _risk(name: str) -> str:
 
 
 def main() -> int:  # noqa: C901 - one linear script of cases reads best
-    E.RESULTS_MD = E.ROOT / "docs" / "E2E_JOURNEY_RESULTS.md"
+    E.RESULTS_MD = E.ROOT / "tests" / "e2e" / "output" / "journey_results.md"
     E.RESULTS_JSON = E.ROOT / "data" / "app" / "e2e_journey_results.json"
-    E.SHOTS = E.ROOT / "docs" / "screenshots" / "e2e_journey"
+    E.SHOTS = E.ROOT / "tests" / "e2e" / "output" / "journey_screenshots"
     _fresh(LAB_DB)
     _fresh(OFF_DB)
     srv = E.Server("lab", E.PORT_A, LAB_DB, {"GUARDRAIL_LAB": "1", "APP_TODAY_OVERRIDE": TODAY})

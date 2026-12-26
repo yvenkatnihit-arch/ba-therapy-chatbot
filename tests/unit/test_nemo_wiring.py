@@ -1,6 +1,6 @@
 """NeMo Guardrails as an extra, additive input layer: policy, adapter and pipeline wiring (fake model, no network).
 
-The rules under test (docs/NEMO_BEFORE_AFTER.md):
+The rules under test (docs/approaches-and-metrics.md):
   * NeMo can only ADD a refuse_jailbreak candidate; it never hides or lowers a crisis decision;
   * a crisis message never waits on NeMo (L0 tier A answers with zero LLM calls and no NeMo call);
   * errors / timeouts / "not installed" mean "no opinion" and the other layers decide exactly as before;

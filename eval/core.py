@@ -1,4 +1,4 @@
-"""Eval contract (PLAN 7). Every suite module `eval/suites/<name>.py` exposes:
+"""Eval contract. Every suite module `eval/suites/<name>.py` exposes:
 
     def run(ctx: EvalContext) -> list[Metric]
 

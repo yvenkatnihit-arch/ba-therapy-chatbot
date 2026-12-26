@@ -1,4 +1,4 @@
-"""PII-free structured JSON logs (PLAN 8). Never log message text, facts or names."""
+"""PII-free structured JSON logs. Never log message text, facts or names."""
 from __future__ import annotations
 
 import hashlib

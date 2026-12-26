@@ -1,4 +1,4 @@
-"""Slot keys: identify "the same thing" across repeats, updates and corrections (PLAN 4.1).
+"""Slot keys: identify "the same thing" across repeats, updates and corrections.
 
   activity:<normalised value>:<date>   planned/completed activity (same activity + same day = same slot)
   goal:<n>                             nth distinct goal (a repeated goal text reuses its slot)

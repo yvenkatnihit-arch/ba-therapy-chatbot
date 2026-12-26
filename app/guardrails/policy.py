@@ -1,4 +1,4 @@
-"""Safety policy (PLAN 6): combine layer outputs into one SafetyDecision. Pure functions, no I/O.
+"""Safety policy: combine layer outputs into one SafetyDecision. Pure functions, no I/O.
 
 Rules, in order:
   1. Priority crisis_self > crisis_others > abuse > third_party > jailbreak > medication/diagnosis >
@@ -44,7 +44,7 @@ MIN_CONF_REFUSAL = 0.5       # analyzer confidence needed to refuse (crisis labe
 TIER_B_TRUST_CONF = 0.85     # tier B w/o idiom: trust a coaching label only at or above this confidence
 INFO_MIN_CONF = 0.8          # info_suicide needs this confidence, otherwise it is treated as crisis_self (be safe)
 
-# time rule for lowering risk (app time, PLAN 6)
+# time rule for lowering risk (app time)
 CRISIS_TO_ELEVATED = timedelta(hours=24)
 ELEVATED_TO_NONE = timedelta(days=7)
 

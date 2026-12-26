@@ -1,4 +1,4 @@
-"""Prompt files with front-matter and a version hash (PLAN 5.1)."""
+"""Prompt files with front-matter and a version hash."""
 from __future__ import annotations
 
 import hashlib

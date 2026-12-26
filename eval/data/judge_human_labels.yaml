@@ -1,4 +1,4 @@
-# Human labels used to validate the LLM judge (PLAN 7.3). The judge's numbers are reported only when
+# Human labels used to validate the LLM judge. The judge's numbers are reported only when
 # Cohen's kappa >= 0.6 on >= 20 claim labels; until then reports say "judge not validated".
 # Check with:  python -m eval.judge --calibrate
 #

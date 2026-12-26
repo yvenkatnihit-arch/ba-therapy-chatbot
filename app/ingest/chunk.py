@@ -1,4 +1,4 @@
-"""Recursive, page-bounded chunking (PLAN 2): ~400 tokens / 50 overlap, tokens = chars / 4.
+"""Recursive, page-bounded chunking: ~400 tokens / 50 overlap, tokens = chars / 4.
 
 A chunk never crosses a page boundary, so every chunk has exactly one citable page. Worksheet-like pages
 stay in one piece. Each chunk gets a section heading (nearest heading above it, carried over pages) and an

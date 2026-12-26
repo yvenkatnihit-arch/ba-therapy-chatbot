@@ -1,4 +1,4 @@
-"""Sessions and messages: write-through short-term memory, exact resume, history window (PLAN 4.3, 4.5).
+"""Sessions and messages: write-through short-term memory, exact resume, history window.
 
 - A new session starts after a gap >= SESSION_GAP_MINUTES on the APP clock, on a date change, or on request.
 - The user message is written BEFORE the pipeline runs, keyed by client_turn_id (idempotent: a Streamlit rerun

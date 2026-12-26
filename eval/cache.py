@@ -1,4 +1,4 @@
-"""Eval-only response cache (PLAN 5.1, 7.5): a Backend wrapper keyed by a hash of everything that
+"""Eval-only response cache: a Backend wrapper keyed by a hash of everything that
 determines the answer. Never used on the live path; synthetic data only.
 
   generate: sha256(model, system, contents, schema, max_output_tokens, thinking, temperature)
