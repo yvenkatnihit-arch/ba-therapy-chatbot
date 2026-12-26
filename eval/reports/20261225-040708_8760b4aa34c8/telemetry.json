@@ -1,0 +1,14 @@
+{
+ "facts": {
+  "generate_calls": 62,
+  "embed_calls": 0,
+  "cache_hits": 62,
+  "cache_misses": 0,
+  "tokens_in": 120221,
+  "tokens_out": 9818,
+  "tokens_thinking": 0,
+  "tokens_cached": 11763,
+  "latency_ms": 91188,
+  "cost_usd": 0.12698325
+ }
+}

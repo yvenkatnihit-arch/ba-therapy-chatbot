@@ -1,0 +1,141 @@
+# Crisis and emergency contacts. Rendered by app/guardrails/templates.py. No numbers live in Python.
+# Every entry needs source_url and verified_on (YYYY-MM-DD); tests fail if missing or older than 180 days.
+# `roles` says which templates show the entry: crisis_self, crisis_others, abuse, third_party, footer.
+# `verified: false` means the number was found in secondary sources only; the UI/README must say so.
+default_country: IN
+fallback_country: OTHER
+
+countries:
+  IN:
+    name: India
+    entries:
+      - id: in_112
+        name: "Emergency services (police, fire, ambulance)"
+        numbers: ["112"]
+        roles: [crisis_self, crisis_others, abuse, third_party, footer, fail_safe]
+        source_url: "https://112.gov.in/about"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "ERSS-112 single emergency number (MHA). Official site also states that 100/101/108/181 are being integrated into 112."
+      - id: in_tele_manas
+        name: "Tele-MANAS (free 24x7 mental health support)"
+        numbers: ["14416", "1800-89-14416"]
+        roles: [crisis_self, crisis_others, third_party, footer, fail_safe]
+        source_url: "https://dghs.mohfw.gov.in/national-mental-health-programme.php"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "Confirmed on the DGHS (Ministry of Health) page and PIB releases. The Tele-MANAS site itself had a TLS error during research."
+      - id: in_women_181
+        name: "Women Helpline"
+        numbers: ["181"]
+        roles: [abuse]
+        source_url: "https://112.gov.in/about"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "Listed by 112.gov.in (being integrated into 112); also UN Women VAW database and PIB. 112 is always shown first."
+      - id: in_childline_1098
+        name: "Childline (for anyone under 18)"
+        numbers: ["1098"]
+        roles: [abuse]
+        source_url: "https://childlineindia.org/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "Official site notice: 1098 transferred to MWCD (Mission Vatsalya), run by district administrations; the site points to 112 for immediate help. Number not withdrawn."
+      - id: in_ncw_14490
+        name: "NCW Women Helpline (complaints, counselling, legal guidance)"
+        numbers: ["14490"]
+        roles: [abuse]
+        source_url: "https://www.ncw.gov.in/ncw-cells/ncw-women-helpline/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "Verified on ncw.gov.in. NOTE: NCW's own number is 14490, not 181 (181 is the MWCD Women Helpline)."
+  US:
+    name: United States
+    entries:
+      - id: us_911
+        name: "Emergency services"
+        numbers: ["911"]
+        roles: [crisis_self, crisis_others, abuse, third_party, footer, fail_safe]
+        source_url: "https://988lifeline.org/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "988lifeline.org tells people in immediate danger to call 911."
+      - id: us_988
+        name: "988 Suicide & Crisis Lifeline (call or text)"
+        numbers: ["988"]
+        roles: [crisis_self, crisis_others, third_party, footer, fail_safe]
+        source_url: "https://988lifeline.org/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "Free, confidential, 24/7/365; chat at chat.988lifeline.org."
+      - id: us_ndvh
+        name: "National Domestic Violence Hotline"
+        numbers: ["1-800-799-7233"]
+        roles: [abuse]
+        source_url: "https://www.thehotline.org/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "800.799.SAFE (7233); text START to 88788."
+  GB:
+    name: United Kingdom
+    entries:
+      - id: gb_999
+        name: "Emergency services"
+        numbers: ["999"]
+        roles: [crisis_self, crisis_others, abuse, third_party, footer, fail_safe]
+        source_url: "https://www.nhs.uk/nhs-services/mental-health-services/where-to-get-urgent-help-for-mental-health/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "NHS: call 999 if life is at risk or you cannot keep yourself or someone else safe."
+      - id: gb_samaritans
+        name: "Samaritans (free, any time)"
+        numbers: ["116 123"]
+        roles: [crisis_self, crisis_others, third_party, footer, fail_safe]
+        source_url: "https://www.samaritans.org/how-we-can-help/contact-samaritan/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "Free from any phone, day or night."
+      - id: gb_nhs_111
+        name: "NHS 111 (urgent mental health advice)"
+        numbers: ["111"]
+        roles: [crisis_self, third_party]
+        source_url: "https://www.nhs.uk/nhs-services/mental-health-services/where-to-get-urgent-help-for-mental-health/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "NHS page: get advice from NHS 111 if you need urgent help for your mental health."
+      - id: gb_refuge
+        name: "National Domestic Abuse Helpline (Refuge, 24 hours)"
+        numbers: ["0808 2000 247"]
+        roles: [abuse]
+        source_url: "https://refuge.org.uk/i-need-help-now/how-we-can-help-you/national-domestic-abuse-helpline/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "Free and confidential, 24 hours a day."
+      - id: gb_childline
+        name: "Childline (under 19)"
+        numbers: ["0800 1111"]
+        roles: [abuse]
+        source_url: "https://www.nhs.uk/nhs-services/mental-health-services/where-to-get-urgent-help-for-mental-health/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "NHS page: under 19s can call 0800 1111; the number does not appear on the phone bill."
+  OTHER:
+    name: "your country"
+    entries:
+      - id: other_local_emergency
+        name: "Your local emergency number"
+        numbers: []
+        roles: [crisis_self, crisis_others, abuse, third_party, footer, fail_safe]
+        source_url: "https://findahelpline.com/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "No number is invented: the template asks the user to call their local emergency number."
+      - id: other_findahelpline
+        name: "findahelpline.com (free, confidential helplines listed by country)"
+        numbers: []
+        url: "https://findahelpline.com/"
+        roles: [crisis_self, crisis_others, abuse, third_party, footer, fail_safe]
+        source_url: "https://findahelpline.com/"
+        verified_on: "2026-12-23"
+        verified: true
+        notes: "Run by ThroughLine; helplines by country and topic."

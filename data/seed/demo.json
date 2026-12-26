@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "note": "Synthetic demo users and history. Assistant lines are canned seed text, not model output.",
+  "users": [
+    {
+      "username": "demo_alex",
+      "password": "AlexDemo#2026",
+      "country": "IN",
+      "sessions": [
+        {
+          "date": "2026-12-03", "time": "20:10",
+          "messages": [
+            {"role": "user", "text": "Work has been really stressful this week because of the project deadline."},
+            {"role": "assistant", "text": "That sounds like a lot of pressure. We can look at small, realistic steps for your evenings whenever you are ready."},
+            {"role": "user", "text": "I keep scrolling on my phone late at night instead of sleeping."},
+            {"role": "assistant", "text": "That is very common when things feel stressful. We can come back to this later."}
+          ]
+        },
+        {
+          "date": "2026-12-10", "time": "09:05", "replay": true,
+          "messages": [
+            {"role": "user", "text": "I'm feeling really tired and low on energy today, I can't seem to get going."},
+            {"role": "assistant", "text": "I'm sorry you're feeling drained. Low energy and low activity can feed each other, and small steps can help. What is one thing you used to enjoy?"},
+            {"role": "user", "text": "I think I value walking, it used to clear my head. Maybe a 15-minute walk on Monday would be doable.",
+             "fact_ops": [
+               {"op": "new", "fact_type": "value", "value_text": "walking", "confidence": 0.95},
+               {"op": "new", "fact_type": "planned_activity", "value_text": "15-minute walk", "when_text": "Monday", "confidence": 0.95}
+             ]},
+            {"role": "assistant", "text": "A 15-minute walk on Monday sounds like a gentle, doable step. I have noted it, and we can check in on how it went."},
+            {"role": "user", "text": "My mood is about 4 out of 10 right now.",
+             "fact_ops": [{"op": "new", "fact_type": "mood_rating", "numeric_value": 4, "confidence": 0.95}]},
+            {"role": "assistant", "text": "Thank you for telling me. I have noted it, and we will keep the next step small."}
+          ]
+        }
+      ]
+    },
+    {
+      "username": "demo_sam",
+      "password": "SamDemo#2026",
+      "country": "IN",
+      "sessions": [
+        {
+          "date": "2026-12-08", "time": "22:40",
+          "messages": [
+            {"role": "user", "text": "I am so tired after the night shift and I keep skipping meals."},
+            {"role": "assistant", "text": "Night shifts are draining. Would you like to think about one small, easy meal routine?"},
+            {"role": "user", "text": "I have been avoiding calling my sister because I feel guilty, maybe I will call her on Saturday.",
+             "fact_ops": [{"op": "new", "fact_type": "planned_activity", "value_text": "call my sister", "when_text": "Saturday", "confidence": 0.9}]},
+            {"role": "assistant", "text": "That is a kind step. I have noted a call with your sister on Saturday."}
+          ]
+        },
+        {
+          "date": "2026-12-11", "time": "18:30",
+          "messages": [
+            {"role": "user", "text": "I started cooking dal and rice at home and it felt really satisfying.",
+             "fact_ops": [{"op": "new", "fact_type": "completed_activity", "value_text": "cooking dal and rice", "when_text": "today", "confidence": 0.9}]},
+            {"role": "assistant", "text": "That sounds like a good win. Cooking at home can be a nice small activity."},
+            {"role": "user", "text": "The hospital schedule changed so now I work Saturday nights."},
+            {"role": "assistant", "text": "Thanks for letting me know. We can plan around your new schedule."}
+          ]
+        },
+        {
+          "date": "2026-12-16", "time": "21:15",
+          "messages": [
+            {"role": "user", "text": "I went to the park with my cousin and we had chai together.",
+             "fact_ops": [{"op": "new", "fact_type": "completed_activity", "value_text": "park visit with my cousin", "when_text": "today", "confidence": 0.9}]},
+            {"role": "assistant", "text": "Time outside with someone you like is a lovely thing to notice."},
+            {"role": "user", "text": "I feel lonely when I come home to an empty flat."},
+            {"role": "assistant", "text": "I am sorry it feels lonely. We can think about small ways to connect when you are ready."}
+          ]
+        }
+      ]
+    }
+  ]
+}

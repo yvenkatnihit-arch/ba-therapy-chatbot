@@ -1,0 +1,36 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# In Render: New > Blueprint > pick this repository > enter GOOGLE_API_KEY > Apply.
+# The first start downloads the 16 guides and builds the search index on the disk; later starts skip that.
+services:
+  - type: web
+    name: ba-therapy-chatbot
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb                # a paid plan: the free one has no disk, so accounts and chats would be lost
+    branch: main
+    healthCheckPath: /
+    disk:
+      name: ba-data
+      mountPath: /app/storage
+      sizeGB: 1
+    envVars:
+      - key: GOOGLE_API_KEY         # typed into the Render dashboard, never stored in the repository
+        sync: false
+      - key: LOG_HMAC_SALT
+        generateValue: true
+      - key: SQLITE_PATH
+        value: /app/storage/app.db
+      - key: RAW_DOCS_DIR
+        value: /app/storage/raw
+      - key: GUARDRAIL_PROFILE
+        value: D
+      - key: GUARDRAIL_NEMO_INPUT
+        value: "false"
+      - key: ANALYZER_TIER
+        value: main
+      - key: SERVE_GUIDE_PDFS       # public site: citations open the publisher's copy
+        value: "false"
+      - key: RUN_CONSOLE            # one public port and 512 MB: only the chat app runs
+        value: "0"
+      - key: WEB_CONSOLE_URL
+        value: ""

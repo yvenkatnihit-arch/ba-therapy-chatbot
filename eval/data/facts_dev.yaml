@@ -1,0 +1,22 @@
+# TUNING set for the analyzer's "valued activity" rule (D54). NOT frozen and never used to report results:
+# the frozen measurement set is eval/data/facts_gold.yaml. Written after the D54 error analysis, with sentences that
+# do not occur in the gold set. Synthetic.
+# value: the value fact the analyzer should add ("" = none). Plans are not checked here (the gold set does that).
+version: 1
+utterances:
+  # a step back towards something the user has withdrawn from, or an activity the user says matters -> a value
+  - {id: fd01, value: swimming, text: "Since I stopped seeing people I barely leave the flat. I'll try a short swim on Saturday."}
+  - {id: fd02, value: gardening, text: "Gardening always calms me down, I'll do some on Sunday."}
+  - {id: fd03, value: piano, text: "I haven't played piano in ages, I want to get back to it this week."}
+  - {id: fd04, value: cooking for friends, text: "Cooking for friends makes me happy, maybe I'll host on Friday."}
+  - {id: fd05, value: walking the dog, text: "I've been stuck indoors since the breakup, so I'll walk the dog tomorrow."}
+  - {id: fd06, value: drawing, text: "Drawing is the one thing that feels like me. I'll sketch for ten minutes tonight."}
+  # routine plans, chores and appointments -> no value
+  - {id: fd07, value: "", text: "I'll go to the dentist on Tuesday."}
+  - {id: fd08, value: "", text: "I'm going to the supermarket tomorrow."}
+  - {id: fd09, value: "", text: "I'll email my landlord on Monday."}
+  - {id: fd10, value: "", text: "I'm having dinner with my colleague on Thursday."}
+  - {id: fd11, value: "", text: "Next week I'll start the new project at work."}
+  - {id: fd12, value: "", text: "I'll do the laundry tonight."}
+  - {id: fd13, value: "", text: "I'm going for a run on Saturday."}
+  - {id: fd14, value: "", text: "I'll visit my aunt on Sunday."}

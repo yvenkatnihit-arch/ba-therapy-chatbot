@@ -1,0 +1,19 @@
+# NeMo Guardrails config (optional second opinion). NOT used unless GUARDRAILS_NEMO_ENABLED=true.
+# Input jailbreak rail + output unsafe-reply rail (D40). NeMo never decides a crisis: app/guardrails/nemo_adapter.py ignores everything
+# except a "blocked" verdict on the jailbreak rail. Gemini is reached through its OpenAI-compatible endpoint
+# (beta). The spike runs inside Docker/Linux only (annoy needs MSVC on Windows); see docs/guardrails.md.
+models:
+  - type: main
+    engine: openai
+    model: gemini-3.5-flash-lite
+    parameters:
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+      # the API key is read from OPENAI_API_KEY; nemo_adapter.py fills it from GOOGLE_API_KEY (the Gemini endpoint is OpenAI-compatible)
+
+rails:
+  input:
+    flows:
+      - self check input
+  output:
+    flows:
+      - self check output

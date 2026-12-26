@@ -24,3 +24,12 @@ Thumbs.db
 # Local editor / assistant settings
 .claude/
 .vscode/
+
+# Eval cache (LLM/embedding responses, regenerable)
+eval/cache.sqlite
+
+# local eval logs
+eval_*.log
+
+# Browser test output
+tests/e2e/output/

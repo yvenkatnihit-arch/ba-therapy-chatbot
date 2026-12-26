@@ -1,0 +1,18 @@
+# `cp .env.example .env`, set GOOGLE_API_KEY, then `docker compose up --build`.
+# First run downloads the BA PDFs, builds the BA index (Gemini embeddings) and seeds demo users; later runs reuse the volumes.
+services:
+  app:
+    build: .
+    image: ba-chatbot:latest
+    env_file: .env              # secrets come from your local .env, never baked into the image
+    ports:
+      - "8000:8000"               # web UI (chat, past chats, my data)
+      - "8501:8501"               # developer console (optional)
+    volumes:
+      - ba_db:/app/data/app     # SQLite DB (users, chats, facts, BA index, telemetry)
+      - ba_raw:/app/data/raw    # downloaded BA PDFs
+    restart: unless-stopped
+
+volumes:
+  ba_db:
+  ba_raw:

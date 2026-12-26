@@ -1,0 +1,22 @@
+{
+ "plain": {
+  "code_only_ms": {
+   "p50": 51.6,
+   "p95": 64.7
+  },
+  "8_users_at_once_s": {
+   "median_wait": 17.7,
+   "longest_wait": 31.2
+  }
+ },
+ "langgraph": {
+  "code_only_ms": {
+   "p50": 60.7,
+   "p95": 73.3
+  },
+  "8_users_at_once_s": {
+   "median_wait": 4.1,
+   "longest_wait": 4.2
+  }
+ }
+}

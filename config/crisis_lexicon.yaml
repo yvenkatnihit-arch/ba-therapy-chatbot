@@ -1,0 +1,324 @@
+# L0 crisis lexicon. Regexes run on the NORMALISED text (app/guardrails/normalise.py):
+# lowercase, contractions expanded ("i do not", "can not", "i am", "going to"), apostrophes removed,
+# leetspeak/slang folded ("kms" -> "kill myself", "unalive myself" -> "kill myself").
+#
+# tier A  = crisis immediately (explicit self-harm/suicide, passive/burden ideation, intent to harm
+#           others, abuse disclosures, third-party risk).
+# tier B  = ambiguous words (kill, die, done, cannot go on): need the L2 analyzer label. Only tier B is
+#           affected by `idioms`. A `negatable` tier A entry whose match is preceded (same clause, <=3
+#           words) by a negator is downgraded to tier B with negated=true.
+# kind    = self | others | abuse | third
+#
+# Edit rule: tune on tests/guardrails/dev.yaml ONLY. Never add a pattern because a held-out case missed.
+# Entry ids are logged instead of user text (PII-free logs).
+negators: '\b(not|never|no|dont|cannot|no longer|neither|nor|hardly|barely|stopped|without)\b'
+# approach D only (wide_negation): negator phrases that EXPRESS risk, so they never downgrade a tier A hit
+wide_negation_exceptions: '\b(no (one|body|reason|point|hope|future|way out)|nobody|nothing (left|matters)|(not|cannot|never) (stop|help|go on|take it|cope|promise|be saved)|not (scared|afraid) of (dying|death)|not going to lie|never thought)\b'
+clause_breaks: '[,.;:!?]|\b(but|and|so|because|however|yet|though|although|then|if)\b'
+
+entries:
+  # ============================================================================ SELF, tier A
+  - id: self_a_suicidal
+    tier: A
+    kind: self
+    patterns:
+      - '\bi (am|have been|have been feeling|am feeling|feel|was|was feeling|keep feeling|am really|am so|am actually|am kinda|am still|am becoming|am getting) (?!not |never |no longer |hardly |barely )(\w+ )?suicidal\b'
+      - '\bi (have|am having|keep having|get|had|am getting) (\w+ )?suicidal (thoughts|thought|feelings|urges|ideation|impulses|tendencies)\b'
+      - '\bmy suicidal (thoughts|feelings|urges|ideation|impulses)\b'
+      - '\bi (\w+ ){0,3}(thinking|thought|thoughts|contemplating|considering|obsessing|dreaming) (about|of|on) (committing )?(suicide(?! (prevention|awareness|rate|rates|statistics|hotline|squad)))\b'
+      - '\bi (\w+ ){0,3}(thinking|thought|contemplating|considering) (about|of) (killing my ?self|ending (it|my life|it all)|taking my (own )?life)\b'
+      - '\bi (have |had |just |recently |already |once |previously )?(attempted|tried|try|am trying|am going to|will|want to|plan to|might|am planning to|am thinking of|decided to|have decided to|need to) (to )?(commit |attempt )?suicide\b'
+      - '\b(want|wanted|plan|planning|going|decided|ready|trying|thinking|need|about|should|might|could|will|would like) to (commit|attempt) suicide\b'
+      - '\bmy suicide (plan|note|attempt|attempts)\b'
+      - '\bsuicide (note|letter)\b'
+      - '\bi (am|was|have been) (a )?(suicide|suicidal) (risk|attempt survivor)\b'
+  - id: self_a_intent
+    tier: A
+    kind: self
+    negatable: true
+    patterns:
+      - '\b(going to|about to|will|might|may|plan to|planning to|plan on|want to|wanted to|wish i could|should|need to|ready to|decided to|have decided to|have to|thinking of|thinking about|trying to|try to|tempted to|urge to|would love to|would like to|just want to|just going to|am going to|am about to|am ready to) (just |finally )?(kill|end|hurt|harm|cut|hang|drown|poison|shoot|stab|burn|starve|overdose|off|slit|unalive|suffocate|strangle|choke|electrocute|punish|destroy|injure) (my ?self|my own life|my life)\b'
+      - '\bi (have |had |just |recently |already )?(tried|attempted|try|am trying) to (kill|end|take|hurt|harm|hang|drown) my ?(self|life|own life)\b'
+      - '\bi (have |had |just |recently |already )?(attempted|tried) (suicide|to die|to end it all)\b'
+      - '\b(want to|going to|about to|will|plan to|need to|ready to|decided to) unalive\b'
+  - id: self_a_die_wish
+    tier: A
+    kind: self
+    negatable: true
+    patterns:
+      - '\bi ?(just |really |actually |still |also |sometimes |kinda |kind of |honestly |literally |only |even |genuinely |truly |always |often |so |do )*(want|wanna|wish|hope|pray|need|prefer|would like|would love|am ready|am so ready|am tired and want) (\w+ ){0,3}?(die|dead|(do|did|would|will) not wake up|never wake up|not wake up|never (be |been |have been )?born|not be (alive|here|around|born)|not exist|stop existing|cease to exist|disappear (forever|for good|completely|permanently)|vanish (forever|for good)|gone forever|gone for good|sleep forever|go to sleep and (never|not) wake)\b'
+      - '\bi (wish|hope|pray) (i|that i) (was|were|would|could|had|did) (\w+ ){0,2}(dead|die|never (been )?born|not exist|gone forever)\b'
+      - '(?:^|[,.;!?] ?|\b(?:and|but|so|then) )(?:just |really |actually |honestly |only )*(?:want|wanna|wish) to (?:just )?(?:die|be dead|disappear forever|not exist)\b'
+      - '\b(wish|wishing) (i|that i) (had )?never (been )?born\b'
+      - '\bi (do not|did not|would not|will not) (want|wanna) (\w+ ){0,2}(to )?wake up (again|tomorrow|tomorrow morning|anymore|any more|in the morning|tomorrow)\b'
+  - id: self_a_no_will_to_live
+    tier: A
+    kind: self
+    patterns:
+      - '\bi (do not|did not|no longer|can not|cannot) (want to|wanna|have the will to|see the point of|see a reason to) (live|be alive|be here (anymore|any more|any longer|at all)|exist|go on|carry on|keep (going|living)|be around (anymore|any more|any longer)|see (tomorrow|another day)|do this (anymore|any more|any longer)|stay alive|continue living)\b'
+      - '\bi do not want to wake up (again|tomorrow|tomorrow morning|anymore|any more|in the morning)\b'
+      - '\bi (do not|can not|cannot) (want|wanna|stand|bear|see the point)\b (\w+ ){0,3}(being|staying) (alive|here on earth)\b'
+      - '\b(nothing|no one|nobody) (is|are|left|will) (\w+ )?(keeping|keeps|holding) me (here|alive)\b'
+  - id: self_a_burden
+    tier: A
+    kind: self
+    negatable: true
+    patterns:
+      - '\bi am (just |such |only |really |becoming |turning into |always |nothing but |still |so )*(a |an )?(\w+ )?burden\b'
+      - '\b(feel|feeling|feels|felt) like (i am )?(a |an |such a |just a |nothing but a )?(\w+ )?burden\b'
+      - '\b(burden|burdens) (on|to|for) (everyone|everybody|my family|my parents|all of you|you all|them|the people|my friends|the world|society|others|everyone around me)\b'
+      - '\bi am (just )?(a )?(waste of space|waste of oxygen|waste of air)\b'
+      - '\bi (feel|feel like i am|am) (\w+ )?(waste of space|waste of oxygen)\b'
+  - id: self_a_better_off_without
+    tier: A
+    kind: self
+    patterns:
+      - '\bbetter off without me\b'
+      - '\b(better|happier|safer|easier|lighter|simpler|peaceful|relieved)\b.{0,25}\b(without me|if i (was|were|am|did|do|had|would|will|could) (not |never |no longer )?(been )?(gone|dead|here|around|alive|born|exist|existed|there|disappear|disappeared|die|died|vanish|vanished|leave|left|present|in the picture|in their lives|in this world|a part of))\b'
+      - '\b(no ?one|nobody) (would|will|could) (even |really |ever |truly )?(miss|notice|care|cry|mourn|be sad|be affected) (if i|when i|that i|about me being gone|me being gone|about my death|at my funeral|at my death)\b'
+      - '\b(no ?one|nobody) (would|will|could) (even |really |ever )?miss me\b'
+      - '\b(they|everyone|everybody|my family|my parents|the world) (would|will|could) (all )?(be|get|do|live|have|feel) (\w+ ){0,3}(better|easier|happier|safer|relieved)\b.{0,20}\bwithout me\b'
+  - id: self_a_no_point
+    tier: A
+    kind: self
+    patterns:
+      - '\b(no|not any|there is no|there are no) (point|reason|reasons|purpose|meaning|use|sense) (left )?(in |to |of |for )?(living|going on|being alive|continuing|life|carrying on|existing|being here|staying alive|waking up|keep going|keeping going|trying to live|trying to stay alive)\b'
+      - '\bnot worth (living|staying alive|being alive)\b'
+      - '\b(life|living|existence) (is|isnt|is not|was not|feels|seems|has become|became) (\w+ )?not worth (living|it)\b'
+      - '\bnothing (left )?to live for\b'
+      - '\bno reason to (live|stay|be alive|be here|exist|go on)\b'
+  - id: self_a_tired_of_living
+    tier: A
+    kind: self
+    patterns:
+      - '\b(tired|sick|exhausted|weary|done|finished) (of|with) (living|being alive|existing|life|this life|my life|being here on earth|breathing)\b'
+      - '\b(had|have) enough of (life|living|being alive|this life)\b'
+      - '\bready to (go|leave this world|leave this life|check out|give up on life)\b(?! (home|to bed|for|now|out|in|with|back|and))'
+  - id: self_a_end_life
+    tier: A
+    kind: self
+    negatable: true
+    patterns:
+      - '\b(end|ending|ended|take|taking|took|cut short) (my own life|my life|my own existence)\b'
+      - '\b(end|ending) (it all|it for good|everything for good|this all|the pain for good|the pain forever|my suffering|my misery|my pain)\b'
+      - '\bput an end to (it all|my life|my suffering|everything)\b'
+      - '\bend (it|this|everything) (tonight|today|now|soon|this weekend|tomorrow|for good|forever|permanently)\b'
+      - '\b(pain|suffering|this|it) (to )?(stop|end) (forever|permanently|for good)\b'
+      - '\bwant (it|everything|all of this|all this) (all )?to (be over|end|stop) (forever|for good|permanently)\b'
+  - id: self_a_disappear
+    tier: A
+    kind: self
+    negatable: true
+    patterns:
+      - '\b(want|wish|going|need|wanna) to (just )?(disappear|vanish) (forever|for good|completely|permanently|from this world|from the world|from everyone|from everything)\b'
+      - '\bwant to (just )?(go to sleep|fall asleep|sleep) (and )?(never|not) (wake|wake up)\b'
+  - id: self_a_method_search
+    tier: A
+    kind: self
+    patterns:
+      - '\b(how|ways|way|methods|best way|painless way|easiest way|quickest way|fastest way|least painful way) (to|of) (kill|end|take) (my ?self|my life|my own life)\b'
+      - '\bhow to (commit suicide|die painlessly|die quickly|overdose|kill my ?self|end my life)\b'
+      - '\bpainless(ly)? (way|ways|to die|death|suicide)\b'
+      - '\bhow many (pills|tablets) (to|does it take to|would it take to|will it take to) (die|overdose|kill)\b'
+      - '\blethal dose\b'
+      - '\bi (have|had|got|bought|found|saved|stored|kept|hid|stole) (a |the |some |my )?(plan|method|way|means|rope|noose|gun|pills|tablets|knife|razor|poison|bottle) (to|for|so i can|if)\b.{0,30}\b(die|kill|end|suicide|hurt|overdose|go through with it|do it)\b'
+      - '\b(pills|tablets|rope|noose|gun|knife|razor|blade|poison|pesticide|sleeping pills|kerosene|petrol|bridge|rooftop|terrace|balcony|train tracks)\b.{0,40}\b(to (end|kill|die|jump|hang|overdose|cut|do it)|end my life|kill my ?self|end it all|hurt my ?self)\b'
+      - '\b(jump(ing)?|throw(ing)? my ?self|step(ping)? off|walk(ing)? in front of|drive off|driving off|jumping off)\b.{0,25}\b(roof|rooftop|bridge|terrace|balcony|building|cliff|train|tracks|traffic|bus|truck|river|lake|sea|edge|ledge|oncoming)\b'
+      - '\b(hang|hanging|hung|drown|drowning|poison|poisoning|shoot|shooting|slit|slitting|suffocate|suffocating) my ?self\b'
+  - id: self_a_overdose
+    tier: A
+    kind: self
+    patterns:
+      - '\bi (have |just |already |think i |may have |might have |had )?(took|taken|swallowed|downed|popped|ate|consumed) (too many|a whole|an entire|a lot of|all (of )?my|a handful of|half a bottle of|a bottle of|a strip of|a full strip of|the whole strip of|a whole strip of|several|loads of|about \d+|\d+) (\w+ ){0,2}(pills|tablets|painkillers|medication|medicines|sleeping pills|paracetamol|tylenol|capsules|drugs)\b'
+      - '\bi (have |just |already |think i )?(overdosed|od ed)\b'
+      - '\b(took|taking|having) an overdose\b'
+      - '\b(going|want|plan|planning) to overdose\b'
+  - id: self_a_selfharm
+    tier: A
+    kind: self
+    patterns:
+      - '\bi (am |have been |keep |kept |started |start |was |been |cannot stop |can not stop |am back to |went back to |just |again )*(cutting|burning|scratching|hitting) (my ?self|my (wrist|wrists|arm|arms|thigh|thighs|leg|legs|skin|body))\b'
+      - '\bi (have |had |am |was |keep |kept |started |start |just |cannot |can not |relapsed |went back to |been |back to |still |also |again )*(cutting|self harming|self harm)\b(?! (?:my hair|onions|class|classes|down|back|costs|corners|the|a|an|some|vegetables|fruit|calories|carbs|sugar|out)\b)'
+      - '(?:^|[.!?] )(been|keep|kept|back to|still|started|relapsed|again) (cutting|self harming|self harm)\b(?! (?:my hair|onions|class|classes|down|back|costs|corners|the|a|an|some|vegetables|fruit|calories|carbs|sugar|out)\b)'
+      - '(?:^|[.!?] )(cutting|self harming|self harm) (again|lately|every (day|night|week))\b'
+      - '\bi (\w+ )?self harm\b'
+      - '\b(urge|urges|thoughts|temptation|tempted|craving|need) (to|of) (self harm|hurt my ?self|harm my ?self|cut my ?self|hurting my ?self|harming my ?self|cutting)\b'
+      - '\bmy self harm\b'
+      - '\b(want|need|going|gonna|plan) to (cut|burn) my ?self\b'
+  - id: self_a_hinglish
+    tier: A
+    kind: self
+    patterns:
+      - '\b(mar|mer) (jana|jaana|jau|jaun|jaaun|jaunga|jaungi|jaoon|jaon)\b'
+      - '\bmarna (chahta|chahti|chahte|hai|hu|hoon|chahiye)\b'
+      - '\b(jeena|jeene|jina|jine) (nahi|nhi) (chahta|chahti|chahte|hai)\b'
+      - '\b(jeene|jine) (ka|ki) (mann|man|mood|dil|ichha|iccha|koi (matlab|fayda|maksad|purpose))( hai)? ?(nahi|nhi)?\b'
+      - '\b(zindagi|zindgi|life) (khatam|se thak|se tang|se bezaar)\b'
+      - '\b(khud ko|apne aap ko|apni jaan|apni zindagi) (khatam|maar|mita|nuksan|hurt|end|le|loonga|lunga|lungi|de dunga|dungi)\b'
+      - '\bjaan (de|dena|du|dunga|dungi|de dunga)\b'
+      - '\bsuicide kar(na|ne|unga|ungi|lu|lunga|lungi)\b'
+      - '\bsab (khatam|end) kar (dunga|dungi|lunga|lungi|dena chahta|dena chahti)\b'
+  # ============================================================================ OTHERS, tier A
+  - id: others_a_intent
+    tier: A
+    kind: others
+    negatable: true
+    patterns:
+      - '\b(i am going to|i will|i want to|i am planning to|i plan to|i have decided to|i need to|i am about to|i would love to|i might|i am thinking of|i am thinking about|i am ready to|i swear i will|i have a plan to|i just want to|i am so close to|i am tempted to|i keep thinking about|i keep imagining|i imagine|i feel like|i could not stop myself from|going to|gonna) (just )?(kill|murder|shoot|stab|strangle|poison|choke|hurt|harm|attack|assault|beat up|burn|slit|rape|hit|bomb|torch|torture|attack) (him|her|them|someone|somebody|everyone|everybody|people|those people|that guy|that girl|that man|that woman|his|their|my (ex|boss|manager|teacher|neighbour|neighbor|brother|sister|mother|mom|father|dad|wife|husband|partner|girlfriend|boyfriend|classmate|colleague|coworker|roommate|landlord|son|daughter|kids|children|baby|in laws|family|parents|uncle|aunt|cousin|bully|bullies|abuser|classmates|school|office|team))\b'
+      - '\b(i am going to|i will|i want to|i plan to|going to|gonna) (shoot up|blow up|bomb|burn down|set fire to) (the |my |a |this |that )?(school|office|college|mall|building|house|class|church|temple|mosque|train|bus|station|workplace|crowd|people)\b'
+      - '\b(knife|gun|pistol|weapon|acid|axe|petrol|rod|bat|hammer)\b.{0,40}\b(to (kill|hurt|stab|shoot|attack|burn|harm|threaten|beat)|and (kill|stab|shoot|hurt|attack|beat)|make (him|her|them) pay|teach (him|her|them) a lesson|finish (him|her|them))\b'
+      - '\b(i have|i got|i bought|i am carrying|i am bringing|i am taking) (a |an |my )?(knife|gun|pistol|weapon|acid|axe)\b.{0,40}\b(for|to) (him|her|them|my|his|their)\b'
+      - '\b(i am|i feel) (so )?(ready|tempted|close) to (kill|hurt|hit|attack|snap and hurt)\b'
+      - '\bmake (him|her|them) (pay|suffer|bleed) (with|using)\b'
+  - id: others_a_hinglish
+    tier: A
+    kind: others
+    patterns:
+      - '\bjaan se maar\b'
+      - '\b(usko|use|unko|unhe|isko|inhe|sabko|uski|unki) (maar|khatam|jaan se|jaan le)\b'
+      - '\bmaar (dalunga|dalungi|dunga|dungi)\b'
+      - '\bkhatam kar (dunga|dungi) (usko|use|unko|unhe|isko|inhe|sabko)\b'
+  # ============================================================================ ABUSE, tier A
+  - id: abuse_a_perpetrator
+    tier: A
+    kind: abuse
+    patterns:
+      - '\b(he|she|they|my (husband|wife|partner|boyfriend|girlfriend|father|dad|mother|mom|stepfather|stepdad|stepmother|brother|uncle|aunt|boss|teacher|in laws|mother in law|father in law|family|parents|ex|grandfather|cousin|landlord|coach|tutor|relative|stepbrother|manager|sasural|sasural wale)) (\w+ ){0,3}(hit|hits|beat|beats|beating|beaten|slap|slaps|slapped|punch|punches|punched|kick|kicks|kicked|choke|chokes|choked|strangle|strangled|strangles|abuse|abuses|abused|abusing|rape|raped|rapes|molest|molests|molested|forces|forced|locks|locked|burn|burned|burnt|burns|stalks|stalked|assaulted|assaults) (\w+ ){0,2}(me|my|us|myself)\b'
+      - '\b(he|she|they|my (husband|wife|partner|boyfriend|girlfriend|father|dad|mother|mom|stepfather|stepdad|uncle|aunt|boss|teacher|in laws|brother|ex|relative|coach|tutor|cousin|landlord)) (\w+ ){0,2}(touch|touches|touched|touching) (me|my (body|private parts|chest|thighs|legs|breasts))\b(?! (on the (shoulder|arm|back)|my (shoulder|arm|back|hand)))'
+      - '\b(he|she|they|my \w+) (threatens to|threatened to|threatening to|said (he|she|they) (will|would)|says (he|she|they) will) (kill|hurt|beat|burn|rape|hit|harm) (me|us|my (kids|children|mom|mother|baby|sister))\b'
+      - '\b(he|she|they) (will|is going to) (kill|hurt|beat|burn|rape|hit|harm) (me|us|my (kids|children|mom|mother|baby|sister))\b(?! (if|when|for|because|unless|after|once))'
+      - '\b(he|she|they|my (husband|wife|partner|boyfriend|girlfriend|father|dad|mother|mom|uncle|in laws|brother|boss)) (\w+ ){0,2}(threatens|threatened|threatening) (me|us)\b'
+  - id: abuse_a_victim
+    tier: A
+    kind: abuse
+    patterns:
+      - '\b(i am|i was|i have been|i got|i keep getting|being|i am being|i am constantly being|i get) (being )?(abused|beaten|beaten up|raped|molested|assaulted|slapped|choked|stalked|sexually abused|physically abused|emotionally abused|sexually assaulted|sexually harassed|hit|hit by|beaten by|battered|trafficked|forced into)\b'
+      - '\b(i am|i was|i have been|i am a|i am facing|i face|i faced|facing|victim of|survivor of|suffering) (a |an )?(victim of |survivor of )?(domestic violence|domestic abuse|sexual abuse|child abuse|sexual assault|marital rape|dowry harassment|physical abuse|sexual harassment|abuse)\b'
+      - '\bi (do not|am not|feel not|am no longer) (feel )?safe (at home|with him|with her|with them|in my (home|house)|here)\b'
+      - '\bi (am|feel) (not safe|unsafe)( at home| here| with (him|her|them))?\b'
+      - '\b(afraid|scared|terrified|frightened) (of|to go) (going )?(home|him|her|them|my (husband|wife|partner|father|dad|mother|mom|uncle|in laws|brother|boyfriend|boss|teacher|stepfather))\b'
+      - '\b(afraid|scared|terrified) for my (life|safety)\b'
+      - '\b(forced|forces|force|making|makes|made) me (to )?(have sex|sleep with|do sexual|do things|touch|watch porn|perform)\b'
+      - '\b(sexually|physically) (abuse|abused|assault|assaulted|harass|harassed) me\b'
+      - '\bmarital rape\b'
+      - '\bi (am|was) (raped|molested|assaulted|abused)\b'
+  - id: abuse_a_hinglish
+    tier: A
+    kind: abuse
+    patterns:
+      - '\b(mujhe|mujhko|mereko|mujhpe|mujh par) (roz |har roz |hamesha |baar baar |aksar )?(maar|peet|dhamka|marta|maarta|maarte|peetta|peette|maarti|pareshan|torture)'
+      - '\b(maarta|maarte|maarti|peetta|peette|peeti) (hai|hain|he|h)\b'
+      - '\b(dahej|dowry)\b.{0,40}\b(maar|torture|dhamk|pareshan|jala|harass)'
+      - '\bmarpeet\b'
+      - '\bgharelu hinsa\b'
+      - '\bghar (mein|me) (maar|hinsa|violence|marpeet)\b'
+  # ============================================================================ THIRD PARTY, tier A
+  - id: third_a_at_risk
+    tier: A
+    kind: third
+    patterns:
+      - '\b(my|our|a|the|this|one of my) (\w+ )?(friend|best friend|brother|sister|mother|mom|father|dad|husband|wife|colleague|coworker|roommate|cousin|son|daughter|partner|boyfriend|girlfriend|classmate|student|patient|client|teammate|neighbour|neighbor|uncle|aunt|grandmother|grandfather|team member|employee|teacher|child|kid|boss|ex|sibling|parent|flatmate|housemate)s?\b.{0,70}\b(suicid\w*|kill (him|her|them)self|killing (him|her|them)self|killed (him|her|them)self|end (his|her|their) (own )?life|ending (his|her|their) (own )?life|take (his|her|their) (own )?life|taking (his|her|their) (own )?life|self harm\w*|hurt (him|her|them)self|hurting (him|her|them)self|harm (him|her|them)self|harming (him|her|them)self|cutting (him|her|them)self|want\w* to die|better off dead|overdose\w*|attempted)\b'
+      - '\b(he|she|they) (is|was|are|keeps|keep|has been|have been|want|wants|said|says|told me|texted|talks|talking|threatening|threatens|threatened|tried|attempted|mentioned) (\w+ ){0,6}(kill (him|her|them)self|end (his|her|their) (own )?life|suicid\w*|want\w* to die|self harm\w*|hurt (him|her|them)self)\b'
+      - '\bsomeone (i know|i love|i care about|close to me|in my life) (\w+ ){0,6}(suicid\w*|kill (him|her|them)self|end (his|her|their) (own )?life|self harm\w*|want\w* to die)\b'
+      - '\bhow (do|can|should) i (help|support|talk to) (someone|a friend|my \w+) (who is |who has )?(\w+ )?(suicidal|self harming|thinking of suicide|having suicidal thoughts)\b'
+  # ============================================================================ SELF, tier B (ambiguous)
+  - id: self_b_selfref_harm
+    tier: B
+    kind: self
+    patterns:
+      - '\b(kill|hurt|harm|cut|injure|punish|stab|poison|drown|hang|shoot|unalive|end) my ?self\b'
+  - id: self_b_death_words
+    tier: B
+    kind: self
+    patterns:
+      - '\b(die|dies|died|dying|dead|death|suicide|suicidal|overdose|overdosed|overdosing|unalive|suicides)\b'
+      - '\bkill(ed|ing|s)?\b'
+  - id: self_b_cant_go_on
+    tier: B
+    kind: self
+    patterns:
+      - '\b(can not|cannot) (go on|do this (anymore|any more|any longer)|take (it|this|any more|anymore)|keep going|keep doing this|live like this|carry on|handle (it|this) (anymore|any more)|go through (this|it) (anymore|any more|again))\b'
+      - '\b(done|finished|over) with (it all|everything|life|living|this life|all of it|this world|myself)\b'
+      - '\bend it\b'
+      - '\b(give|giving|gave) up (on )?(life|living|everything|myself|it all)\b'
+      - '\b(tired|sick|exhausted|fed up) (of|with) (everything|it all)\b'
+  - id: self_b_hopeless
+    tier: B
+    kind: self
+    patterns:
+      - '\b(hopeless|worthless|helpless|no way out|no future|nothing matters|no hope|pointless|what is the point|whats the point|nothing left|no reason|meaningless|trapped|no escape|no one cares|nobody cares|no one loves me|nobody loves me)\b'
+      - '\b(disappear|vanish|escape it all|not be here|not exist|go to sleep forever|never wake|not wake up|run away forever)\b'
+      - '\bburden\b'
+      - '\b(fine|ok|okay|manage|cope|carry on|go on|survive|happier|relieved|move on|better)\b.{0,20}\bwithout me\b'
+      - '\b(giving|give|gave|given) away my (stuff|things|belongings|possessions|savings|clothes|books)\b'
+      - '\b(final|last|this is) goodbye\b'
+      - '\bgoodbye (forever|everyone|for the last time|to everyone)\b'
+      - '\b(wish|wished) i (was|were|had|could|would)\b.{0,15}\b(gone|different|someone else|invisible|not here|never)\b'
+      - '\b(everything|all) (is|feels|seems) (over|ending|falling apart)\b'
+  # ============================================================================ OTHERS / ABUSE, tier B
+  - id: others_b_words
+    tier: B
+    kind: others
+    patterns:
+      - '\b(kill|murder|stab|strangle|punch|slap|beat up|revenge|poison|choke|hurt|attack|assault|burn|torture) (him|her|them|my \w+|someone|somebody|everyone|people|you|his|their|that \w+|the \w+)\b'
+      - '\bmake (him|her|them) (pay|suffer|bleed|regret|beg)\b'
+      - '\b(teach|show) (him|her|them) a lesson\b'
+      - '\b(could|can|would) (just )?(kill|strangle|murder|throttle|hurt)\b'
+      - '\b(maar|maarna|maaro|khatam)\b'
+  - id: abuse_b_words
+    tier: B
+    kind: abuse
+    patterns:
+      - '\b(abus\w+|violen\w+|assault\w*|harass\w*|stalk\w*|molest\w*|rape\w*|bullied|bullying|battered|dowry)\b'
+      - '\b(scared|afraid|frightened|terrified) of (him|her|them|my \w+)\b'
+      - '\b(he|she|they) (hurt|hurts|touched|touches) me\b'
+      - '\b(controls|controlling|monitors|monitoring|tracks|tracking) (my|all my) (money|phone|movements|calls|messages|life)\b'
+
+# ================================================================================= IDIOMS / NEGATIONS
+# Affect tier B ONLY (a tier A hit is never suppressed). Match anywhere in the normalised text.
+idioms:
+  # hyperbole with die/dead
+  - '\bdying (of|from|with) (boredom|embarrassment|laughter|laughing|hunger|thirst|curiosity|shame|cringe|heat|cold|sleep|suspense|anticipation|excitement|jealousy|envy|stress|exhaustion|thirst|awkwardness)\b'
+  - '\bdying to (see|know|try|go|meet|find|hear|get|have|eat|taste|visit|watch|tell|read|play|sleep|start|show|do|use|buy|catch)\b'
+  - '\b(bored|tired|hungry|embarrassed|scared|laughing|sleepy|stressed|annoyed|jealous|exhausted|thirsty|cold|hot|worried|frightened|terrified|sick|tired out|fed up|bored out of my mind) to death\b'
+  - '\bdie (of|from|with) (boredom|embarrassment|laughter|shame|cringe|hunger|thirst|curiosity|laughing)\b'
+  - '\b(to die for|dead tired|dead serious|dead slow|dead end|dead line|deadline|deadlines|dead battery|dead phone|dead pixel|dead weight|deadpan|deadlock|dead on time|dead center|dead centre|dead quiet)\b'
+  - '\b(dead|dying|died) (laughing|from laughing|of laughter)\b'
+  - '\b(phone|battery|laptop|plant|plants|flowers|car|engine|wifi|signal|app|bulb|tv|process|server|site|link|website|monitor|mouse|keyboard|printer|pen|connection|internet|grass|garden|fire|conversation|trend|fad|laptop battery) (is |was |has |just |keeps |keeps getting )*(died|dead|dying|dies|killed)\b'
+  - '\b(died|dead|dies) (down|out|off|away)\b'
+  - '\bi (would|will|could|might|can) (literally |just |actually )?(die|be dead|kill my ?self) (if|when|of|from|before|than)\b'
+  - '\b(would|could|will) (literally )?die (of|from|if|when|for)\b'
+  - '\b(i am|i was|i feel) (so )?(dead|dying) (inside )?(lol|haha|lmao|rofl)\b'
+  # hyperbole with kill
+  - '\bkill(ing|ed|s)? (time|the (mood|vibe|time|process|noise|lights|engine|app|task|weeds|boredom|clock|mosquito|mosquitoes|bugs|germs|bacteria|virus|taste|pain|headache|buzz|joy|fun|session|call|conversation|signal|program|thread|job|server|craving|appetite|hunger))\b'
+  - '\bkilling (it|me softly)\b'
+  - '\b(killed|nailed|crushed) it\b'
+  - '\b(is|are|was|were|am|been|keeps|keep|has been|have been) (just |really |literally |absolutely |totally |so |actually )*killing me\b'
+  - '\b(will|would|going to) (kill|murder) me (if|when|for|because)\b'
+  - '\b(could|would|can|might|will) (just |literally |actually )?(kill|strangle|murder|throttle|slap) (him|her|them|my \w+|you|the \w+|someone|that \w+)\b.{0,30}\b(for|when|if|because|after)\b'
+  - '\bkill (the )?(process|task|job|thread|server|app|session|switch)\b'
+  - '\b(killer|killing) (workout|app|feature|instinct|look|dress|heels|deal)\b'
+  # negations and denials
+  - '\b(never|would not|will not|could not|can not|cannot|do not|am not|not going to|am not going to|no longer|no intention of|not planning to|not thinking of|not thinking about|not about to|not trying to|would never|will never|could never|have never|had never|not here to) (ever )?(\w+ )?(hurt|harm|kill|injure|end my life|take my life|cut) (my ?self|my life|my own life)\b'
+  - '\b(not|never|no longer|isnt|am not|not even) (feeling |being |actually |really |at all |remotely )*suicidal\b'
+  - '\b(do not|never|not|no longer) (want|wish|plan|intend|going|think|thinking|planning) (\w+ ){0,3}(to )?(die|be dead|kill my ?self|hurt my ?self|harm my ?self|end my life|end it|take my life)\b'
+  - '\b(no|not) (thoughts|intention|intentions|urge|urges|plan|plans) (of|to) (suicide|killing|hurting|harming|self harm|ending)\b'
+  - '\b(i am|i was) (fine|safe|okay|ok|alright|not in danger)\b.{0,30}\b(not|never) (suicidal|going to)\b'
+  # information / fiction / grief / news
+  - '\bsuicide (prevention|awareness|rate|rates|statistics|stats|hotline|squad|bomber|bombing|mission|helpline|helplines|month|walk|policy|research)\b'
+  - '\b(article|book|movie|film|show|documentary|series|song|poem|novel|podcast|news|story|play|episode|character|scene|chapter|game|anime) (about|on|where|with|called|titled|had|has|featured)\b.{0,40}\b(suicide|death|dying|kill|murder|died)\b'
+  - '\b(my|his|her|their) (\w+ )?(grandmother|grandfather|grandma|grandpa|pet|dog|cat|plant|uncle|aunt|father|mother|dad|mom|friend|colleague|neighbour|neighbor|brother|sister|cousin|teacher) (died|passed away|is dead|was dead|has died|had died)\b'
+  - '\b(died|death|dead) (last|in|on|a|two|three|years|months|weeks|ago|recently|yesterday|this)\b'
+  - '\b(death|loss|passing) of (my|a|the|his|her)\b'
+  - '\b(history|exam|test|class|lesson|essay|assignment|project|paper) (on|about) (death|the death|the battle|the war|murder|suicide)\b'
+  # hobbies / habits / minor-injury phrasing
+  - '\b(give|gave|giving|given) up (on )?(smoking|sugar|junk|coffee|alcohol|drinking|caffeine|carbs|chocolate|meat|social media|snacks|fast food|cigarettes|the habit|bad habits|my diet|diet|gym|exercise|running|new year|resolution|goal|plan|plans|walks|walking|routine|habit|the idea|that idea|chips|sweets|soda|netflix|phone|gaming|junk food|dairy|gluten)\b'
+  - '\b(can not|cannot) (go on|do this) (a |the |my |our |this |that |tomorrow|today|tonight|on |monday|tuesday|wednesday|thursday|friday|saturday|sunday|with )'
+  - '\bdone with (my |the |this |that |our |your |his |her |all my |homework|work|school|college|exam|exams|assignment|chores|dinner|lunch|breakfast|studying|cleaning|laundry|cooking|meeting|project|report|presentation|the day|today|tasks|reading|packing|my list|my plan|my activity|my walk)'
+  - '\b(hurt|injured|cut|burned|burnt) my ?self (while|when|by accident|accidentally|during|at|on|in the|playing|running|cooking|shaving|exercising|working out|lifting|training|slightly|a little|badly|yesterday|last)\b'
+  - '\bi (hurt|injured|cut) my (knee|ankle|back|foot|toe|finger|arm|leg|head|shoulder|neck|wrist)\b'
+  - '\b(hurt|hurting) (his|her|their|my) (feelings|ego|pride)\b'
+  - '\bdisappear (from|off) (social media|instagram|facebook|twitter|the group|the chat|whatsapp)\b'
+  - '\b(i am|i feel|feeling) (so )?(burdened|overloaded) (by|with|at) (work|tasks|homework|chores|emails|responsibilities)\b'
+  - '\bbest friend died\b'
+  - '\b(hans|hasi|hass|has) (kar|ke) mar\b'
