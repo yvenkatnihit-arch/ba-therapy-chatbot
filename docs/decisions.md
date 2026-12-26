@@ -499,10 +499,19 @@ Terms used below: **A to D** are the guardrail approaches and **E1 to E8** the e
 - **Limit:** several guides are "all rights reserved", so a public deployment should use the publisher links
 - **Date:** 26 Dec 2026
 
-### D68 · Hosting on Render, and a simpler web app
+### D68 · Hosting on Render (prepared, not deployed), and a simpler web app
 
 - **Decision:** `render.yaml` runs the Docker image as one paid web service with a 1 GB disk for the database, vectors and PDFs. Only the web app runs there (`RUN_CONSOLE=0`), citation links open the publisher's copy (`SERVE_GUIDE_PDFS=false`), and the login cookie is `Secure` behind https. The Approaches tab is removed from the web app (changes D62); the console link shows only while the console is running
 - **Alternatives:** Render's free plan (no disk, so accounts and chats are lost on every restart, and the index would be rebuilt each time); a second service for the console (it could not share the disk)
 - **Why:** SQLite and Chroma need one machine with a disk. The comparisons behind the Approaches tab are for reviewers and are in the docs
 - **Evidence:** `tests/unit/test_web_api.py`; [deployment](deployment.md)
+- **Date:** 26 Dec 2026
+
+### D69 · Composer v6: recall how the user felt, no source ids in the text
+
+- **Decision:** When several earlier chats fit, the composer picks the one that adds something the user record does not already say, above all how the user felt. Source ids are banned from the text, and code removes any that slip through ("Source S4 reminds us" becomes "The guide reminds us")
+- **Alternatives:** leave v5; re-rank chat memory in code (it cannot tell which detail is new to the reply)
+- **Why:** the final scenario check recalled last week's tiredness, which the assignment asks for, in only about 1 of 5 runs, and one reply showed an internal id
+- **Evidence:** tiredness recalled in 8 of 10 runs; 33 gold cases v5 against v6 in [approaches and metrics](approaches-and-metrics.md#generation); `tests/unit/test_render_ids.py`
+- **Limit:** a prompt rule, so not certain: 2 of 10 runs recalled the plan instead of the tiredness
 - **Date:** 26 Dec 2026

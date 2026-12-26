@@ -11,7 +11,7 @@
 | Retrieval | "Nothing found" is weak | 3/8 unanswerable caught | Composer flag + "closest general guidance" line (D58) |
 | Retrieval | D61 ("not found" line only when the user asks something) is measured by unit tests only | | Live re-run pending Gemini credit |
 | Retrieval | recall@4 is 0.349 | Ceiling 0.63 with 4 slots | hit@4 0.953; the reply cites the 4 best pages |
-| Facts | A second event in one message is sometimes missed | Priya cancellation saved in about 70% of runs | User can review and delete in My data |
+| Facts | A second event in one message is sometimes missed | "Cancelled on a friend" saved in 8 of 19 live runs on 26 Dec (about 70% in an earlier check) | User can review and delete in My data |
 | Facts | Scores after D56 are optimistic | Rules written after seeing the gold errors | Over-merge audit on other data: 0 wrong merges |
 | Replies | Sometimes long | 8/28 over 150 visible words | Prompt limit on prose |
 | Evaluation | Gold sets are small and model-labelled; the LLM judge is not validated | n = 15 to 365 | Frozen with checksums; human spot-checks listed |

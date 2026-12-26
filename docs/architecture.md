@@ -12,7 +12,7 @@ One chat turn is a LangGraph graph (`app/graph/`, D63) behind one function, `Pip
 | Output guardrails | `app/guardrails/output_check.py`, `output_semantic.py` | Smart regex, semantic reply check (exemplars and hard negatives), NeMo output rail when backed by the semantic layer |
 | Templates | `app/guardrails/templates.py`, `config/crisis_contacts.yaml` | Every crisis and refusal reply is written in code; contacts come from config |
 | Analyzer | `app/generation/analyzer.py`, `prompts/analyzer_smart.md` (v10) | One call: safety label first, new facts, status updates, BA search query, memory query, time reference |
-| Composer | `app/generation/composer.py`, `prompts/composer.md` (v5) | One call: JSON segments; each segment cites ids from a per-request enum (`S1`, `R1`, `C1`, `NONE`) |
+| Composer | `app/generation/composer.py`, `prompts/composer.md` (v6) | One call: JSON segments; each segment cites ids from a per-request enum (`S1`, `R1`, `C1`, `NONE`) |
 | Renderer | `app/generation/render.py` | Code writes every label: `[BA guide: doc, p.N]`, `[User record]`, `[Chat, 10 Dec]`, `[Guardrail]`, and the "not found" / "closest general guidance" lines (D58) |
 | BA retrieval | `app/retrieval/ba_search.py`, `app/ingest/` | Dense search over 419 page-bounded chunks from 16 documents: top 8, at most 2 per document and 1 per page, keep 4, "nothing found" threshold |
 | User facts | `app/memory/facts.py`, `app/memory/slots.py`, `app/memory/dates.py` | Append-only facts with history; slot keys that ignore wording (D56); dates resolved by code |
@@ -197,7 +197,7 @@ flowchart LR
 |---|---|
 | Locally | `uv run uvicorn app.web.server:app --port 8000` · `uv run streamlit run app/ui/streamlit_app.py` |
 | Docker | `docker compose up`: one container, web UI as the main process, console alongside; ports 8000 and 8501 |
-| Render | `render.yaml`: the same image with only the web UI and one disk for the database, vectors and PDFs. See [deployment](deployment.md) |
+| Render (prepared, not deployed) | `render.yaml`: the same image with only the web UI and one disk for the database, vectors and PDFs. See [deployment](deployment.md) |
 | Turns | One shared pipeline; each turn carries its own app date, and there is one lock per user (D65) |
 
 ## Where data lives
