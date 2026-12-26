@@ -131,7 +131,8 @@ async function showApp() {
   $("app-date").value = state.me.app_date;
   markDateChip();
   $("country").innerHTML = state.me.countries.map((c) => `<option ${c === state.me.country ? "selected" : ""}>${c}</option>`).join("");
-  $("console-link").href = state.me.console_url;
+  $("console-link").href = state.me.console_url || "#";
+  $("console-link").classList.toggle("hidden", !state.me.console_url);     // only when the console is running
   setSafety(state.me.risk_state);
   await loadChat();
 }
@@ -183,15 +184,14 @@ async function viewChat(c) {
 
 function switchTab(name) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
-  for (const t of ["chat", "data", "obs", "appr"]) $(`tab-${t}`).classList.toggle("hidden", name !== t);
+  for (const t of ["chat", "data", "obs"]) $(`tab-${t}`).classList.toggle("hidden", name !== t);
   document.querySelector(".legend").classList.toggle("hidden", name !== "chat");   // labels only matter in chat
   if (name === "data") loadData();
   if (name === "obs") loadInsight("obs", "/api/observability");
-  if (name === "appr") loadInsight("appr", "/api/approaches");
 }
 
-// ------------------------------------------------------------------ observability and approaches
-// The server sends blocks (cards, table, bars, line, note, text, picker, cols, details); every value is escaped.
+// ------------------------------------------------------------------ observability
+// The server sends blocks (cards, table, bars, line, note, picker); every value is escaped.
 const SERIES_COLORS = ["#2f7d5b", "#2563eb", "#c2410c", "#7c3aed", "#b45309", "#0e7490", "#be185d", "#4d7c0f"];
 const insightTab = {};                  // remembers the open sub-tab per page
 
@@ -281,14 +281,7 @@ function renderBlocks(container, blocks) {
     else if (b.kind === "bars") el.innerHTML = barsHtml(b);
     else if (b.kind === "line") el.innerHTML = lineHtml(b);
     else if (b.kind === "note") el.innerHTML = `${heading(b)}<div class="note ${esc(b.tone)}">${richText(b.body)}</div>`;
-    else if (b.kind === "text") el.innerHTML = `${heading(b)}<div class="prose">${richText(b.body)}</div>`;
-    else if (b.kind === "cols") { el.className += " cols"; b.items.forEach((it) => { const c = document.createElement("div"); renderBlocks(c, [it]); el.appendChild(c); }); }
-    else if (b.kind === "details") {
-      const det = document.createElement("details");
-      det.innerHTML = `<summary>${esc(b.title)}</summary>`;
-      const inner = document.createElement("div"); renderBlocks(inner, b.blocks); det.appendChild(inner);
-      el.appendChild(det);
-    } else if (b.kind === "picker") {
+    else if (b.kind === "picker") {
       const names = Object.keys(b.options);
       el.innerHTML = `<label class="picker">${esc(b.title)} <select>${names.map((n) =>
         `<option ${n === b.default ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;

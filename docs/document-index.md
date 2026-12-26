@@ -75,7 +75,7 @@ The chunk id is tied to its page, so citations stay stable across rebuilds. The 
 | BA index | One fingerprint per document | `ba_index_docs` | `--check` |
 | Database schema | New columns added in place; one-time data migrations recorded | `migrations` table (for example `d56_rekey_slots`) | Unit tests on an old-schema DB |
 | Models | `.env` + `config/models.yaml` | Logged in `llm_calls` | No model id in code |
-| Eval runs | One folder per run (`eval/reports/<time>_<hash>/`) | `eval/reports/history.csv` | Approaches and Observability tabs read it |
+| Eval runs | One folder per run (`eval/reports/<time>_<hash>/`) | `eval/reports/history.csv` | The Observability tab reads it |
 
 ```mermaid
 flowchart LR

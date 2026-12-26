@@ -65,7 +65,8 @@ def test_entrypoint_is_idempotent_and_safe():
     assert re.search(r"GOOGLE_API_KEY is not set.*?exit 2", s, re.S)
     # D59: developer console (Streamlit) in the background, the web UI (FastAPI) is the main process
     assert "streamlit run app/ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501" in s
-    assert "exec uvicorn app.web.server:app --host 0.0.0.0 --port 8000" in s
+    assert 'exec uvicorn app.web.server:app --host 0.0.0.0 --port "${PORT:-8000}"' in s          # hosts such as Render set PORT
+    assert 'if [ "${RUN_CONSOLE:-1}" = "1" ]' in s                                               # D68
     # never echo the key
     stripped = s.replace("${GOOGLE_API_KEY:-}", "")
     assert not [ln for ln in stripped.splitlines() if re.match(r"\s*(echo|say)\b", ln) and "$GOOGLE_API_KEY" in ln]

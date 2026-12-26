@@ -3,6 +3,7 @@ Fake LLM; a temporary database seeded with the synthetic demo users."""
 from __future__ import annotations
 
 import dataclasses
+import socket
 from datetime import date
 
 import pytest
@@ -167,9 +168,8 @@ def test_country_other_is_kept(client):
     assert client.get("/api/me").json()["country"] == "OTHER"
 
 
-def test_observability_and_approaches_tabs(client):
-    for path in ("/api/observability", "/api/approaches"):
-        assert client.get(path).status_code == 401, path
+def test_observability_tab(client):
+    assert client.get("/api/observability").status_code == 401
     _login(client)
     secret = "Sometimes I think everyone would be better off without me."
     client.post("/api/chat", json={"text": secret})                  # crisis path: code template, no LLM
@@ -180,10 +180,6 @@ def test_observability_and_approaches_tabs(client):
                                                "Metric history", "Recent runs"]
     assert obs["cards"]["items"][0] == {"label": "Turns", "value": 1, "sub": ""}
     assert secret not in r.text and "demo_alex" not in r.text and "user_id" not in r.text   # counts only
-    appr = client.get("/api/approaches").json()
-    assert [t["name"] for t in appr["tabs"]] == ["Input guardrails", "Output guardrails", "Analyzer model", "Facts",
-                                                "Retrieval", "Replies"]
-    assert appr["cards"]["items"][1]["label"] == "Crisis messages missed"
 
 
 def test_insight_blocks_are_json_safe():
@@ -234,3 +230,31 @@ def test_guide_opens_inline_for_logged_in_users_only(tmp_path, settings):
         assert c.get("/guides/..%2f..%2f.env").status_code == 404 and c.get("/guides/nope").status_code == 404
         r = c.get("/guides/ubc_tips", follow_redirects=False)            # file missing: the publisher's copy
         assert r.status_code == 307 and r.headers["location"] == guides.by_id("ubc_tips").source_url
+
+
+def test_public_hosting_sends_readers_to_the_publisher(tmp_path, settings):
+    (tmp_path / guides.by_id("elft_ba").file).write_bytes(b"%PDF-1.4 test")
+    s = dataclasses.replace(settings, sqlite_path=str(tmp_path / "web.db"), raw_docs_dir=str(tmp_path),
+                            serve_guide_pdfs=False)
+    with TestClient(create_app(s, LLM(s, backend=FakeBackend(), clock=Clock("2026-12-17")))) as c:
+        _login(c)
+        r = c.get("/guides/elft_ba", follow_redirects=False)
+        assert r.status_code == 307 and r.headers["location"] == guides.by_id("elft_ba").source_url
+
+
+# ------------------------------------------------------------------------------------------------ hosting
+def test_console_link_only_while_the_console_is_running(client, monkeypatch):
+    _login(client)
+    with socket.create_server(("127.0.0.1", 0)) as srv:
+        url = f"http://127.0.0.1:{srv.getsockname()[1]}"
+        monkeypatch.setenv("WEB_CONSOLE_URL", url)
+        assert client.get("/api/me").json()["console_url"] == url
+    assert client.get("/api/me").json()["console_url"] == ""              # stopped
+    monkeypatch.setenv("WEB_CONSOLE_URL", "")
+    assert client.get("/api/me").json()["console_url"] == ""              # switched off
+
+
+def test_login_cookie_is_secure_behind_https(client):
+    r = client.post("/api/login", json=ALEX, headers={"X-Forwarded-Proto": "https"})
+    assert "secure" in r.headers["set-cookie"].lower()
+    assert "secure" not in _login(client).headers["set-cookie"].lower()

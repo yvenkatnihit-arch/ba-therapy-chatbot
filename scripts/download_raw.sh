@@ -3,7 +3,7 @@
 # Usage: bash scripts/download_raw.sh
 # Output: data/raw/*.pdf  +  data/raw/download_log.tsv
 set -u
-OUT="data/raw"
+OUT="${RAW_DOCS_DIR:-data/raw}"
 mkdir -p "$OUT"
 LOG="$OUT/download_log.tsv"
 printf "id\tstatus\tbytes\tfilename\tsource_url\n" > "$LOG"
@@ -37,6 +37,10 @@ SOURCES='
 echo "$SOURCES" | grep -v '^#' | while IFS='|' read -r id name url; do
   [ -z "$id" ] && continue
   dest="$OUT/${id}_${name}"
+  if head -c 5 "$dest" 2>/dev/null | grep -q "%PDF"; then          # already here: a second run only fetches what is missing
+    printf "%s\t%s\t%s\t%s\t%s\n" "$id" "OK" "$(wc -c < "$dest")" "${id}_${name}" "$url" | tee -a "$LOG"
+    continue
+  fi
   code=$(curl -sS -L --max-time 120 -A "Mozilla/5.0" -o "$dest" -w "%{http_code}" "$url" 2>/dev/null)
   size=$(wc -c < "$dest" 2>/dev/null || echo 0)
   if [ "$code" = "200" ] && head -c 5 "$dest" | grep -q "%PDF"; then

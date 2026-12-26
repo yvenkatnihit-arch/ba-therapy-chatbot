@@ -144,7 +144,7 @@ details.card[open] summary { margin-bottom: 10px; }
 .status.done { background: var(--rec-soft); color: var(--rec); }
 .status.planned { background: var(--ba-soft); color: var(--ba); }
 
-/* ------------------------------------------------------------ observability, approaches */
+/* ------------------------------------------------------------ observability */
 .insight-body { overflow-y: auto; max-width: 1180px; width: 100%; margin: 0 auto; }
 .insight-head { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
 .insight-head h2 { font-size: 22px; }

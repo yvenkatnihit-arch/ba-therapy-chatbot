@@ -32,6 +32,7 @@ class Settings:
     llm_reply_max_words: int = 150
     sqlite_path: str = "data/app/app.db"
     raw_docs_dir: str = "data/raw"
+    serve_guide_pdfs: bool = True      # false: citation links open the publisher's copy (public hosting, D68)
     chunk_tokens: int = 400
     chunk_overlap: int = 50
     ba_top_k: int = 8
@@ -67,7 +68,7 @@ def load_settings(env_file: str | None = None) -> Settings:
     load_dotenv(env_file or os.getenv("BA_ENV_FILE") or ROOT / ".env", override=False)
     g = os.getenv
     return Settings(
-        google_api_key=g("GOOGLE_API_KEY", ""),
+        google_api_key=g("GOOGLE_API_KEY", "").strip().strip("\"'"),      # hosts keep pasted quotes; .env files drop them
         llm_model_small=g("LLM_MODEL_SMALL", "gemini-3.5-flash-lite"),
         llm_model_main=g("LLM_MODEL_MAIN", "gemini-3.6-flash"),
         llm_model_judge=g("LLM_MODEL_JUDGE", "gemini-3.5-flash-lite"),
@@ -77,6 +78,7 @@ def load_settings(env_file: str | None = None) -> Settings:
         llm_reply_max_words=_int("LLM_REPLY_MAX_WORDS", 150),
         sqlite_path=g("SQLITE_PATH", "data/app/app.db"),
         raw_docs_dir=g("RAW_DOCS_DIR", "data/raw"),
+        serve_guide_pdfs=g("SERVE_GUIDE_PDFS", "true").strip().lower() != "false",
         chunk_tokens=_int("CHUNK_TOKENS", 400),
         chunk_overlap=_int("CHUNK_OVERLAP", 50),
         ba_top_k=_int("BA_TOP_K", 8),

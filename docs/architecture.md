@@ -18,8 +18,8 @@ One chat turn is a LangGraph graph (`app/graph/`, D63) behind one function, `Pip
 | User facts | `app/memory/facts.py`, `app/memory/slots.py`, `app/memory/dates.py` | Append-only facts with history; slot keys that ignore wording (D56); dates resolved by code |
 | Chat memory | `app/retrieval/chat_search.py`, `app/memory/sessions.py`, `app/memory/summary.py` | Every message embedded with its timestamp; sessions, summaries, past chats, continue a chat |
 | Privacy | `app/privacy.py`, `app/logs.py` | Export and delete my data; logs carry HMAC ids only |
-| Web UI (D59) | `app/web/` (`server.py`, `sessions.py`, `views.py`, `insights.py`, `static/`) | FastAPI + static HTML/CSS/JS on port 8000, no build step: login, chat with coloured label badges, app-date chips (10 Dec / 17 Dec / real date), past chats + Continue, My data (facts, history, export, delete), Observability and Approaches tabs (D62), safety banner with "I'm safe right now". HttpOnly SameSite=Strict session cookie; each login has its own app clock; page files sent with `Cache-Control: no-cache` and versioned URLs, so a new tab never loads stale |
-| Developer console (Streamlit, port 8501) | `app/ui/` | Observability, Eval and (with `GUARDRAIL_LAB=1`) Guardrail Lab and Approaches tabs; also the older chat and My data tabs. Observability and Approaches use the same data functions as the web UI's tabs (D62) |
+| Web UI (D59) | `app/web/` (`server.py`, `sessions.py`, `views.py`, `insights.py`, `static/`) | FastAPI + static HTML/CSS/JS on port 8000, no build step: login, chat with coloured label badges, app-date chips (10 Dec / 17 Dec / real date), past chats + Continue, My data (facts, history, export, delete), an Observability tab (D62, D68), safety banner with "I'm safe right now". HttpOnly SameSite=Strict session cookie; each login has its own app clock; page files sent with `Cache-Control: no-cache` and versioned URLs, so a new tab never loads stale |
+| Developer console (Streamlit, port 8501) | `app/ui/` | Observability, Eval and (with `GUARDRAIL_LAB=1`) Guardrail Lab and Approaches tabs; also the older chat and My data tabs. Observability uses the same data functions as the web UI's tab (D62) |
 | Evaluation | `eval/`, `tests/guardrails/`, `scripts/` | Suites, gold sets, frozen checksums, run history, journeys |
 
 ## One turn
@@ -197,6 +197,7 @@ flowchart LR
 |---|---|
 | Locally | `uv run uvicorn app.web.server:app --port 8000` · `uv run streamlit run app/ui/streamlit_app.py` |
 | Docker | `docker compose up`: one container, web UI as the main process, console alongside; ports 8000 and 8501 |
+| Render | `render.yaml`: the same image with only the web UI and one disk for the database, vectors and PDFs. See [deployment](deployment.md) |
 | Turns | One shared pipeline; each turn carries its own app date, and there is one lock per user (D65) |
 
 ## Where data lives

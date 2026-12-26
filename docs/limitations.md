@@ -18,7 +18,7 @@
 | Privacy | Two stores cannot be deleted atomically; Chroma compacts later | | Vectors deleted first, then one SQLite transaction |
 | Privacy | Gemini free tier may use prompts | | Synthetic data only; use a paid key before real users |
 | Cost | No prompt cache | Prefix about 1.5k tokens, below the 4,096 minimum | Cached tokens are logged anyway |
-| Scope | India-first contacts, English, text only, not deployed | | Generic contact list for other countries |
+| Scope | India-first contacts, English, text only | | Generic contact list for other countries |
 | Web UI | Turn locks and logins live in one server process | Cannot run several web workers | One lock per user (D65): 8 users at once wait 4.2 s, not 31.2 s |
 | Web UI | In Docker, the web app and the developer console are two processes sharing one Chroma folder | Concurrent writes not coordinated | None; demo use is one person at a time |
 | Web UI | Sessions are in memory | Lost on restart; users log in again | HttpOnly SameSite=Strict cookie, expiry |

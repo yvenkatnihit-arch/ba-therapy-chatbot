@@ -63,7 +63,7 @@ The first run takes about 5 to 10 minutes: it downloads the 16 guides, builds th
 
 | Open | What it is |
 |---|---|
-| **http://localhost:8000** | The chat app: chat, past chats, My data, Observability, Approaches |
+| **http://localhost:8000** | The chat app: chat, past chats, My data, Observability |
 | http://localhost:8501 | Developer console (optional) |
 
 <details><summary><b>Without Docker</b> (Python 3.12 and <a href="https://docs.astral.sh/uv/">uv</a>)</summary>
@@ -78,6 +78,10 @@ uv run streamlit run app/ui/streamlit_app.py    # optional: developer console
 ```
 
 </details>
+
+### Deploy to Render
+
+The repository includes a [Render Blueprint](render.yaml). In Render, choose **New > Blueprint**, pick this repository, enter your Gemini key and apply. Steps and costs: [deployment](docs/deployment.md).
 
 ### Demo logins
 
@@ -188,5 +192,6 @@ uv run ruff check .
 | [Approaches and metrics](docs/approaches-and-metrics.md) | What was tried, what was kept, and the numbers |
 | [Scenario](docs/scenario.md) | The assignment scenario, step by step |
 | [Evaluation](docs/evaluation.md) | How to reproduce the results |
+| [Deployment](docs/deployment.md) | Hosting on Render |
 | [Limitations](docs/limitations.md) | Known gaps and next steps |
 | [Decision log](docs/decisions.md) | Each design decision and its alternatives |

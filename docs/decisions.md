@@ -498,3 +498,11 @@ Terms used below: **A to D** are the guardrail approaches and **E1 to E8** the e
 - **Evidence:** `tests/unit/test_web_api.py`; checked in a browser
 - **Limit:** several guides are "all rights reserved", so a public deployment should use the publisher links
 - **Date:** 26 Dec 2026
+
+### D68 · Hosting on Render, and a simpler web app
+
+- **Decision:** `render.yaml` runs the Docker image as one paid web service with a 1 GB disk for the database, vectors and PDFs. Only the web app runs there (`RUN_CONSOLE=0`), citation links open the publisher's copy (`SERVE_GUIDE_PDFS=false`), and the login cookie is `Secure` behind https. The Approaches tab is removed from the web app (changes D62); the console link shows only while the console is running
+- **Alternatives:** Render's free plan (no disk, so accounts and chats are lost on every restart, and the index would be rebuilt each time); a second service for the console (it could not share the disk)
+- **Why:** SQLite and Chroma need one machine with a disk. The comparisons behind the Approaches tab are for reviewers and are in the docs
+- **Evidence:** `tests/unit/test_web_api.py`; [deployment](deployment.md)
+- **Date:** 26 Dec 2026

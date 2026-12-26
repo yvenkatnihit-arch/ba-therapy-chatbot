@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import uuid
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse
@@ -48,6 +50,19 @@ class Services:
 
     def conn(self):
         return db.connect(self.db_path)
+
+
+def running_console() -> str:
+    """Address of the developer console, or "" when it is switched off or not running (the page then hides the link)."""
+    url = os.environ.get("WEB_CONSOLE_URL", "http://localhost:8501").strip()
+    if not url:
+        return ""
+    u = urlsplit(url)
+    try:
+        with socket.create_connection((u.hostname or "", u.port or (443 if u.scheme == "https" else 80)), timeout=0.3):
+            return url
+    except OSError:
+        return ""
 
 
 # ------------------------------------------------------------------------------------------------ request bodies
@@ -107,14 +122,15 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
             raise HTTPException(401, "Please log in.")
         return ws
 
-    def _start(resp: Response, uid: int, username: str) -> dict:
+    def _start(req: Request, resp: Response, uid: int, username: str) -> dict:
         token = svc.store.create(uid, username)
-        resp.set_cookie(COOKIE, token, httponly=True, samesite="strict", max_age=12 * 3600)
+        https = "https" in (req.url.scheme, req.headers.get("x-forwarded-proto"))     # hosted behind an https proxy
+        resp.set_cookie(COOKIE, token, httponly=True, samesite="strict", secure=https, max_age=12 * 3600)
         return {"ok": True}
 
     # ---------------------------------------------------------------------------- auth
     @api.post("/api/login")
-    def login(body: LoginIn, resp: Response):
+    def login(body: LoginIn, req: Request, resp: Response):
         c = svc.conn()
         try:
             uid = auth.verify(c, body.username, body.password)
@@ -122,10 +138,10 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
             c.close()
         if not uid:
             raise HTTPException(401, "Wrong username or password.")
-        return _start(resp, uid, auth.normalise_username(body.username))
+        return _start(req, resp, uid, auth.normalise_username(body.username))
 
     @api.post("/api/signup")
-    def signup(body: SignupIn, resp: Response):
+    def signup(body: SignupIn, req: Request, resp: Response):
         if body.country not in COUNTRIES:
             raise HTTPException(400, "Unknown country.")
         c = svc.conn()
@@ -135,7 +151,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
             raise HTTPException(400, str(e)) from e
         finally:
             c.close()
-        return _start(resp, uid, auth.normalise_username(body.username))
+        return _start(req, resp, uid, auth.normalise_username(body.username))
 
     @api.post("/api/logout")
     def logout(resp: Response, ba_session: str | None = Cookie(default=None)):
@@ -155,7 +171,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         return {"username": ws.username, "country": u["country"], "risk_state": u["risk_state"],
                 "app_date": ws.clock.today().isoformat(), "real_date": date.today().isoformat(),
                 "countries": list(COUNTRIES),
-                "console_url": os.environ.get("WEB_CONSOLE_URL", "http://localhost:8501")}
+                "console_url": running_console()}
 
     # ---------------------------------------------------------------------------- settings in the sidebar
     @api.post("/api/date")
@@ -303,7 +319,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         resp.delete_cookie(COOKIE)
         return {"ok": True}
 
-    # ---------------------------------------------------------------------------- observability, approaches
+    # ---------------------------------------------------------------------------- observability
     @api.get("/api/observability")
     def observability(ws: WebSession = Depends(current)):
         c = svc.conn()                       # counts, codes and timings only (no text, facts or user ids)
@@ -312,20 +328,17 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         finally:
             c.close()
 
-    @api.get("/api/approaches")
-    def approaches(ws: WebSession = Depends(current)):
-        return insights.approaches()         # committed result files only (no LLM, no database)
-
     # ---------------------------------------------------------------------------- the cited guide
     @api.get("/guides/{doc_id}")
     def guide(doc_id: str, ws: WebSession = Depends(current)):
         """The PDF the index was built from, so "#page=12" is the page that was cited. If the file is not on this
-        machine, the publisher's copy opens instead."""
+        machine, or SERVE_GUIDE_PDFS=false (public hosting: some guides are "all rights reserved"), the publisher's
+        copy opens instead."""
         spec = guides.by_id(doc_id)
         if spec is None:
             raise HTTPException(404, "Guide not found.")
         pdf = s.path(s.raw_docs_dir) / spec.file
-        if pdf.is_file():
+        if s.serve_guide_pdfs and pdf.is_file():
             return FileResponse(pdf, media_type="application/pdf", filename=spec.file,
                                 content_disposition_type="inline")
         return RedirectResponse(spec.source_url)

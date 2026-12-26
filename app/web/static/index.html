@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BA coaching assistant</title>
-  <link rel="stylesheet" href="/static/styles.css?v=d67">
+  <link rel="stylesheet" href="/static/styles.css?v=d68">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌱</text></svg>">
 </head>
 <body>
@@ -61,7 +61,7 @@
         <label class="inline">Country
           <select id="country"></select>
         </label>
-        <a id="console-link" class="link" target="_blank" rel="noopener">Developer console ↗</a>
+        <a id="console-link" class="link hidden" target="_blank" rel="noopener">Developer console ↗</a>
         <button id="logout" class="btn ghost wide">Log out</button>
       </section>
     </aside>
@@ -72,7 +72,6 @@
           <button class="tab active" data-tab="chat">Chat</button>
           <button class="tab" data-tab="data">My data</button>
           <button class="tab" data-tab="obs">Observability</button>
-          <button class="tab" data-tab="appr">Approaches</button>
         </nav>
         <div class="legend">
           <span class="badge ba">BA guide</span><span class="badge rec">User record</span>
@@ -121,12 +120,11 @@
         </div>
       </div>
 
-      <!-- observability and approaches tabs (drawn from /api/observability and /api/approaches) -->
+      <!-- observability tab (drawn from /api/observability) -->
       <div id="tab-obs" class="tab-body insight-body hidden"></div>
-      <div id="tab-appr" class="tab-body insight-body hidden"></div>
     </section>
   </div>
 
-  <script src="/static/app.js?v=d67"></script>
+  <script src="/static/app.js?v=d68"></script>
 </body>
 </html>

@@ -39,7 +39,7 @@
 | D3 | BA docs or download script | ✅ | `scripts/download_raw.sh` (no PDF text committed) |
 | D4 | Seeded demo data, screenshots | ✅ | `data/seed/` · [screenshots](images/screenshots/) |
 | D5 | Guardrail results, limitations, next steps, assumptions | ✅ | [guardrails](guardrails.md), [limitations](limitations.md) |
-| Bonus | Docker · eval script · live demo | ✅ · ✅ · ➖ | `Dockerfile`, `eval/run.py`; not deployed |
+| Bonus | Docker · eval script · live demo | ✅ · ✅ · ➖ | `Dockerfile`, `eval/run.py`; ready for Render, see [deployment](deployment.md) |
 
 ## Assumptions
 

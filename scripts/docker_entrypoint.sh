@@ -66,7 +66,9 @@ fi
 if [ -z "${GOOGLE_API_KEY:-}" ]; then
   say "WARNING: no GOOGLE_API_KEY, chat replies will use the offline fake model (only template routes work)"
 fi
-say "starting the developer console (Streamlit) on http://localhost:8501"
-streamlit run app/ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true --browser.gatherUsageStats false &
-say "starting the web UI on http://localhost:8000"
-exec uvicorn app.web.server:app --host 0.0.0.0 --port 8000
+if [ "${RUN_CONSOLE:-1}" = "1" ]; then
+  say "starting the developer console (Streamlit) on http://localhost:8501"
+  streamlit run app/ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true --browser.gatherUsageStats false &
+fi
+say "starting the web UI on port ${PORT:-8000}"
+exec uvicorn app.web.server:app --host 0.0.0.0 --port "${PORT:-8000}"

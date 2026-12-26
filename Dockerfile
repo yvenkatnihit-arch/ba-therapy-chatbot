@@ -28,13 +28,13 @@ RUN uv sync --frozen --no-dev --no-install-project ${EXTRAS}
 # App code (see .dockerignore: no .env, no PDFs, no DB)
 COPY . .
 # Mount points for the named volumes; owned by the app user so a fresh volume inherits it
-RUN mkdir -p data/app data/raw \
+RUN mkdir -p data/app data/raw storage \
     && sed -i 's/\r$//' scripts/docker_entrypoint.sh scripts/download_raw.sh \
     && chmod +x scripts/docker_entrypoint.sh \
-    && chown app:app /app /app/data /app/data/app /app/data/raw
+    && chown app:app /app /app/data /app/data/app /app/data/raw /app/storage
 
 USER app
 EXPOSE 8000 8501
 HEALTHCHECK --interval=30s --timeout=5s --start-period=900s --retries=3 \
-    CMD curl -fsS http://localhost:8000/ >/dev/null && curl -fsS http://localhost:8501/_stcore/health || exit 1
+    CMD curl -fsS "http://localhost:${PORT:-8000}/" >/dev/null && { [ "${RUN_CONSOLE:-1}" != "1" ] || curl -fsS http://localhost:8501/_stcore/health; } || exit 1
 ENTRYPOINT ["bash", "scripts/docker_entrypoint.sh"]
