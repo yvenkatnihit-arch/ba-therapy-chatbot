@@ -113,8 +113,10 @@ def _chat_tab(s, llm, path):
     lab_prof = guardrail_lab.chosen_profile() if s.guardrail_lab else None
     if lab_prof is not None:
         st.info(f"Guardrail Lab: this chat uses **{lab_prof.name}** (demo setting for this browser session).")
-    if user["risk_state"] != "none":
+    if user["risk_state"] == "crisis":
         st.error("Safety mode is on: replies include crisis contacts. If you are safe right now you can confirm in the sidebar.")
+    elif user["risk_state"] != "none":
+        st.info("Crisis contacts stay in each reply for now.")
     with st.sidebar:
         st.divider()
         st.caption(f"Signed in as **{st.session_state.username}**")

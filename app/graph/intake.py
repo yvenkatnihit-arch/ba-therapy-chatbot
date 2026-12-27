@@ -9,7 +9,7 @@ from langgraph.runtime import Runtime
 from .. import logs, telemetry
 from ..auth import get_user
 from ..generation.render import coach_words
-from ..guardrails import L0Result, l0_check, lower_risk, normalise
+from ..guardrails import CRISIS_ROUTES, L0Result, l0_check, lower_risk, normalise
 from ..memory import facts as facts_mod
 from ..memory import sessions as sess
 from ..types import Turn
@@ -57,11 +57,30 @@ def replay_reply(state: TurnState, runtime: Runtime[TurnContext]) -> dict:
                                             reply_text=row["content"], run_id=c.run_id)}
 
 
+def _turns_before_safe(c: TurnContext, session_id: int, msg_id: int, user_turns: list[dict]) -> int:
+    """How many of `user_turns` the user has moved on from by pressing "I'm safe right now" (D70). The click is kept
+    with the chat because the crisis message stays in the analyzer's window for several messages. 0 when there is no
+    click, no crisis before it in the window, or a crisis message since: that one needs its own click."""
+    if c.user_confirmed_safe:
+        c.conn.execute("UPDATE sessions SET safe_message_id=? WHERE id=? AND user_id=?", (msg_id, session_id, c.user_id))
+        c.conn.commit()
+    click = c.conn.execute("SELECT safe_message_id FROM sessions WHERE id=? AND user_id=?",
+                           (session_id, c.user_id)).fetchone()[0]
+    if click is None:
+        return 0
+    marks = ",".join("?" * len(CRISIS_ROUTES))
+    crisis = {r[0] for r in c.conn.execute(f"SELECT id FROM messages WHERE session_id=? AND user_id=? AND role='user' "
+                                           f"AND route IN ({marks})", (session_id, c.user_id, *CRISIS_ROUTES))}
+    before = [m["id"] for m in user_turns if m["id"] < click]
+    return len(before) if crisis.intersection(before) and max(crisis) < click else 0
+
+
 def gather_context(state: TurnState, runtime: Runtime[TurnContext]) -> dict:
     """Open facts, the user's recent messages and the coach's last suggestion, for the analyzer prompt."""
     c, today = runtime.context, state["today"]
     recent = sess.recent_messages(c.conn, state["session"].id, 6, 900, user_id=c.user_id,
                                   exclude_ids={state["msg_id"]})
+    user_turns = [m for m in recent if m["role"] == "user"]
     last = c.conn.execute("SELECT content, rendered_json, route, created_at_app FROM messages WHERE session_id=? "
                           "AND user_id=? AND role='assistant' ORDER BY seq DESC LIMIT 1",
                           (state["session"].id, c.user_id)).fetchone()
@@ -71,7 +90,8 @@ def gather_context(state: TurnState, runtime: Runtime[TurnContext]) -> dict:
               and datetime.fromisoformat(last["created_at_app"]).date() == today)
     return {"open_facts": [(f.id, facts_mod.fact_label_line(f, today))
                            for f in facts_mod.open_facts(c.conn, c.user_id)],
-            "recent_user": [m["content"] for m in recent if m["role"] == "user"],
+            "recent_user": [m["content"] for m in user_turns],
+            "before_safe": _turns_before_safe(c, state["session"].id, state["msg_id"], user_turns),
             "last_coach": coach_words(last["rendered_json"], last["content"]) if usable else ""}
 
 

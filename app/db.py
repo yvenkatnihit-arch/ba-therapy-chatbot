@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS sessions(
   summary_prompt_version TEXT,
   summary_upto_message_id INTEGER,
   rolling_summary TEXT,                              -- D51: note of the part of an OPEN chat beyond the window
-  rolling_upto_seq INTEGER NOT NULL DEFAULT 0        -- last message seq folded into rolling_summary
+  rolling_upto_seq INTEGER NOT NULL DEFAULT 0,       -- last message seq folded into rolling_summary
+  safe_message_id INTEGER                            -- D70: first message sent after "I'm safe right now"
 );
 CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id, started_at);
 CREATE TABLE IF NOT EXISTS messages(
@@ -170,6 +171,7 @@ def connect(path: str | Path) -> sqlite3.Connection:
 _ADDED_COLUMNS = {   # columns added after a table first shipped: (table, column) -> definition (D51)
     ("sessions", "rolling_summary"): "TEXT",
     ("sessions", "rolling_upto_seq"): "INTEGER NOT NULL DEFAULT 0",
+    ("sessions", "safe_message_id"): "INTEGER",                     # D70
 }
 
 

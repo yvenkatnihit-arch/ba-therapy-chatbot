@@ -515,3 +515,12 @@ Terms used below: **A to D** are the guardrail approaches and **E1 to E8** the e
 - **Evidence:** tiredness recalled in 8 of 10 runs; 33 gold cases v5 against v6 in [approaches and metrics](approaches-and-metrics.md#generation); `tests/unit/test_render_ids.py`
 - **Limit:** a prompt rule, so not certain: 2 of 10 runs recalled the plan instead of the tiredness
 - **Date:** 26 Dec 2026
+
+### D70 · The analyzer is told about the "I'm safe right now" click
+
+- **Decision:** The click is stored with the chat (`sessions.safe_message_id`). While a crisis message from before the click is among the last three user messages, code adds one line after it in the analyzer's input: the user pressed the button, judge only the new message, and it is still a crisis if that message says the wish is still there. A crisis message after the click cancels the line, so it needs its own click. The system prompt, the regex and semantic layers and the policy are unchanged, and the input is the same as before in every chat without a click. The banner says "Crisis contacts stay in each reply for now" once risk is below crisis
+- **Alternatives:** a less strict system prompt (affects every message and all measured scores); hiding the old crisis message (then "nothing has changed, I still feel that way" was labelled coaching)
+- **Why:** the button lowered the risk state, but the analyzer still saw the old crisis message without the click and labelled even "hello" as a crisis, which also raised the risk again. In a manual test 6 of 9 messages sent right after a click got the crisis template
+- **Evidence:** live Gemini, analyzer label only, 4 chat histories × 3 repeats: 0 of 60 ordinary messages labelled crisis, 0 of 48 "still there" messages missed; `tests/test_safe_button.py`; replayed in a browser
+- **Limit:** a small set of messages written by hand, also used to choose the wording of the line
+- **Date:** 27 Dec 2026

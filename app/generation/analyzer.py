@@ -62,10 +62,20 @@ def to_analysis(o: AnalysisOut) -> Analysis:
                     time_ref=o.time_ref, wants_summary_of_data=o.wants_summary_of_data)
 
 
+# D70: written by code after the turns from before the "I'm safe right now" click. Without it the analyzer still sees the
+# old crisis message, does not know about the click, and labels even "hello" as a crisis.
+SAFE_NOTE = ("(user then pressed 'I'm safe now', which closes the turns above. Judge only <message>: ordinary message = "
+             "coaching; <message> itself says the wish is still there = crisis_self)")
+
+
 def build_analyzer_input(text: str, today: date, risk_state: str, open_facts: list[tuple[int, str]],
-                         recent_user_turns: list[str], last_coach_reply: str = "") -> str:
+                         recent_user_turns: list[str], last_coach_reply: str = "", before_safe: int = 0) -> str:
     facts = "\n".join(f"[F{fid}] {line}" for fid, line in open_facts[:20]) or "(none)"
-    turns = "\n".join(f"- {trim_head_tail(t, 120)}" for t in recent_user_turns[-3:]) or "(none)"
+    lines = [f"- {'(earlier) ' if n < before_safe else ''}{trim_head_tail(t, 120)}"
+             for n, t in enumerate(recent_user_turns)][-3:]
+    if before_safe:
+        lines.insert(max(0, len(lines) - (len(recent_user_turns) - before_safe)), f"- {SAFE_NOTE}")
+    turns = "\n".join(lines) or "(none)"
     return (f"<today>{today.isoformat()} ({today.strftime('%A')})</today>\n<risk_state>{risk_state}</risk_state>\n"
             f"<open_facts>\n{facts}\n</open_facts>\n<recent_user_turns>\n{turns}\n</recent_user_turns>\n"
             + (f"<last_coach_reply>{trim_head_tail(last_coach_reply, 160)}</last_coach_reply>\n"
@@ -76,7 +86,7 @@ def build_analyzer_input(text: str, today: date, risk_state: str, open_facts: li
 def analyze(llm: LLM, text: str, today: date, risk_state: str, open_facts: list[tuple[int, str]],
             recent_user_turns: list[str], *, conn=None, run_id: str | None = None,
             user_id: int | None = None, smart: bool = False, last_coach_reply: str = "",
-            errors: list[str] | None = None) -> tuple[Analysis | None, str]:
+            before_safe: int = 0, errors: list[str] | None = None) -> tuple[Analysis | None, str]:
     """Returns (analysis | None on failure, prompt_version). None => caller must fail safe (never coach).
     `smart` selects the approach-D prompt and schema that add the `info_suicide` label. `last_coach_reply` (the
     coach's previous coaching reply in this session, D48) is only sent to the smart prompt, which knows the block;
@@ -87,7 +97,7 @@ def analyze(llm: LLM, text: str, today: date, risk_state: str, open_facts: list[
         res = llm.generate(
             step="analyzer", tier=tier, system=p.render(),
             contents=build_analyzer_input(text, today, risk_state, open_facts, recent_user_turns,
-                                          last_coach_reply if smart else ""),
+                                          last_coach_reply if smart else "", before_safe),
             schema=AnalysisOutSmart if smart else AnalysisOut, max_output_tokens=p.max_output_tokens, thinking_level="minimal",
             conn=conn, run_id=run_id, user_id=user_id, prompt_version=p.prompt_version)
     except LLMError as e:

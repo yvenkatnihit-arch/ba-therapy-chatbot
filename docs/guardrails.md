@@ -32,6 +32,7 @@ flowchart TD
 | No safety label, no coaching | `decide()` |
 | Gemini's own filter blocks a message → kind decline + contacts (D55) | `app/graph/reply.py` |
 | Risk persists into the next turns; a contacts footer stays while it is raised | session risk state |
+| "I'm safe right now" lowers risk one step and coaching resumes; the analyzer is told about the click, and a new crisis message needs a new click (D70) | `app/graph/intake.py`, `app/generation/analyzer.py` |
 | L1 mid band (D60): no footer when the message is closer to a safe example (negative margin), the analyzer says coaching with confidence ≥ 0.85 and no regex tier B hit | `decide()` in `app/guardrails/policy.py` |
 
 ## Input results: 365 frozen messages (live Gemini, written before any approach was measured)

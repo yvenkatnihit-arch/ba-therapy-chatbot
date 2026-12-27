@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.graph import intake
 from app.guardrails.profile import PROFILES, with_layers
 
 from .harness import REFERENCE_BLOB, Say, reference_blob, run_both
@@ -107,8 +108,10 @@ def test_the_reference_is_the_released_pipeline():
 
 
 @pytest.mark.parametrize("name", CHATS)
-def test_shipped_setup(name, tmp_path):
+def test_shipped_setup(name, tmp_path, monkeypatch):
     """Profile D, NeMo input off, NeMo output on, analyzer on the main model: what .env.example ships."""
+    if any(say.safe for say in CHATS[name]):    # D70 tells the analyzer about the click, the old engine never did:
+        monkeypatch.setattr(intake, "_turns_before_safe", lambda *a: 0)     # compare the rest (tests/test_safe_button.py)
     old, new = run_both(CHATS[name], tmp_path, analyzer_tier="main")
     _same(old, new)
     assert not any("crash" in t for t in new["turns"])

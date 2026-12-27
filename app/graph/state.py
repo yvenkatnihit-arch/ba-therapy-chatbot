@@ -66,6 +66,7 @@ class TurnState(TurnInput, TurnOutput, total=False):
     # understanding (parallel nodes; each writes its own keys)
     open_facts: list[tuple[int, str]]
     recent_user: list[str]
+    before_safe: int                       # how many of recent_user came before "I'm safe right now" (D70)
     last_coach: str
     analysis: Analysis | None
     analyzer_version: str | None

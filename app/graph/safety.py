@@ -20,7 +20,7 @@ def analyze(state: TurnState, runtime: Runtime[TurnContext]) -> dict:
         analysis, version = run_analyzer(
             c.pipe.llm, state["text"], state["today"], state["risk_before"], state["open_facts"],
             state["recent_user"], conn=conn, run_id=c.run_id, user_id=c.user_id, smart=c.smart,
-            last_coach_reply=state["last_coach"], errors=errors)
+            last_coach_reply=state["last_coach"], before_safe=state["before_safe"], errors=errors)
     return {"analysis": analysis, "analyzer_version": version, "analyzer_error": errors[0] if errors else ""}
 
 

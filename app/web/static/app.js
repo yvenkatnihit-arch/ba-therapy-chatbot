@@ -139,6 +139,8 @@ async function showApp() {
 
 function setSafety(risk) {
   $("safety").classList.toggle("hidden", risk === "none");
+  $("safety-text").textContent = risk === "crisis" ? "Safety mode is on: replies include crisis contacts."
+    : "Crisis contacts stay in each reply for now.";
   $("safe-btn").disabled = false;
   $("safe-btn").textContent = "I'm safe right now";
 }
