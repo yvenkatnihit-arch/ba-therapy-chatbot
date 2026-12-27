@@ -10,7 +10,7 @@ A chat assistant that coaches people with **Behavioral Activation (BA)**: small,
 
 *One reply using three memories. Every statement shows where it came from.*
 
-**Contents:** [What it does](#what-it-does) · [How it works](#how-it-works) · [Results](#results) · [Quick start](#quick-start) · [Try the scenario](#try-the-scenario) · [Tests and evaluation](#tests-and-evaluation) · [Design choices](#design-choices) · [Assumptions](#assumptions) · [Limitations](#limitations) · [Project structure](#project-structure) · [Documentation](#documentation)
+**Contents:** [What it does](#what-it-does) · [How it works](#how-it-works) · [Ingestion flow](#ingestion-flow) · [Retrieval flow](#retrieval-flow) · [Results](#results) · [Quick start](#quick-start) · [Try the scenario](#try-the-scenario) · [Tests and evaluation](#tests-and-evaluation) · [Design choices](#design-choices) · [Assumptions](#assumptions) · [Limitations](#limitations) · [Project structure](#project-structure) · [Documentation](#documentation)
 
 ## What it does
 
@@ -36,6 +36,34 @@ A chat assistant that coaches people with **Behavioral Activation (BA)**: small,
 5. The reply is **checked again** before the user sees it. Code then adds the labels, pages and dates.
 
 Each turn runs as a **LangGraph** graph of 21 small steps. Code picks every route, not the model. See the [architecture](docs/architecture.md) for the full graph and the failure handling.
+
+## Ingestion flow
+
+How the 16 BA guides become searchable. This runs once, before any chat, and again only for documents that change.
+
+![From PDF to search index](docs/images/ingestion-flow.svg)
+
+1. **Extract and clean.** PyMuPDF reads each PDF page by page. Code removes repeated headers, footers and extra spaces.
+2. **Keep the useful pages.** 281 pages are indexed. Pages such as covers and references are left out.
+3. **Split into chunks.** Each chunk is about 400 tokens with a 50-token overlap. A chunk never crosses a page, so every citation has one exact page.
+4. **Check for safety.** Chunks with suicide or self-harm words are held back. Chunks with only medication words are read again by a small LLM, and only the harmless ones are kept.
+5. **Store.** The 410 safe chunks are embedded and saved in Chroma. SQLite keeps the text of all 419.
+
+The Docker setup skips the LLM step and uses only the stricter keyword check, so it has 402 searchable chunks. Details: [document index](docs/document-index.md).
+
+## Retrieval flow
+
+How the bot finds what it needs for one coaching reply.
+
+![Finding the three memories](docs/images/retrieval-flow.svg)
+
+1. **Queries.** The analyzer writes two short search queries: one for the guides and one for past chats.
+2. **BA documents.** The message and its query are compared with every safe chunk by meaning. From the top 8, the best 4 are kept, with at most 2 per guide and 1 per page. If the best score is under 0.688, they are also marked "nothing found".
+3. **Past chats.** Only this user's messages are searched. The score is 80% meaning and 20% how recent, and the best 3 are kept. Crisis messages are never recalled.
+4. **User record.** Current facts are read with plain SQL, because facts need exact values. Overdue plans come first.
+5. **Clean and combine.** Text that looks like hidden instructions is removed. The composer then gets every source with an id: `S` for a guide, `R` for the user record, `C` for a past chat.
+
+Details: [memory](docs/memory.md) and [architecture](docs/architecture.md).
 
 ## Results
 
