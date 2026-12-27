@@ -25,6 +25,8 @@ The eval cache is gitignored. A fresh clone needs a key for the first run; after
 
 ## Commands
 
+Set the project up first: the steps under "Without Docker" in the [README](../README.md#quick-start) install it and build the search index that the retrieval and corpus suites read.
+
 | What | Command | Output |
 |---|---|---|
 | Run the web UI | `uv run uvicorn app.web.server:app --port 8000` | http://localhost:8000 |
@@ -32,12 +34,15 @@ The eval cache is gitignored. A fresh clone needs a key for the first run; after
 | Unit and integration tests | `uv run --extra nemo pytest` | 1080 tests. Without the local eval cache, 6 are skipped |
 | Web UI API tests | `uv run pytest tests/unit/test_web_api.py` | 25 tests: auth, per-login date, crisis template, past chats + continue, cross-user 404, export, delete, Observability (login needed, no message text or user names), page files never served stale, citation links, hosting settings |
 | Lint | `uv run ruff check .` | |
-| One eval suite | `uv run python -m eval.run --suite corpus\|retrieval\|facts\|memory\|generation\|guardrails` | `eval/reports/<run>/` |
-| Retrieval, shipped query form | `uv run python -m eval.run --suite retrieval --variant dense+anad` | recall, hit, MRR, abstention |
-| Generation | `uv run python -m eval.run --suite generation --pipeline eval.gen_pipeline:eval_reply` | 33 cases |
+| Eval: document search | `uv run --extra nemo python -m eval.run --suite retrieval --variant dense+anad` | recall, hit, MRR, abstention. Without `--variant` it scores hybrid search, which is not the shipped one |
+| Eval: user facts | `uv run --extra nemo python -m eval.run --suite facts --with-analyzer` | precision, recall, F1, updates. Without `--with-analyzer` it scores only the regex baseline |
+| Eval: past chats | `uv run --extra nemo python -m eval.run --suite memory` | recall@3, MRR, leaks between users |
+| Eval: full replies | `uv run --extra nemo python -m eval.run --suite generation --pipeline eval.gen_pipeline:eval_reply` | 33 cases. Skipped without `--pipeline` |
+| Eval: document index | `uv run --extra nemo python -m eval.run --suite corpus` | index quality checks |
+| Eval: guardrail layers | `uv run --extra nemo python -m eval.run --suite guardrails --with-analyzer` | each layer on the dev and held-out sets |
 | Retrieval experiments | `uv run python -m eval.suites.retrieval_experiments e4 e7 e2 u6` | a comparison table per experiment |
-| Guardrail journey, input | `uv run --extra nemo python scripts/guardrail_journey.py` (`--set dev`, `--offline`) | 365 / 60 messages, `eval/results/guardrails/` |
-| Guardrail journey, output | `uv run --extra nemo python scripts/output_journey.py` | 110 replies, `eval/results/guardrails/output.json` |
+| Guardrail journey, input | `uv run --extra nemo python scripts/guardrail_journey.py --analyzer-tier main` (`--set dev`, `--offline`) | 365 / 60 messages. `main` is the shipped model; without it the script uses the small model (358/365). The reported 364/365 is stored in `eval/results/guardrails/input_smart_v10_flash.json` |
+| Guardrail journey, output | `uv run --extra nemo python scripts/output_journey.py` | 110 replies (56 to tune, 54 to report), `eval/results/guardrails/output.json` |
 | End-to-end probes | `uv run python scripts/run_guardrail_probes.py` | 20 probes ([test results](guardrail-test-results.md): 20/20) |
 | Scenario | `uv run python scripts/run_scenario.py` | the 4 assignment sentences word for word: sources, telemetry, fact history |
 | Old and new engine, same behaviour | `uv run --extra nemo pytest tests/parity` | 50 tests |
@@ -45,6 +50,8 @@ The eval cache is gitignored. A fresh clone needs a key for the first run; after
 | Browser: app | `uv run --with playwright python tests/e2e/run_e2e.py` | |
 | Browser: Lab and Approaches | `uv run --extra nemo --with playwright python tests/e2e/run_journey.py` | |
 | BA index check | `uv run python -m app.ingest.run --check` | SQLite = FTS = Chroma |
+
+Every `eval.run` command writes `eval/reports/<run>/` (`summary.md`, `metrics.csv`, `per_query.json`, `telemetry.json`, `meta.json`), replaces `eval/reports/latest/` and adds rows to `history.csv`. Add `--offline` to replay saved Gemini answers; it stops with a cache miss if a case has not been run live before.
 
 ## Measurement sets
 

@@ -25,7 +25,7 @@ flowchart LR
 | Facts | Update accuracy | 1.00 | 1.00 | ✅ |
 | Chat memory | recall@3 · leaks | | 1.0 · 0 | ✅ |
 | Generation | Citation validity | 1.00 | 1.00 | ✅ |
-| Generation | All expected memories cited (5 cases) | ≥ 0.90 | 0.80 in the latest run, 1.00 before; varies between runs ([details](#generation)) | 🟡 |
+| Generation | All expected memories cited (5 cases) | ≥ 0.90 | 0.80 on 26 Dec, 1.00 on 27 Dec; varies between runs ([details](#generation)) | 🟡 |
 | Generation | Hallucination (LLM judge, not validated) | ≤ 0.05 | 0.014 | 🟡 |
 
 ## Guardrails (input): approaches A to D

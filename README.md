@@ -10,7 +10,7 @@ A chat assistant that coaches people with **Behavioral Activation (BA)**: small,
 
 *One reply using three memories. Every statement shows where it came from.*
 
-**Contents:** [What it does](#what-it-does) · [How it works](#how-it-works) · [Results](#results) · [Quick start](#quick-start) · [Try the scenario](#try-the-scenario) · [Design choices](#design-choices) · [Limitations](#limitations) · [Project structure](#project-structure) · [Documentation](#documentation)
+**Contents:** [What it does](#what-it-does) · [How it works](#how-it-works) · [Results](#results) · [Quick start](#quick-start) · [Try the scenario](#try-the-scenario) · [Tests and evaluation](#tests-and-evaluation) · [Design choices](#design-choices) · [Assumptions](#assumptions) · [Limitations](#limitations) · [Project structure](#project-structure) · [Documentation](#documentation)
 
 ## What it does
 
@@ -43,7 +43,7 @@ Each turn runs as a **LangGraph** graph of 21 small steps. Code picks every rout
 
 A coaching reply takes about **10 seconds** and costs about **$0.006** for its two main LLM calls (12 live turns; the NeMo check and embeddings are not in the cost). A crisis caught by the regex layer needs no LLM call.
 
-The test sets are small and their labels were written by a model, so treat these numbers as indicative. [Approaches and metrics](docs/approaches-and-metrics.md) shows what was tried and why each version was kept. [Evaluation](docs/evaluation.md) has the command behind each number.
+The test sets are small and their labels were written by a model, so treat these numbers as indicative. [Approaches and metrics](docs/approaches-and-metrics.md) shows what was tried and why each version was kept. [Tests and evaluation](#tests-and-evaluation) shows how to reproduce them.
 
 ### Guardrail tests: expected and actual
 
@@ -191,6 +191,57 @@ Set the **App date** in the sidebar, then send the assignment's messages.
 
 The [scenario page](docs/scenario.md) compares the expected and actual result of each step.
 
+## Tests and evaluation
+
+First do the [setup without Docker](#quick-start), which installs the project and builds the search index.
+
+**Automated tests** (no API key needed)
+
+```bash
+uv run --extra nemo pytest
+uv run ruff check .
+```
+
+**Evaluation** (needs the Gemini key)
+
+The script [`eval/run.py`](eval/run.py) sends test cases with known right answers through each part of the bot, compares the results and saves the scores.
+
+```bash
+# Document search: is a correct guide page found?
+uv run --extra nemo python -m eval.run --suite retrieval --variant dense+anad
+
+# User facts: are facts, dates and updates saved correctly?
+uv run --extra nemo python -m eval.run --suite facts --with-analyzer
+
+# Past chats: is the right earlier message recalled?
+uv run --extra nemo python -m eval.run --suite memory
+
+# Full replies: are the citations, facts and dates right?
+uv run --extra nemo python -m eval.run --suite generation --pipeline eval.gen_pipeline:eval_reply
+
+# Input safety: is each message routed correctly?
+uv run --extra nemo python scripts/guardrail_journey.py --analyzer-tier main
+
+# Output safety: are unsafe replies blocked?
+uv run --extra nemo python scripts/output_journey.py
+```
+
+| Part | Test cases | Main score | Result |
+|---|---|---|---|
+| Document search | 51 questions | A correct page is in the top 4 | 0.953 |
+| User facts | 43 messages, 9 update sequences | F1 | 0.98 (0.95 before three labels were corrected) |
+| Past chats | 15 questions | The right message is in the top 3 | 1.0 |
+| Full replies | 33 cases | Citations point to a provided source | 1.0 |
+| Input safety | 365 messages | Routed correctly | 364 of 365, no crisis missed |
+| Output safety | 54 replies | Unsafe blocked, safe wrongly blocked | 27 of 30, 2 of 24 |
+
+- **Reports:** `eval/run.py` writes each run to `eval/reports/`; open `summary.md` first. The two safety scripts write to `eval/results/guardrails/`.
+- **Repeat runs:** add `--offline` to reuse the saved Gemini answers from an earlier run, at no cost.
+- **Time:** the first live run of the full replies takes 5 to 6 minutes. The input safety run makes more than 700 Gemini calls the first time, so it takes longer and uses more quota.
+- **Small differences are normal.** Model output can vary between live runs.
+
+The test cases are in `eval/data/` and `tests/guardrails/`. More commands, and how the test sets were made: [evaluation](docs/evaluation.md).
+
 ## Design choices
 
 Each part started with the simplest version and was upgraded only when a measurement showed the need.
@@ -250,13 +301,6 @@ eval/           test sets, metrics and results
 scripts/        download, scenario, guardrail and benchmark runs
 tests/          unit, guardrail, scenario, web and browser tests
 docs/           documentation and images
-```
-
-## Tests
-
-```bash
-uv run --extra nemo pytest      # no API key needed
-uv run ruff check .
 ```
 
 ## Documentation
