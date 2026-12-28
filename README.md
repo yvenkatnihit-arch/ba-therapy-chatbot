@@ -302,13 +302,13 @@ All options and reasons are in the [decision log](docs/decisions.md).
 
 | Limitation | Effect |
 |---|---|
-| Not a clinical tool | All 22 held-out crisis messages were caught, but a set that small cannot rule out misses (95% interval starts at 0.85) |
+| Output checks let a reply through when they cannot run | If the semantic check is down, mainly the regex check is left. On its own it caught only 4 of 30 unsafe replies in testing |
 | Weak "nothing found" detection | Only 3 of 8 questions that the guides do not cover get an honest "not found" |
 | Two events in one message | The second one is often not saved ("I cancelled on a friend": 8 of 19 runs), although the reply still uses it. The user can review the record in My data |
 | Small test sets | Labels were written by a model and still need a human check |
 | Demo-grade hosting | One server process, no rate limits or password reset |
 
-**Next steps:** a human check of the test sets, a larger crisis set, better "not found" detection, faster replies by calling NeMo only when it can change the result, and a hosted deployment with stronger login security. More in [limitations and next steps](docs/limitations.md).
+**Next steps:** when an output check cannot run, retry once and then send the fixed "please try again" message with helpline contacts instead of the AI's reply; a human check of the test sets, a larger crisis set, better "not found" detection, faster replies by calling NeMo only when it can change the result, and a hosted deployment with stronger login security. More in [limitations and next steps](docs/limitations.md).
 
 ## Project structure
 
